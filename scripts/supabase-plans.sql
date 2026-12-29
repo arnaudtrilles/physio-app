@@ -65,6 +65,8 @@ CREATE TABLE IF NOT EXISTS stripe_events (
   id TEXT PRIMARY KEY,
   processed_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- Aucune policy : seul le webhook (service role) y accède.
+ALTER TABLE stripe_events ENABLE ROW LEVEL SECURITY;
 
 -- Purge automatique des événements > 30 jours (optionnel, via pg_cron si activé)
 -- SELECT cron.schedule('purge-stripe-events', '0 3 * * *', $$
