@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { pk } from '../lib/syncEngine'
 import type { BilanRecord, BilanIntermediaireRecord, NoteSeanceRecord, SmartObjectif, ExerciceBankEntry, ProfileData } from '../types'
 
@@ -122,7 +122,7 @@ const ZONE_COLORS: Record<string, string> = {
 
 // ── Composant principal ────────────────────────────────────────────────────────
 export function AdminDashboard({ db, dbIntermediaires, dbNotes, dbObjectifs, dbExerciceBank, profile, onClose }: AdminDashboardProps) {
-  const now = new Date()
+  const [now] = useState(() => new Date())
   const updatedAt = now.toLocaleTimeString('fr-CH', { hour: '2-digit', minute: '2-digit' })
 
   const metrics = useMemo(() => {
@@ -225,7 +225,7 @@ export function AdminDashboard({ db, dbIntermediaires, dbNotes, dbObjectifs, dbE
       evnZone, objActifs, objAtteints, objNonAtteints, tauxObjectifs,
       topExercices, exerciceMax, evaMoyen, patientsInactifs, bilansSemaine,
     }
-  }, [db, dbIntermediaires, dbNotes, dbObjectifs, dbExerciceBank])
+  }, [db, dbNotes, dbObjectifs, dbExerciceBank, now])
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: C.bg, overflowY: 'auto', zIndex: 500, fontFamily: 'Inter, -apple-system, sans-serif' }}>

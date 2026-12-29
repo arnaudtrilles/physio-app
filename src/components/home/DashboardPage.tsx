@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { CSSProperties, MutableRefObject, TouchEvent } from 'react'
 import type { BilanRecord, BilanIntermediaireRecord, NoteSeanceRecord, ProfileData, ClosedTreatment } from '../../types'
 import { DashboardStats } from '../DashboardStats'
@@ -77,6 +78,7 @@ export function DashboardPage({
   onAllPatients,
   onNewPatient,
 }: DashboardPageProps) {
+  const [openedAt] = useState(() => Date.now())
   const now = new Date()
   const dateStr = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
   const initials = `${(profile.nom || 'W')[0]}${(profile.prenom || '')[0] || ''}`.toUpperCase()
@@ -110,9 +112,9 @@ export function DashboardPage({
         </div>
 
         {last && (() => {
-          const diff = Math.floor((Date.now() - last.date) / 86400000)
+          const diff = Math.floor((openedAt - last.date) / 86400000)
           const ago = diff === 0 ? "Aujourd'hui" : diff === 1 ? 'Hier' : `Il y a ${diff}j`
-          const totalThisWeek = activities.filter(a => Date.now() - a.date < 7 * 86400000).length
+          const totalThisWeek = activities.filter(a => openedAt - a.date < 7 * 86400000).length
           return (
             <div
               onClick={() => onOpenPatient(last.patientKey)}

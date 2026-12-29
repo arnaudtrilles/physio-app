@@ -107,6 +107,7 @@ export function useIndexedDB<T>(key: string, initialValue: T): [T, (value: T | (
   // Monotonic counter: incremented on every setValue call.
   // The IDB load captures this BEFORE awaiting; if it changed, the load is stale.
   const writeVersion = useRef(0)
+  const initialRef = useRef(initialValue)
 
   const setValue = useCallback((value: T | ((prev: T) => T)) => {
     writeVersion.current += 1
@@ -138,7 +139,7 @@ export function useIndexedDB<T>(key: string, initialValue: T): [T, (value: T | (
           setStoredValue(idbValue)
         } else {
           // No IndexedDB data — migrate from localStorage
-          let migrationValue: T = initialValue
+          let migrationValue: T = initialRef.current
           try {
             const item = window.localStorage.getItem(key)
             if (item) migrationValue = JSON.parse(item) as T

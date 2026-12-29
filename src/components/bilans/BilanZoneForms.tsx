@@ -62,19 +62,19 @@ interface BilanZoneFormsProps {
  * conditions de rendu exclusif par `bilanType`, même clé de remontage
  * (`bilanId ?? 'new'`), même <Suspense> fallback. Comportement identique.
  */
-export function BilanZoneForms({ bilanType, bilanId, initialData, patientKey, refs }: BilanZoneFormsProps) {
+export function BilanZoneForms({ bilanType, bilanId, initialData, patientKey, refs: handles }: BilanZoneFormsProps) {
   const key = bilanId ?? 'new'
   return (
     <Suspense fallback={<LazyFallback />}><>
-      {bilanType === 'epaule'   && <BilanEpaule   key={key} ref={refs.epaule}   initialData={initialData} patientKey={patientKey} />}
-      {bilanType === 'cheville' && <BilanCheville key={key} ref={refs.cheville} initialData={initialData} patientKey={patientKey} />}
-      {bilanType === 'genou'    && <BilanGenou    key={key} ref={refs.genou}    initialData={initialData} patientKey={patientKey} />}
-      {bilanType === 'hanche'   && <BilanHanche   key={key} ref={refs.hanche}   initialData={initialData} patientKey={patientKey} />}
-      {bilanType === 'cervical' && <BilanCervical key={key} ref={refs.cervical} initialData={initialData} patientKey={patientKey} />}
-      {bilanType === 'lombaire' && <BilanLombaire key={key} ref={refs.lombaire} initialData={initialData} patientKey={patientKey} />}
-      {bilanType === 'generique'&& <BilanGenerique key={key} ref={refs.generique} initialData={initialData} patientKey={patientKey} />}
-      {bilanType === 'geriatrique' && <BilanGeriatrique key={key} ref={refs.geriatrique} initialData={initialData} patientKey={patientKey} />}
-      {bilanType === 'drainage-lymphatique' && <BilanDrainageLymphatique key={key} ref={refs.drainageLymphatique} initialData={initialData} patientKey={patientKey} />}
+      {bilanType === 'epaule'   && <BilanEpaule   key={key} ref={handles.epaule}   initialData={initialData} patientKey={patientKey} />}
+      {bilanType === 'cheville' && <BilanCheville key={key} ref={handles.cheville} initialData={initialData} patientKey={patientKey} />}
+      {bilanType === 'genou'    && <BilanGenou    key={key} ref={handles.genou}    initialData={initialData} patientKey={patientKey} />}
+      {bilanType === 'hanche'   && <BilanHanche   key={key} ref={handles.hanche}   initialData={initialData} patientKey={patientKey} />}
+      {bilanType === 'cervical' && <BilanCervical key={key} ref={handles.cervical} initialData={initialData} patientKey={patientKey} />}
+      {bilanType === 'lombaire' && <BilanLombaire key={key} ref={handles.lombaire} initialData={initialData} patientKey={patientKey} />}
+      {bilanType === 'generique'&& <BilanGenerique key={key} ref={handles.generique} initialData={initialData} patientKey={patientKey} />}
+      {bilanType === 'geriatrique' && <BilanGeriatrique key={key} ref={handles.geriatrique} initialData={initialData} patientKey={patientKey} />}
+      {bilanType === 'drainage-lymphatique' && <BilanDrainageLymphatique key={key} ref={handles.drainageLymphatique} initialData={initialData} patientKey={patientKey} />}
     </></Suspense>
   )
 }

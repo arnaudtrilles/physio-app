@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { LetterFormData } from '../types'
-import { pseudonymizeForm, rehydrateText, hasLeftoverPlaceholders } from './pseudonymize'
+import { maskKnownNames, pseudonymizeForm, rehydrateText, hasLeftoverPlaceholders } from './pseudonymize'
 
 // Pseudonymisation des courriers : les identités patient/destinataire sont
 // remplacées par des placeholders AVANT l'appel LLM, puis réhydratées côté
@@ -82,5 +82,19 @@ describe('hasLeftoverPlaceholders', () => {
 
   it('retourne false sur un texte sans placeholder', () => {
     expect(hasLeftoverPlaceholders('Bonjour Monsieur Dupont')).toBe(false)
+  })
+})
+
+describe('maskKnownNames', () => {
+  const placeholders = { __PATIENT_PRENOM__: 'Éric', __PATIENT_NOM__: 'LE GOFF' }
+
+  it('masque les noms accentués ou composés, puis les restitue', () => {
+    const masked = maskKnownNames('Éric va mieux. M. Le Goff, éric.', placeholders)
+    expect(masked).not.toMatch(/éric|goff/i)
+    expect(rehydrateText(masked, placeholders)).toBe('Éric va mieux. M. LE GOFF, Éric.')
+  })
+
+  it('ne coupe pas un mot plus long', () => {
+    expect(maskKnownNames('Frédéric', placeholders)).toBe('Frédéric')
   })
 })

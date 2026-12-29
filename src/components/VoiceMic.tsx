@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect, useLayoutEffect } from 'react'
 import { transcribeAudio, reformulateTranscription, TranscriptionTransientError } from '../utils/voiceBilanClient'
+import { recorderMimeType } from '../utils/audioFormat'
 import { useVoicePatientHint } from '../utils/voicePatientContext'
 
 type VoiceMicState = 'idle' | 'recording' | 'transcribing' | 'reformulating' | 'error'
@@ -137,21 +138,27 @@ export function useVoiceRecorder(onResult: (text: string) => void, fieldHint: st
   const analyserRef = useRef<AnalyserNode | null>(null)
   const rafRef = useRef<number>(0)
   const streamRef = useRef<MediaStream | null>(null)
+  const audioCtxRef = useRef<AudioContext | null>(null)
   const startTimeRef = useRef<number>(0)
   const onResultRef = useRef(onResult)
-  onResultRef.current = onResult
   const fieldHintRef = useRef(fieldHint)
-  fieldHintRef.current = fieldHint
   // Patient courant (via contexte) → anonymisation nom/prénom avant l'IA.
   // Lu paresseusement au moment de la reformulation ; undefined sans provider.
   const getPatientHint = useVoicePatientHint()
   const getPatientHintRef = useRef(getPatientHint)
-  getPatientHintRef.current = getPatientHint
+  useLayoutEffect(() => {
+    onResultRef.current = onResult
+    fieldHintRef.current = fieldHint
+    getPatientHintRef.current = getPatientHint
+  })
 
   const stopAll = useCallback(() => {
     cancelAnimationFrame(rafRef.current)
     streamRef.current?.getTracks().forEach(t => t.stop())
     streamRef.current = null
+    // Sans fermeture, le navigateur refuse tout nouveau micro après quelques dictées.
+    void audioCtxRef.current?.close().catch(() => {})
+    audioCtxRef.current = null
     analyserRef.current = null
     mediaRef.current = null
   }, [])
@@ -171,6 +178,7 @@ export function useVoiceRecorder(onResult: (text: string) => void, fieldHint: st
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       streamRef.current = stream
       const ctx = new AudioContext()
+      audioCtxRef.current = ctx
       // L'AudioContext naît dans l'état "suspended" si créé après un await
       // (le geste utilisateur initial a été consommé par getUserMedia).
       // resume() le ré-active pour que les barres animent vraiment.
@@ -183,9 +191,7 @@ export function useVoiceRecorder(onResult: (text: string) => void, fieldHint: st
       source.connect(analyser)
       analyserRef.current = analyser
 
-      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-        ? 'audio/webm;codecs=opus' : 'audio/webm'
-      const recorder = new MediaRecorder(stream, { mimeType })
+      const recorder = new MediaRecorder(stream, { mimeType: recorderMimeType() })
       chunksRef.current = []
       recorder.ondataavailable = e => { if (e.data.size > 0) chunksRef.current.push(e.data) }
       recorder.onstop = async () => {
@@ -194,7 +200,6 @@ export function useVoiceRecorder(onResult: (text: string) => void, fieldHint: st
         const duration = Date.now() - startTimeRef.current
         stopAll()
 
-        console.log(`[VoiceMic] Recording stopped, blob: ${blob.size}B, chunks: ${allChunks.length}, duration: ${duration}ms`)
 
         if (blob.size < 100 || duration < 800) {
           setState('idle')
@@ -204,13 +209,11 @@ export function useVoiceRecorder(onResult: (text: string) => void, fieldHint: st
         setState('transcribing')
         try {
           const rawText = await transcribeWithRetry(blob)
-          console.log(`[VoiceMic] Raw transcription: "${rawText.slice(0, 120)}"`)
 
           setState('reformulating')
           let finalText: string
           try {
             finalText = await reformulateTranscription(rawText, fieldHintRef.current, getPatientHintRef.current())
-            console.log(`[VoiceMic] Reformulated: "${finalText.slice(0, 120)}"`)
           } catch (err) {
             console.warn('[VoiceMic] Reformulation failed, using raw text:', err)
             finalText = rawText
@@ -229,7 +232,6 @@ export function useVoiceRecorder(onResult: (text: string) => void, fieldHint: st
           } else if (msg.includes('413') || msg.toLowerCase().includes('too large')) {
             userMsg = 'Audio trop long'
           } else {
-            // DIAG: afficher le vrai message pour debug temporaire
             userMsg = msg.length > 80 ? msg.slice(0, 80) + '…' : msg
           }
           setErrorMsg(userMsg)
@@ -260,6 +262,7 @@ export function useVoiceRecorder(onResult: (text: string) => void, fieldHint: st
       }
       tick()
     } catch (err) {
+      stopAll()
       console.error('[VoiceMic] Mic access error:', err)
       const e = err as DOMException & { message?: string }
       const name = e?.name ?? ''
@@ -364,7 +367,7 @@ interface DictableInputProps extends Omit<React.InputHTMLAttributes<HTMLInputEle
 
 export function DictableInput({ inputStyle: is, value, onChange, placeholder, ...rest }: DictableInputProps) {
   const valueRef = useRef(value)
-  valueRef.current = value
+  useLayoutEffect(() => { valueRef.current = value })
   const taRef = useRef<HTMLTextAreaElement>(null)
   useAutoResize(taRef, value, 38, placeholder)
 
@@ -399,7 +402,8 @@ export function DictableInput({ inputStyle: is, value, onChange, placeholder, ..
     )
   }
 
-  const { type: _type, ...textareaCompatRest } = rest as Record<string, unknown>
+  const textareaCompatRest: Record<string, unknown> = { ...rest }
+  delete textareaCompatRest.type
 
   return (
     <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
@@ -428,7 +432,7 @@ interface DictableTextareaProps extends Omit<React.TextareaHTMLAttributes<HTMLTe
 
 export function DictableTextarea({ textareaStyle: ts, value, onChange, placeholder, minHeight, ...rest }: DictableTextareaProps) {
   const valueRef = useRef(value)
-  valueRef.current = value
+  useLayoutEffect(() => { valueRef.current = value })
   const taRef = useRef<HTMLTextAreaElement>(null)
   useAutoResize(taRef, value, minHeight, placeholder)
 

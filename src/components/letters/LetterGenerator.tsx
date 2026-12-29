@@ -4,7 +4,8 @@ import { LETTER_TYPES, buildLetterPrompt, letterTitleFor, getLetterTypeMeta, bui
 import { buildPatientDossier, buildZonePrompt, type ConfectableField } from '../../utils/letterZonePrompts'
 import { callClaude, ClaudeAuthError } from '../../utils/claudeClient'
 import { generateLetterPDF } from '../../utils/pdfGenerator'
-import { pseudonymizeForm, rehydrateText } from '../../utils/pseudonymize'
+import { CLAUDE_MODELS } from '../../utils/claudeModels'
+import { maskKnownNames, pseudonymizeForm, rehydrateText } from '../../utils/pseudonymize'
 import { scanFormForPII, type PIIMatch } from '../../utils/piiScanner'
 import { LetterTypeIcon } from './LetterIcons'
 import { ConfectionButton } from './ConfectionButton'
@@ -156,7 +157,10 @@ export function LetterGenerator(props: LetterGeneratorProps) {
       const { placeholders, formSansPII } = pseudonymizeForm(form)
       const currentValue = (formSansPII[field] as string | undefined) ?? ''
       const { system, user } = buildZonePrompt(field, formSansPII, dossier, currentValue, profile.profession)
-      const text = await callClaude(apiKey, system, user, 600, false, 'claude-haiku-4-5-20251001')
+      const text = await callClaude(
+        apiKey, maskKnownNames(system, placeholders), maskKnownNames(user, placeholders),
+        600, false, CLAUDE_MODELS.VOICE_REFORMULATION,
+      )
       const cleaned = rehydrateText(text.trim(), placeholders)
       // Si Haiku répond une chaîne vide (pas de donnée exploitable), on n'écrase pas.
       if (cleaned.trim()) {
@@ -173,7 +177,7 @@ export function LetterGenerator(props: LetterGeneratorProps) {
         type: type ?? 'fin_pec',
         pseudonymized: true,
         piiWarningsCount: 0,
-        modelUsed: 'claude-haiku-4-5',
+        modelUsed: CLAUDE_MODELS.VOICE_REFORMULATION,
         resultLength: cleaned.length,
       })
     } catch (e) {
@@ -233,7 +237,10 @@ export function LetterGenerator(props: LetterGeneratorProps) {
       //    data clinique (non identifiante) + âge + pathologie est transmise.
       const { placeholders, formSansPII } = pseudonymizeForm(form)
       const { system, user } = buildLetterPrompt(type, formSansPII, profile.profession)
-      const text = await callClaude(apiKey, system, user, 2500, false)
+      const text = await callClaude(
+        apiKey, maskKnownNames(system, placeholders), maskKnownNames(user, placeholders),
+        2500, false, CLAUDE_MODELS.DEFAULT,
+      )
       // ── Réhydratation côté client : les vraies valeurs sont réinjectées
       //    dans le texte avant qu'il soit affiché ou sauvegardé.
       const cleaned = rehydrateText(text.trim(), placeholders)
@@ -254,7 +261,7 @@ export function LetterGenerator(props: LetterGeneratorProps) {
         type,
         pseudonymized: true,
         piiWarningsCount: warningsCount,
-        modelUsed: 'claude-sonnet-4-6',
+        modelUsed: CLAUDE_MODELS.DEFAULT,
         resultLength: cleaned.length,
       })
       // Reset flags pour la prochaine génération

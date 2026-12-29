@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
+import { audioExtension, recorderMimeType } from '../../utils/audioFormat'
 import { transcribeAudio, generateNarrativeReport, TranscriptionTransientError } from '../../utils/voiceBilanClient'
 import { patientKeyToScrubHint, type ScrubPatientHint } from '../../utils/transcriptionScrub'
 import {
@@ -225,12 +226,8 @@ export function BilanVocalMode({ zone, patientKey, initialReport, onChange }: Pr
     const stream = streamRef.current
     if (!stream) return
 
-    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-      ? 'audio/webm;codecs=opus'
-      : 'audio/webm'
-
     const mr = new MediaRecorder(stream, {
-      mimeType,
+      mimeType: recorderMimeType(),
       audioBitsPerSecond: AUDIO_BITRATE,
     })
     currentChunksRef.current = []
@@ -242,7 +239,7 @@ export function BilanVocalMode({ zone, patientKey, initialReport, onChange }: Pr
 
     mr.onstop = async () => {
       const idx = chunkIndexRef.current
-      const blob = new Blob(currentChunksRef.current, { type: mimeType })
+      const blob = new Blob(currentChunksRef.current, { type: mr.mimeType })
       const durationSec = Math.round((Date.now() - chunkStartAtRef.current) / 1000)
       const sizeBytes = blob.size
 
@@ -532,7 +529,7 @@ export function BilanVocalMode({ zone, patientKey, initialReport, onChange }: Pr
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `bilan-vocal-${target.zone}-${target.createdAt.slice(0, 19).replace(/[:T]/g, '-')}.webm`
+    a.download = `bilan-vocal-${target.zone}-${target.createdAt.slice(0, 19).replace(/[:T]/g, '-')}.${audioExtension(blob.type)}`
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
@@ -614,7 +611,7 @@ export function BilanVocalMode({ zone, patientKey, initialReport, onChange }: Pr
               onClick={() => downloadAudio(rec)}
               style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '0.65rem 1rem', background: 'var(--surface)', color: 'var(--text-main)', border: '1.5px solid var(--border-color)', borderRadius: 10, cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600 }}
             >
-              📥 Télécharger l'audio (.webm)
+              📥 Télécharger l'audio
             </button>
           )}
           <button
@@ -821,7 +818,7 @@ export function BilanVocalMode({ zone, patientKey, initialReport, onChange }: Pr
                 onClick={() => downloadAudio(null)}
                 style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '0.6rem 1.2rem', background: 'var(--surface)', color: 'var(--text-main)', border: '1.5px solid var(--border-color)', borderRadius: 10, cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}
               >
-                📥 Télécharger l'audio brut (.webm)
+                📥 Télécharger l'audio brut
               </button>
             )}
             <button

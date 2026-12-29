@@ -205,7 +205,7 @@ Voici la structure EXACTE que ta réponse doit suivre en format Markdown :
   const sanitize = (text: string): string =>
     text.replace(/[\u2018\u2019\u2032]/g, "'").replace(/[\u201C\u201D]/g, '"')
       .replace(/\u2013/g, '-').replace(/\u2014/g, '-').replace(/\u2026/g, '...')
-      .replace(/\u00A0/g, ' ').replace(/[\u200B\u200C\u200D\uFEFF]/g, '')
+      .replace(/\u00A0/g, ' ').replace(/\u200B|\u200C|\u200D|\uFEFF/g, '')
       .replace(/\u00B2/g, '2').replace(/\u00B3/g, '3')
       .replace(/\u2265/g, '>=').replace(/\u2264/g, '<=')
 

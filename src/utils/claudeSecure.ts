@@ -1,5 +1,7 @@
 import type { BilanDocument, AICallCategory, AICallAuditEntry } from '../types'
 import { callClaude } from './claudeClient'
+import { CLAUDE_MODELS } from './claudeModels'
+import { scrubPatientName } from './transcriptionScrub'
 
 /**
  * Wrapper sécurisé autour de callClaude.
@@ -62,24 +64,6 @@ export class UnmaskedDocumentsError extends Error {
   }
 }
 
-/**
- * Construit un regex robuste à partir de tokens qui sont au moins de 2 caractères.
- */
-function buildFinalScrubber(nom?: string, prenom?: string): { scrub: (t: string) => string; count: (t: string) => number } {
-  const tokens = [nom, prenom]
-    .filter((t): t is string => typeof t === 'string' && t.trim().length >= 2)
-    .map(t => t.trim())
-  if (tokens.length === 0) {
-    return { scrub: (t) => t, count: () => 0 }
-  }
-  const escaped = tokens.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-  const pattern = new RegExp(`\\b(?:${escaped.join('|')})\\b`, 'gi')
-  return {
-    scrub: (t) => t.replace(pattern, '[PATIENT]'),
-    count: (t) => (t.match(pattern) ?? []).length,
-  }
-}
-
 export async function callClaudeSecure(opts: SecureCallOptions): Promise<string> {
   const {
     apiKey, systemPrompt, userPrompt, maxOutputTokens, jsonMode, preferredModel,
@@ -94,10 +78,11 @@ export async function callClaudeSecure(opts: SecureCallOptions): Promise<string>
   }
 
   // ── Défense en profondeur : scrub final avant envoi ────────────────────
-  const { scrub, count } = buildFinalScrubber(patient.nom, patient.prenom)
-  const cleanedSystem = scrub(systemPrompt)
-  const cleanedUser = scrub(userPrompt)
-  const replacementsCount = count(systemPrompt) + count(userPrompt)
+  const system = scrubPatientName(systemPrompt, patient)
+  const user = scrubPatientName(userPrompt, patient)
+  const cleanedSystem = system.text
+  const cleanedUser = user.text
+  const replacementsCount = system.replacements + user.replacements
 
   const promptLength = cleanedSystem.length + cleanedUser.length
   const hasDocuments = docs.length > 0
@@ -135,7 +120,7 @@ export async function callClaudeSecure(opts: SecureCallOptions): Promise<string>
           hasDocuments,
           documentsCount,
           documentsUnmasked,
-          modelUsed: preferredModel ?? 'claude-sonnet-4-6',
+          modelUsed: preferredModel ?? CLAUDE_MODELS.DEFAULT,
           promptLength,
           resultLength: result.length,
           success,

@@ -6,7 +6,7 @@ import {
 import type { EpisodeData } from './treatmentEpisodes'
 import { pk } from './syncEngine'
 import type {
-  BilanRecord, BilanIntermediaireRecord, NoteSeanceRecord,
+  BilanRecord, NoteSeanceRecord,
   ClosedTreatment, PrescriptionEntry, PatientPrescription,
 } from '../types'
 
@@ -38,11 +38,6 @@ const bilan = (id: number, createdAt?: string, dateBilan = '01/01/2024'): BilanR
   id, nom: 'Dupont', prenom: 'Jean', dateBilan, dateNaissance: '1990-01-01',
   zoneCount: 1, bilanType: 'epaule', ...(createdAt ? { createdAt } : {}),
 } as BilanRecord)
-
-const interm = (id: number, createdAt?: string, dateBilan = '01/02/2024'): BilanIntermediaireRecord => ({
-  id, patientKey: PATIENT, nom: 'Dupont', prenom: 'Jean', dateNaissance: '1990-01-01',
-  dateBilan, bilanType: 'epaule', ...(createdAt ? { createdAt } : {}),
-} as BilanIntermediaireRecord)
 
 const note = (id: number, createdAt?: string, dateSeance = '01/02/2024'): NoteSeanceRecord => ({
   id, patientKey: PATIENT, nom: 'Dupont', prenom: 'Jean', dateNaissance: '1990-01-01',

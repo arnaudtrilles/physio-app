@@ -39,14 +39,12 @@ export function Tutorial({
 
   useEffect(() => {
     if (!containerEl) return
-    const cr = containerEl.getBoundingClientRect()
-    setCSize({ w: cr.width, h: cr.height })
-
-    if (!step?.selector) { setSpotlight(null); return }
-
+    const selector = step?.selector
     if (timerRef.current) clearTimeout(timerRef.current)
     timerRef.current = setTimeout(() => {
-      const el = containerEl.querySelector(step.selector!)
+      const cr = containerEl.getBoundingClientRect()
+      setCSize({ w: cr.width, h: cr.height })
+      const el = selector ? containerEl.querySelector(selector) : null
       if (!el) { setSpotlight(null); return }
       const er = el.getBoundingClientRect()
       const pad = step.padding ?? 10
@@ -56,10 +54,10 @@ export function Tutorial({
         w: er.width + pad * 2,
         h: er.height + pad * 2,
       })
-    }, 350)
+    }, selector ? 350 : 0)
 
     return () => { if (timerRef.current) clearTimeout(timerRef.current) }
-  }, [currentIdx, step?.selector, containerEl])
+  }, [currentIdx, step?.selector, step?.padding, containerEl])
 
   const { w: cW, h: cH } = cSize
   const PAD = 14

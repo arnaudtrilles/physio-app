@@ -1249,7 +1249,7 @@ export const generatePDF = async (
   }
 
   // ── Footer sur chaque page ────────────────────────────────────────────────
-  const totalPages = (doc as any).internal.getNumberOfPages()
+  const totalPages = doc.getNumberOfPages()
   for (let p = 1; p <= totalPages; p++) {
     doc.setPage(p)
     // Ligne de séparation footer
@@ -1770,7 +1770,7 @@ export const generateAIPDF = (
   }
 
   // ── Footer ──
-  const totalPages = (doc as any).internal.getNumberOfPages()
+  const totalPages = doc.getNumberOfPages()
   for (let pg = 1; pg <= totalPages; pg++) {
     doc.setPage(pg)
     doc.setDrawColor(...C.light)
@@ -1968,7 +1968,7 @@ export const generateLetterPDF = (options: LetterPDFOptions): Blob | void => {
   }
 
   // ── Footer ─────────────────────────────────────────────────────────────
-  const totalPages = (doc as any).internal.getNumberOfPages()
+  const totalPages = doc.getNumberOfPages()
   for (let pg = 1; pg <= totalPages; pg++) {
     doc.setPage(pg)
     doc.setDrawColor(...C.light)
@@ -2292,7 +2292,7 @@ export const generateAuditPDF = (options: AuditPDFOptions) => {
   }
 
   // ── Footer standard toutes pages ──
-  const totalPages = (doc as any).internal.getNumberOfPages()
+  const totalPages = doc.getNumberOfPages()
   for (let pg = 1; pg <= totalPages; pg++) {
     doc.setPage(pg)
     doc.setDrawColor(...C.light)

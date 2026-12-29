@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 
 export interface PatientEditValue {
   nom: string
@@ -17,8 +17,6 @@ export function PatientEditModal({ initial, onCancel, onSave }: PatientEditModal
   const [val, setVal] = useState<PatientEditValue>(initial)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState<string>('')
-
-  useEffect(() => { setVal(initial) }, [initial])
 
   const trimmedNom = val.nom.trim()
   const trimmedPrenom = val.prenom.trim()

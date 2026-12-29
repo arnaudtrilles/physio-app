@@ -45,8 +45,9 @@ export function stripDeadAnalyseIA(bilans: BilanRecord[]): BilanRecord[] {
 
   return bilans.map((bilan) => {
     if (bilan && Object.prototype.hasOwnProperty.call(bilan, DEAD_FIELD)) {
-      const { [DEAD_FIELD]: _dead, ...clean } = bilan as BilanRecord & Record<string, unknown>
-      return clean as BilanRecord
+      const clean: BilanRecord & Record<string, unknown> = { ...bilan }
+      delete clean[DEAD_FIELD]
+      return clean
     }
     return bilan
   })

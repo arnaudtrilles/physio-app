@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react'
+import { memo, useMemo, useState } from 'react'
 import { pk } from '../lib/syncEngine'
 import type { BilanRecord, BilanIntermediaireRecord, NoteSeanceRecord, ClosedTreatment } from '../types'
 
@@ -29,6 +29,7 @@ const parseFR = (d: string) => {
 export const DashboardStats = memo(function DashboardStats({ bilans, intermediaires, notesSeance, closedTreatments = [], onSelectPatient }: DashboardStatsProps) {
 
   // Build a set of closed treatment keys (patientKey|bilanType) for fast lookup
+  const [now] = useState(() => Date.now())
   const closedKeys = useMemo(() => {
     const set = new Set<string>()
     for (const c of closedTreatments) set.add(`${c.patientKey}|${c.bilanType}`)
@@ -37,14 +38,13 @@ export const DashboardStats = memo(function DashboardStats({ bilans, intermediai
 
   // ── Séances cette semaine ──────────────────────────────────────────────────
   const seancesThisWeek = useMemo(() => {
-    const now = Date.now()
     const weekAgo = now - 7 * 86400000
     let count = 0
     for (const b of bilans) { if (parseFR(b.dateBilan) > weekAgo) count++ }
     for (const r of intermediaires) { if (parseFR(r.dateBilan) > weekAgo) count++ }
     for (const n of notesSeance) { if (parseFR(n.dateSeance) > weekAgo) count++ }
     return count
-  }, [bilans, intermediaires, notesSeance])
+  }, [bilans, intermediaires, notesSeance, now])
 
   // ── Amélioration moyenne (EVN) ─────────────────────────────────────────────
   const tauxAmelioration = useMemo(() => {

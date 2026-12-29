@@ -1,8 +1,28 @@
 import { useState, useRef, useEffect } from 'react';
 
+// API Web Speech : absente des types DOM de TypeScript.
+interface SpeechResultEvent {
+  resultIndex: number
+  results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }>
+}
+interface SpeechRecognizer {
+  lang: string
+  continuous: boolean
+  interimResults: boolean
+  onend: (() => void) | null
+  onerror: (() => void) | null
+  onresult: ((event: SpeechResultEvent) => void) | null
+  start(): void
+  stop(): void
+}
+type SpeechWindow = Window & {
+  SpeechRecognition?: new () => SpeechRecognizer
+  webkitSpeechRecognition?: new () => SpeechRecognizer
+}
+
 export const useSpeechRecognition = () => {
   const [activeField, setActiveField] = useState<string | null>(null);
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<SpeechRecognizer | null>(null);
   const finalTranscriptRef = useRef<string>('');
   const isMountedRef = useRef(true);
 
@@ -47,8 +67,8 @@ export const useSpeechRecognition = () => {
     safeSetActiveField(fieldName);
     finalTranscriptRef.current = '';
 
-    // @ts-ignore
-    const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const { SpeechRecognition, webkitSpeechRecognition } = window as SpeechWindow;
+    const SpeechRecognitionAPI = SpeechRecognition ?? webkitSpeechRecognition;
     if (!SpeechRecognitionAPI) {
       safeSetActiveField(null);
       alert("Dictée vocale non supportée. Utilisez Chrome ou Edge.");
@@ -70,7 +90,7 @@ export const useSpeechRecognition = () => {
       safeSetActiveField(null);
     };
 
-    recognition.onresult = (event: any) => {
+    recognition.onresult = (event: SpeechResultEvent) => {
       if (!isMountedRef.current) return;
       let interim = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {

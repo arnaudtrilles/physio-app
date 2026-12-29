@@ -20,6 +20,9 @@ import { SmartObjectifs } from '../SmartObjectifs'
 import { SwipeToDelete } from '../shared/SwipeToDelete'
 import { useDatabaseContext, type TreatmentEpisode } from './DatabaseContext'
 
+// Suivi des prescriptions : prêt, mais masqué pour la première version.
+const SHOW_PRESCRIPTION_TRACKING: boolean = false
+
 /**
  * Vue détail d'un patient : en-tête, carte héro, suivi des prescriptions
  * (masqué pour le lancement v1), objectifs SMART, et la section d'évolution
@@ -251,7 +254,7 @@ export function PatientDetailView() {
                       />
 
                       {/* ── Prescription tracking (hidden for v1 launch) ── */}
-                      {false && (() => {
+                      {SHOW_PRESCRIPTION_TRACKING && (() => {
                         const rx = dbPrescriptions.find(p => p.patientKey === selectedPatient)
                         const noteCount = getPatientNotes(selectedPatient ?? '').length
                         const bilanCount = bilans.length
@@ -1238,7 +1241,7 @@ export function PatientDetailView() {
                                                       const raw = await callClaudeSecure({
                                                         apiKey,
                                                         systemPrompt: 'Tu es un kinésithérapeute expert. Analyse la séance actuelle dans le contexte de tout l\'historique COMPLET du patient (bilans, bilans intermédiaires, séances précédentes, analyses IA, exercices prescrits). Sois concis. Réponds UNIQUEMENT en JSON valide.',
-                                                        userPrompt: `HISTORIQUE COMPLET DU PATIENT (${ZONE_LABELS[zt] ?? zt}) :\n${historiqueStr}\n\nSÉANCE ACTUELLE (n°${note.numSeance}) :\nEVA : ${note.data.eva}/10\nÉvolution : ${note.data.evolution}\nObservance : ${note.data.observance}\nInterventions : ${note.data.interventions.join(', ')}\nDosage : ${note.data.detailDosage}\nTolérance : ${note.data.tolerance} ${note.data.toleranceDetail}\nRessenti : ${note.data.noteSubjective}\nProchaine étape : ${note.data.prochaineEtape.join(', ')}\nNote : ${note.data.notePlan}\n\nRéponds en JSON :\n{"resume":"1-2 phrases résumant la séance","evolution":"1 phrase sur la tendance globale de l\'évolution","vigilance":["point de vigilance 1","point 2 si pertinent"],"focus":"1 phrase sur quoi se focaliser à la prochaine séance","conseil":"1-2 phrases de conseil IA basé sur la direction de la symptomatologie et l\'historique — concret et actionnable"}`,
+                                                        userPrompt: `HISTORIQUE COMPLET DU PATIENT (${ZONE_LABELS[zt] ?? zt}) :\n${historiqueStr}\n\nSÉANCE ACTUELLE (n°${note.numSeance}) :\nEVA : ${note.data.eva}/10\nÉvolution : ${note.data.evolution}\nObservance : ${note.data.observance}\nInterventions : ${note.data.interventions.join(', ')}\nDosage : ${note.data.detailDosage}\nTolérance : ${note.data.tolerance} ${note.data.toleranceDetail}\nRessenti : ${note.data.noteSubjective}\nProchaine étape : ${note.data.prochaineEtape.join(', ')}\nNote : ${note.data.notePlan}\n\nRéponds en JSON :\n{"resume":"1-2 phrases résumant la séance","evolution":"1 phrase sur la tendance globale de l'évolution","vigilance":["point de vigilance 1","point 2 si pertinent"],"focus":"1 phrase sur quoi se focaliser à la prochaine séance","conseil":"1-2 phrases de conseil IA basé sur la direction de la symptomatologie et l'historique — concret et actionnable"}`,
                                                         maxOutputTokens: 2048,
                                                         jsonMode: true,
                                                         patient: { nom: note.nom, prenom: note.prenom, patientKey: note.patientKey },

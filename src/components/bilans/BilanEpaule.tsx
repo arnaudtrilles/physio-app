@@ -102,7 +102,7 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
   const updateScore = (k: string, v: string) => setScores(p => ({ ...p, [k]: v }))
 
   // ── Contrat Kiné ──
-  const [objectifsSMART, setObjectifsSMART]   = useState<Array<{id: number; titre: string; cible: string; dateCible: string}>>(
+  const [objectifsSMART, setObjectifsSMART]   = useState<Array<{id: number; titre: string; cible: string; dateCible: string}>>(() =>
     Array.isArray(_ck.objectifsSMART) ? _ck.objectifsSMART as Array<{id: number; titre: string; cible: string; dateCible: string}>
     : typeof _ck.objectifsSMART === 'string' && (_ck.objectifsSMART as string).trim()
       ? [{ id: Date.now(), titre: (_ck.objectifsSMART as string).trim(), cible: '', dateCible: '' }]

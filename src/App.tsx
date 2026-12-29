@@ -302,20 +302,21 @@ function App() {
   const [letterZonePicker, setLetterZonePicker] = useState<{ action: 'letter' | 'bilan_sortie' | 'seance' | 'intermediaire' } | null>(null)
   const isOnline = useOnlineStatus()
   const [profile, setProfile, profLoaded] = useIndexedDB<ProfileData>('physio_profile', DEFAULT_PROFILE)
-  const [_apiKeyStored, _setApiKey, keyLoaded] = useIndexedDB<string>('physio_api_key', '')
   const [onboarded, setOnboarded] = useIndexedDB<boolean>('physio_onboarded_v3', false)
   // Vertex AI: auth is server-side, no client key needed — always truthy
   const apiKey = 'vertex'
-  const allDataLoaded = dbLoaded && intLoaded && notesLoaded && objLoaded && exLoaded && docsLoaded && lettersLoaded && auditLoaded && aiAuditLoaded && profLoaded && keyLoaded && closedLoaded && sexeMapLoaded && prescLoaded
+  const allDataLoaded = dbLoaded && intLoaded && notesLoaded && objLoaded && exLoaded && docsLoaded && lettersLoaded && auditLoaded && aiAuditLoaded && profLoaded && closedLoaded && sexeMapLoaded && prescLoaded
 
   // ── PostHog : identification utilisateur ─────────────────────────────────
+  const userId = user?.id
+  const userEmail = user?.email
   useEffect(() => {
-    if (user) {
-      phIdentify(user.id, { email: user.email, plan: profile.plan ?? 'basique' })
+    if (userId) {
+      phIdentify(userId, { email: userEmail, plan: profile.plan ?? 'basique' })
     } else {
       phReset()
     }
-  }, [user?.id, profile.plan])
+  }, [userId, userEmail, profile.plan])
 
   // ── Sync IndexedDB ↔ Supabase ──────────────────────────────────────────────
   const { syncStatus, patientMapRef, dataOwner, saveBeforeLeaving } = useSync({
@@ -1231,7 +1232,7 @@ Règles :
      .replace(/__(.+?)__/g, '$1')
      .replace(/_(.+?)_/g, '$1')
      .replace(/^#{1,6}\s+/gm, '')
-     .replace(/^[\-\*]\s+/gm, '- ')
+     .replace(/^[-*]\s+/gm, '- ')
      .replace(/`(.+?)`/g, '$1')
      .replace(/\[(.+?)\]\(.+?\)/g, '$1')
 
@@ -1319,7 +1320,7 @@ Règles :
     } finally {
       setGeneratingCompteRenduIds(prev => prev.filter(id => id !== snapshot.id))
     }
-  }, [apiKey, profile.profession])
+  }, [apiKey, profile.profession, recordAIAudit, askUnmaskedDocsConfirm, setDb])
 
   const saveBilan = (status: 'complet' | 'incomplet') => {
     const bilanData = getBilanData()
@@ -2022,6 +2023,7 @@ Règles :
         }
         return (
           <PatientEditModal
+            key={editingPatientKey}
             initial={initial}
             onCancel={() => setEditingPatientKey(null)}
             onSave={async (next) => {
@@ -2148,8 +2150,6 @@ Règles :
       {step === 'pricing' && (
         <PricingPage
           currentPlan={profile.plan}
-          userId={user?.id}
-          userEmail={user?.email}
           onClose={() => setStep('profile')}
         />
       )}

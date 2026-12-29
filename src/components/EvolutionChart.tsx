@@ -78,7 +78,7 @@ export function EvolutionChart({ points, title, compact, improvementPct }: Evolu
   const gridLines = [0, 2, 4, 6, 8, 10].map(v => ({ v, y: yScale(v) }))
 
   // ── Dates affichées en bas (début + fin + quelques intermédiaires) ───
-  const dateTicks = useMemo(() => {
+  const dateTicks = (() => {
     const max = compact ? 3 : 5
     if (plotted.length <= max) return plotted
     const step = (plotted.length - 1) / (max - 1)
@@ -88,7 +88,7 @@ export function EvolutionChart({ points, title, compact, improvementPct }: Evolu
       ticks.push(plotted[idx])
     }
     return ticks
-  }, [plotted, compact])
+  })()
 
   const firstVal = sorted[0].value
   const lastVal = sorted[sorted.length - 1].value

@@ -113,6 +113,18 @@ function buildNameScrubber(hint?: ScrubPatientHint): RegExp | null {
   return new RegExp(`(^|[^\\p{L}\\p{N}_])(?:${alt})(?![\\p{L}\\p{N}_])`, 'giu')
 }
 
+/** Masque uniquement le nom et le prénom, sans toucher au reste du texte. */
+export function scrubPatientName(text: string, hint?: ScrubPatientHint): ScrubResult {
+  const pattern = buildNameScrubber(hint)
+  if (!text || !pattern) return { text: text ?? '', replacements: 0 }
+  let replacements = 0
+  const scrubbed = text.replace(pattern, (_m: string, lead: string) => {
+    replacements++
+    return `${lead}[PATIENT]`
+  })
+  return { text: scrubbed, replacements }
+}
+
 /**
  * Scrub une transcription orale avant envoi à un sous-traitant IA.
  * - Anonymise nom/prénom du patient si fourni.

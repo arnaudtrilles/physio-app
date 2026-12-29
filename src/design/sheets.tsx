@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { colors, spacing, radius, typography, shadow, motion } from './tokens'
 
 // ──────────────────────────────────────────────────────────────────
@@ -21,22 +21,25 @@ export function BottomSheet({ open, onClose, title, subtitle, children, maxHeigh
   const [closing, setClosing] = useState(false)
   const dragRef = useRef<{ startY: number; dragging: boolean } | null>(null)
 
-  useEffect(() => {
-    if (!open) { setDragY(0); setClosing(false); dragRef.current = null }
-  }, [open])
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    setDragY(0)
+    setClosing(false)
+  }
+
+  const dismiss = useCallback(() => {
+    setDragY(0)
+    setClosing(true)
+    setTimeout(() => { setClosing(false); onClose() }, 350)
+  }, [onClose])
 
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && dismiss()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open])
-
-  const dismiss = () => {
-    setDragY(0)
-    setClosing(true)
-    setTimeout(() => { setClosing(false); onClose() }, 350)
-  }
+  }, [open, dismiss])
 
   const onTouchStart = (e: React.TouchEvent) => {
     if (closing) return

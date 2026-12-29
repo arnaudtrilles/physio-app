@@ -19,18 +19,15 @@
  *
  * Correctif : on compare des **timestamps de création**. Deux sources, par
  * ordre de fiabilité :
- *   1. `createdAt` (ISO) — indice de précision LOCAL (sub-jour), posé à la
- *      création du record. Volontairement NON synchronisé : la synchro cloud
- *      est un full-replace ; renvoyer `created_at` réinitialiserait la colonne
- *      à `now()` pour toute ligne héritée → de vieux traitements clôturés se
- *      « rouvriraient » à tort (régression). On laisse donc `createdAt` mourir
- *      au round-trip et on s'appuie sur :
+ *   1. `createdAt` (ISO), précis à la milliseconde, posé à la création et
+ *      synchronisé dans `_meta` pour les bilans, intermédiaires et séances.
+ *      Absent des anciennes données et des prescriptions, d'où :
  *   2. la **date clinique** (`dateBilan` / `dateSeance` / `datePrescription`) —
  *      déjà synchronisée, posée une seule fois, toujours présente, au format
  *      "dd/mm/yyyy". C'est la source de vérité DURABLE (précision au jour).
  *
  * `recordCreatedMs(record, dateClinique)` combine les deux : `createdAt` s'il
- * est là (session locale, précision fine), sinon la date clinique parsée,
+ * est là (précision fine), sinon la date clinique parsée,
  * sinon l'`id` s'il est déjà à l'échelle ms, sinon 0 (conservateur).
  */
 
@@ -82,8 +79,8 @@ export function parseClinicalDate(raw?: string): number {
  * Ordre : `createdAt` (ISO, indice LOCAL sub-jour) → date clinique parsée
  * (durable, synchronisée, précision au jour) → `id` s'il est déjà à l'échelle
  * ms (record hors-ligne hérité) → 0 (conservateur : antérieur à toute clôture).
- * `createdAt` n'est PAS synchronisé (cf. en-tête) ; la date clinique est le
- * filet durable après tout round-trip cloud.
+ * `createdAt` manque sur les anciennes données (cf. en-tête) ; la date clinique
+ * prend alors le relais.
  */
 export function recordCreatedMs(
   r: { createdAt?: string; id: number }, clinicalDate?: string,

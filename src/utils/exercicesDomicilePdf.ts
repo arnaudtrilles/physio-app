@@ -20,7 +20,7 @@ const sanitize = (text: string): string =>
     .replace(/\u2014/g, '-')
     .replace(/\u2026/g, '...')
     .replace(/\u00A0/g, ' ')
-    .replace(/[\u200B\u200C\u200D\uFEFF]/g, '')
+    .replace(/\u200B|\u200C|\u200D|\uFEFF/g, '')
     .replace(/\u00B2/g, '2')
     .replace(/\u00B3/g, '3')
     .replace(/\u2265/g, '>=')

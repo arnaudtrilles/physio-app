@@ -213,7 +213,7 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
       lastEva,
       lastScores,
     }
-  }, [initialData, notes, noteCount, prescribedSessions, initialBilanData, currentEvn, lastIntermediaire])
+  }, [initialData, notes, noteCount, bilanCount, prescribedSessions, initialBilanData, currentEvn, lastIntermediaire])
 
   // ── Section 1: Motif de sortie ─────────────────────────────────────────────
   const [motif, setMotif] = useState<MotifSortie | ''>((initialData?.motif as MotifSortie) ?? '')

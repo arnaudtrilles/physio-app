@@ -8,9 +8,9 @@
  * cache de dictée. Sur un poste partagé, deux conséquences :
  *   1. Snoop hors-ligne : le praticien suivant (ou un tiers) peut rouvrir l'app
  *      et consulter les données résiduelles sans authentification.
- *   2. Fuite inter-comptes : à la connexion de B, `mergeWithLocalDocs` fait
- *      l'UNION cloud(B) + local(A) → les patients de A apparaissent dans la
- *      session de B et sont même ré-uploadés sous le compte de B.
+ *   2. Fuite inter-comptes : si B se connecte ensuite, les patients de A sont
+ *      encore sur l'appareil. L'app bloque ce cas (`ForeignDataScreen`), mais
+ *      mieux vaut ne rien laisser derrière soi.
  *
  * Stratégie
  * ---------

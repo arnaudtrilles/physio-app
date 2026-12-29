@@ -295,7 +295,7 @@ export function LockScreen({ userId, userEmail, onUnlocked, onForgot, onConfigMi
           </div>
           {error && <div style={errorStyle}>{error}</div>}
           <Button type="submit" variant="primary" size="lg" fullWidth disabled={busy || cooldown > 0}>
-            {cooldown > 0 ? `Réessayez dans ${cooldown} s` : busy ? 'Vérification…' : 'Déverrouiller'}
+            {cooldown > 0 ? `Réessayez dans ${cooldown}\u00a0s` : busy ? 'Vérification…' : 'Déverrouiller'}
           </Button>
           {configRef.current?.credentialId && (
             <Button

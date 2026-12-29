@@ -230,22 +230,27 @@ export default function AdminPage() {
 
   useEffect(() => {
     if (!isAdmin || !user) return
-    setFetching(true)
-
-    if (!supabase) { setError('Supabase non configuré'); setFetching(false); return }
-    supabase.auth.getSession().then(({ data: { session } }) => {
-        if (!session?.access_token) { setError('Session expirée'); setFetching(false); return }
-        fetch('/api/admin-stats', {
-          headers: { Authorization: `Bearer ${session.access_token}` },
+    let cancelled = false
+    const load = async () => {
+      setFetching(true)
+      setError(null)
+      try {
+        const { data } = supabase ? await supabase.auth.getSession() : { data: { session: null } }
+        if (!data.session) throw new Error('Session expirée')
+        const res = await fetch('/api/admin-stats', {
+          headers: { Authorization: `Bearer ${data.session.access_token}` },
         })
-          .then(r => r.json())
-          .then(data => {
-            if (data.error) setError(data.error)
-            else setStats(data)
-          })
-          .catch(e => setError(e.message))
-          .finally(() => setFetching(false))
-      })
+        const body = await res.json()
+        if (body.error) throw new Error(body.error)
+        if (!cancelled) setStats(body)
+      } catch (e) {
+        if (!cancelled) setError((e as Error).message)
+      } finally {
+        if (!cancelled) setFetching(false)
+      }
+    }
+    void load()
+    return () => { cancelled = true }
   }, [isAdmin, user, loginKey])
 
   if (authLoading || fetching) return <Spinner />

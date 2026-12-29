@@ -71,6 +71,22 @@ export function pseudonymizeForm(form: LetterFormData): PseudonymizationMap {
 }
 
 /**
+ * Dernier filet avant l'envoi : remplace les vrais noms restés dans les champs
+ * libres ou le dossier par leur placeholder, que `rehydrateText` restaure ensuite.
+ * Frontières Unicode : « Éric » ou « Hervé » échappent à `\b`.
+ */
+export function maskKnownNames(text: string, placeholders: Record<string, string>): string {
+  const byLength = Object.entries(placeholders)
+    .filter(([, real]) => real.length >= 2)
+    .sort(([, a], [, b]) => b.length - a.length)
+  return byLength.reduce((out, [ph, real]) => {
+    const name = real.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const pattern = new RegExp(`(^|[^\\p{L}\\p{N}_])${name}(?![\\p{L}\\p{N}_])`, 'giu')
+    return out.replace(pattern, (_m: string, lead: string) => `${lead}${ph}`)
+  }, text)
+}
+
+/**
  * Réinjecte les vraies valeurs dans le texte généré par l'IA.
  * Opère en une passe, insensible au fait que le LLM ait éventuellement
  * légèrement modifié la casse autour du placeholder.

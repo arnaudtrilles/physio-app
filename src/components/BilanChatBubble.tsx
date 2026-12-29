@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import type { BilanRecord, BilanDocument, AICallAuditEntry } from '../types'
 import { buildBilanDataSummary, roleTitle } from '../utils/clinicalPrompt'
@@ -234,7 +234,7 @@ ${buildBilanContextBlock()}`
       if (isMountedRef.current) setLoading(false)
     }
   }
-  sendRef.current = send
+  useLayoutEffect(() => { sendRef.current = send })
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {

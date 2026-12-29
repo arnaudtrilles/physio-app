@@ -23,7 +23,6 @@ export function DocumentMasker({ imageDataUrl, fileName, onConfirm, onCancel }: 
   const [drawing, setDrawing] = useState<{ startX: number; startY: number } | null>(null)
   const [currentRect, setCurrentRect] = useState<Rect | null>(null)
   const [imgSize, setImgSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 })
-  const [scale, setScale] = useState(1)
   const [showNoMaskWarning, setShowNoMaskWarning] = useState(false)
   const [containerSize, setContainerSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 })
 
@@ -55,18 +54,19 @@ export function DocumentMasker({ imageDataUrl, fileName, onConfirm, onCancel }: 
     return () => ro.disconnect()
   }, [])
 
+  // Fit canvas entirely dans le container (largeur ET hauteur), avec padding
+  const padding = 16
+  const scale = imgSize.w === 0 || containerSize.w === 0
+    ? 1
+    : Math.min((containerSize.w - padding * 2) / imgSize.w, (containerSize.h - padding * 2) / imgSize.h, 1)
+
   // Draw canvas
   useEffect(() => {
     const canvas = canvasRef.current
     const img = imgRef.current
     if (!canvas || !img || imgSize.w === 0 || containerSize.w === 0) return
 
-    // Fit canvas entirely dans le container (largeur ET hauteur), avec padding
-    const padding = 16
-    const availW = containerSize.w - padding * 2
-    const availH = containerSize.h - padding * 2
-    const s = Math.min(availW / imgSize.w, availH / imgSize.h, 1)
-    setScale(s)
+    const s = scale
 
     // Gérer Retina / high-DPI : rendu à la densité réelle du device (écriture nette)
     const dpr = window.devicePixelRatio || 1
@@ -97,7 +97,7 @@ export function DocumentMasker({ imageDataUrl, fileName, onConfirm, onCancel }: 
       ctx.lineWidth = 2
       ctx.strokeRect(currentRect.x * s, currentRect.y * s, currentRect.w * s, currentRect.h * s)
     }
-  }, [rects, currentRect, imgSize, containerSize])
+  }, [rects, currentRect, imgSize, containerSize, scale])
 
   const getCoords = (e: React.MouseEvent | React.TouchEvent): { x: number; y: number } => {
     const canvas = canvasRef.current

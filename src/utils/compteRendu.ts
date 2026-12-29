@@ -188,13 +188,44 @@ export const COMPTE_RENDU_FORBIDDEN_TERMS = [
   /\bsuspicion\s+de/i,
 ] as const
 
-export function detectForbiddenTerms(text: string): string[] {
-  const hits: string[] = []
-  for (const re of COMPTE_RENDU_FORBIDDEN_TERMS) {
-    const m = text.match(re)
-    if (m) hits.push(m[0])
+const plain = (text: string) => text.replace(/’/g, "'").toLowerCase()
+
+/** Termes interdits présents dans `text` que le praticien n'a pas écrits lui-même dans `source`. */
+export function detectForbiddenTerms(text: string, source = ''): string[] {
+  const written = plain(source)
+  return COMPTE_RENDU_FORBIDDEN_TERMS
+    .map(re => plain(text).match(re)?.[0])
+    .filter((hit): hit is string => hit !== undefined && !written.includes(hit))
+}
+
+// Sans son libellé, un élément de liste n'a plus de sens : on le retire entier.
+const LABEL_KEYS = ['libelle', 'nom', 'mouvement', 'localisation']
+
+/**
+ * Retire les phrases où l'IA conclut à la place du praticien. Une formule que le
+ * praticien a lui-même saisie est conservée : c'est alors sa conclusion.
+ */
+export function removeForbiddenSentences<T>(value: T, source: string): T {
+  const clean = (v: unknown): unknown => {
+    if (typeof v === 'string') {
+      if (detectForbiddenTerms(v, source).length === 0) return v
+      const kept = (v.match(/[^.!?;\n]+[.!?;\n]*\s*/g) ?? [v]).filter(part => detectForbiddenTerms(part, source).length === 0)
+      return kept.join('').trim() || null
+    }
+    if (Array.isArray(v)) {
+      return v.flatMap(item => {
+        const next = clean(item)
+        const lostLabel = next !== null && typeof next === 'object' && LABEL_KEYS.some(
+          k => (item as Record<string, unknown>)[k] && !(next as Record<string, unknown>)[k])
+        return (next === null && item !== null) || lostLabel ? [] : [next]
+      })
+    }
+    if (v !== null && typeof v === 'object') {
+      return Object.fromEntries(Object.entries(v).map(([k, child]) => [k, clean(child)]))
+    }
+    return v
   }
-  return hits
+  return clean(value) as T
 }
 
 // ── Prompts ───────────────────────────────────────────────────────────
@@ -912,21 +943,8 @@ export async function generateCompteRendu(opts: GenerateCompteRenduOptions): Pro
   const parsed = parseCompteRendu(raw, { sourceHash, enTete: buildEnTete(record) })
   if (!parsed) throw new Error('Réponse invalide — JSON inattendu')
 
-  // Garde-fou : détection des termes interdits dans les champs textuels libres.
-  // Scan ciblé pour éviter de polluer les logs avec les abréviations standard.
-  const textsToScan: string[] = [
-    parsed.data.anamnese.plaintePrincipale ?? '',
-    parsed.data.anamnese.facteurDeclenchantPousseeActuelle ?? '',
-    parsed.data.symptomatologie.retentissement ?? '',
-    parsed.data.projetTherapeutique.hypothesesPraticien ?? '',
-    ...parsed.data.anamnese.antecedents.map(a => `${a.libelle} ${a.detail ?? ''} ${a.lienAvecPlainte ?? ''}`),
-  ]
-  for (const t of textsToScan) {
-    const hits = detectForbiddenTerms(t)
-    if (hits.length > 0) {
-      console.warn('[compteRendu] termes interdits détectés', hits, 'dans', t.slice(0, 80))
-    }
-  }
-
-  return parsed
+  // Les saisies seules : les consignes du prompt citent elles aussi ces termes.
+  const praticienText = [...Object.values(src), instructions].filter(v => typeof v === 'string').join('\n')
+  const { enTete, ...content } = parsed.data
+  return { ...parsed, data: { enTete, ...removeForbiddenSentences(content, praticienText) } }
 }
