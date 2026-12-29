@@ -1,8 +1,8 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import Stripe from 'stripe'
-import { createClient } from '@supabase/supabase-js'
 import { rateLimit, getClientIp } from './_ratelimit.js'
-import { extractUserId } from './_auth.js'
+import { requireUser } from './_auth.js'
+import { GENERIC_ERROR, logError } from './_errors.js'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!)
 
@@ -24,43 +24,22 @@ const ALLOWED_PRICE_IDS = new Set([
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
 
+  // L'identité vient de la session vérifiée, jamais du corps de la requête :
+  // sinon on pourrait activer un forfait au nom d'un autre compte.
+  const auth = await requireUser(req)
+  if (!auth.ok) return res.status(auth.status).json({ error: auth.error })
+  const { userId } = auth
+  const userEmail = auth.email ?? undefined
+
   const ip = getClientIp(req.headers as Record<string, string | string[] | undefined>)
-  const tokenUserId = extractUserId(req)
-  const rl = await rateLimit({ config: RATE_LIMIT_CONFIG, userId: tokenUserId, ip })
+  const rl = await rateLimit({ config: RATE_LIMIT_CONFIG, userId, ip })
   if (!rl.allowed) {
     const retrySec = Math.max(1, Math.ceil((rl.retryAfterMs ?? 60_000) / 1000))
     res.setHeader('Retry-After', String(retrySec))
     return res.status(429).json({ error: `Trop de tentatives. Réessaie dans ${retrySec}s.` })
   }
 
-  // Authentification réelle : on vérifie le token côté serveur et on DÉRIVE
-  // l'identité (userId + email) de la session vérifiée. Tout `userId`/`userEmail`
-  // présent dans le body est volontairement ignoré : sans cette vérification, un
-  // client pouvait provisionner le plan payant d'un AUTRE compte en passant un
-  // userId arbitraire (client_reference_id/metadata → webhook → table profiles).
-  const authHeader = req.headers.authorization
-  if (!authHeader?.startsWith('Bearer ')) {
-    return res.status(401).json({ error: 'Authentification requise' })
-  }
-  const token = authHeader.slice(7)
-
-  const supabaseUrl = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL
-  const anonKey = process.env.SUPABASE_ANON_KEY ?? process.env.VITE_SUPABASE_ANON_KEY
-  if (!supabaseUrl || !anonKey) {
-    return res.status(500).json({ error: 'Supabase non configuré' })
-  }
-
-  const userClient = createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
-    auth: { persistSession: false },
-  })
-  const { data: { user }, error: authError } = await userClient.auth.getUser()
-  if (authError || !user) return res.status(401).json({ error: 'Token invalide' })
-
-  const userId = user.id
-  const userEmail = user.email ?? undefined
-
-  const { priceId, successUrl, cancelUrl } = req.body
+  const { priceId, successUrl, cancelUrl } = req.body ?? {}
 
   if (!priceId || !successUrl || !cancelUrl) {
     return res.status(400).json({ error: 'Missing required fields' })
@@ -79,7 +58,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   } catch {
     return res.status(400).json({ error: 'Invalid URL' })
   }
-  if (!allowedHosts.some(h => successHost.endsWith(h)) || !allowedHosts.some(h => cancelHost.endsWith(h))) {
+  if (!allowedHosts.includes(successHost) || !allowedHosts.includes(cancelHost)) {
     return res.status(400).json({ error: 'Invalid redirect URL' })
   }
 
@@ -92,15 +71,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       cancel_url: cancelUrl,
       client_reference_id: userId,
       customer_email: userEmail,
-      metadata: { userId: userId ?? '' },
+      metadata: { userId },
       subscription_data: {
-        metadata: { userId: userId ?? '' },
+        metadata: { userId },
       },
     })
 
     res.status(200).json({ url: session.url })
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Stripe error'
-    res.status(500).json({ error: message })
+    logError('checkout', err)
+    res.status(500).json({ error: GENERIC_ERROR })
   }
 }

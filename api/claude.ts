@@ -3,11 +3,11 @@ import Anthropic from '@anthropic-ai/sdk'
 import fs from 'node:fs'
 import path from 'node:path'
 import { rateLimit, getClientIp } from './_ratelimit.js'
-import { extractUserId } from './_auth.js'
+import { requireUser } from './_auth.js'
+import { GENERIC_ERROR, logError } from './_errors.js'
 import { applyCors } from './_cors.js'
 
-// 60/min par utilisateur authentifié, 10/min par IP en fallback anonyme.
-// Per-user → pas de faux positif sur cabinet partagé / 4G CGNAT.
+// 60/min par praticien. Per-user → pas de faux positif sur cabinet partagé / 4G CGNAT.
 const RATE_LIMIT_CONFIG = {
   name: 'claude',
   perUser: { max: 60, windowMs: 60_000 },
@@ -15,6 +15,12 @@ const RATE_LIMIT_CONFIG = {
 }
 // Timeout global : 120s (modèles lents comme Opus peuvent prendre du temps)
 const CLAUDE_TIMEOUT_MS = 120_000
+
+// Au-delà de tout usage réel de l'app : bornes contre un client détourné.
+const MAX_PROMPT_CHARS = 400_000
+const MAX_DOCUMENTS = 20
+const DEFAULT_OUTPUT_TOKENS = 8192
+const MAX_OUTPUT_TOKENS = 16_384
 
 // Plan Vercel Pro : maxDuration jusqu'à 300s (transcriptions longues = beaucoup de tokens)
 export const config = { maxDuration: 300 }
@@ -90,9 +96,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!applyCors(req, res, 'POST, OPTIONS')) return
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
 
+  const auth = await requireUser(req)
+  if (!auth.ok) return res.status(auth.status).json({ error: auth.error })
+
   const ip = getClientIp(req.headers as Record<string, string | string[] | undefined>)
-  const userId = extractUserId(req)
-  const rl = await rateLimit({ config: RATE_LIMIT_CONFIG, userId, ip })
+  const rl = await rateLimit({ config: RATE_LIMIT_CONFIG, userId: auth.userId, ip })
   if (!rl.allowed) {
     const retrySec = Math.max(1, Math.ceil((rl.retryAfterMs ?? 60_000) / 1000))
     res.setHeader('Retry-After', String(retrySec))
@@ -100,7 +108,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const { systemPrompt, userPrompt, maxOutputTokens, jsonMode, preferredModel, documents, temperature } = req.body as {
+    const { systemPrompt, userPrompt, maxOutputTokens, jsonMode, preferredModel, documents, temperature } = (req.body ?? {}) as {
       systemPrompt?: string
       userPrompt?: string
       maxOutputTokens?: number
@@ -110,7 +118,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       temperature?: number
     }
 
-    if (!userPrompt) return res.status(400).json({ error: 'userPrompt is required' })
+    if (typeof userPrompt !== 'string' || !userPrompt || (systemPrompt !== undefined && typeof systemPrompt !== 'string')) {
+      return res.status(400).json({ error: 'Requête invalide' })
+    }
+    if (userPrompt.length + (systemPrompt?.length ?? 0) > MAX_PROMPT_CHARS) {
+      return res.status(413).json({ error: 'Texte trop long pour l\'IA' })
+    }
+    if (Array.isArray(documents) && documents.length > MAX_DOCUMENTS) {
+      return res.status(413).json({ error: `Trop de documents (maximum ${MAX_DOCUMENTS})` })
+    }
+    const outputTokens = typeof maxOutputTokens === 'number' && maxOutputTokens > 0
+      ? Math.min(Math.floor(maxOutputTokens) || 1, MAX_OUTPUT_TOKENS)
+      : DEFAULT_OUTPUT_TOKENS
 
     // Température : défaut 0 (déterminisme — bilans cliniques, pas de créativité).
     // Le client peut passer une autre valeur si besoin (ex: brainstorm). On clampe
@@ -190,35 +209,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     let response: Anthropic.Message
     try {
-      const timeout = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Claude request timeout after 120s')), CLAUDE_TIMEOUT_MS)
-      )
-      response = await Promise.race([
-        client.messages.create({
-          model,
-          max_tokens: maxOutputTokens || 8192,
-          temperature: sanitizedTemperature,
-          system: systemBlocks,
-          messages,
-        }),
-        timeout,
-      ])
+      response = await client.messages.create({
+        model,
+        max_tokens: outputTokens,
+        temperature: sanitizedTemperature,
+        system: systemBlocks,
+        messages,
+      }, { timeout: CLAUDE_TIMEOUT_MS, maxRetries: 1 })
     } catch (e: unknown) {
-      const err = e as { status?: number; message?: string }
-      const status = err?.status ?? 500
-      const message = err?.message || 'Unknown Anthropic error'
-      if (status === 401 || status === 403) {
-        return res.status(status).json({ error: `Auth: ${message}` })
-      }
-      if (status === 429) {
-        return res.status(429).json({ error: `Rate limit: ${message}` })
-      }
-      if (status === 529 || status === 503) {
-        return res.status(503).json({ error: `Service overloaded: ${message}` })
-      }
-      if (status === 400) {
-        return res.status(400).json({ error: message })
-      }
+      logError('claude', e)
+      const status = (e as { status?: number })?.status
+      // Clé serveur refusée : ce n'est pas la session du praticien qui est en cause.
+      if (status === 401 || status === 403) return res.status(502).json({ error: 'Service IA mal configuré' })
+      if (status === 429) return res.status(429).json({ error: 'Service IA très sollicité. Réessayez dans une minute.' })
+      if (status === 529 || status === 503) return res.status(503).json({ error: 'Service IA surchargé. Réessayez dans un instant.' })
+      if (status === 400 || status === 413) return res.status(400).json({ error: 'Demande refusée par le service IA (document illisible ou trop volumineux ?)' })
       throw e
     }
 
@@ -227,7 +232,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const result = textBlock && textBlock.type === 'text' ? textBlock.text : ''
 
     if (!result) {
-      return res.status(503).json({ error: 'Empty response from Claude' })
+      return res.status(503).json({ error: 'Réponse vide de l\'IA. Réessayez.' })
     }
 
     return res.status(200).json({
@@ -242,8 +247,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       },
     })
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error'
-    console.error('[claude] proxy error:', message)
-    return res.status(500).json({ error: message })
+    logError('claude', err)
+    return res.status(500).json({ error: GENERIC_ERROR })
   }
 }

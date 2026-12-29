@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 
-// Origines autorisées : prod Vercel, previews `*.vercel.app`, dev local.
+// Origines autorisées : prod Vercel, previews de CE projet, dev local.
 // Tout le reste est rejeté — pas de wildcard `*` car les endpoints servent
 // du PHI / appellent des LLMs payés.
 const STATIC_ALLOWED = new Set([
@@ -16,7 +16,7 @@ function isAllowedOrigin(origin: string): boolean {
   // Previews Vercel : https://physio-app-version-finale-<hash>-<team>.vercel.app
   try {
     const u = new URL(origin)
-    if (u.protocol === 'https:' && u.hostname.endsWith('.vercel.app')) return true
+    if (u.protocol === 'https:' && /^physio-app-version-finale-[a-z0-9-]+\.vercel\.app$/.test(u.hostname)) return true
   } catch { /* origin invalide */ }
   return false
 }
@@ -28,7 +28,7 @@ export function applyCors(
   req: VercelRequest,
   res: VercelResponse,
   methods: string,
-  extraHeaders = 'Content-Type',
+  extraHeaders = 'Content-Type, Authorization',
 ): boolean {
   const origin = req.headers.origin
   const allowed = typeof origin === 'string' && isAllowedOrigin(origin)

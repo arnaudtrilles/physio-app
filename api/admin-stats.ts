@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { createClient } from '@supabase/supabase-js'
 import { rateLimit, getClientIp } from './_ratelimit.js'
 import { applyCors } from './_cors.js'
+import { GENERIC_ERROR, logError } from './_errors.js'
 
 const ADMIN_EMAILS = new Set(['elkamelelyes@gmail.com', 'arnaud.trilles@gmail.com'])
 const RATE_LIMIT = { max: 60, windowMs: 60_000 }
@@ -197,8 +198,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       generatedAt: new Date().toISOString(),
     })
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unknown error'
-    console.error('[admin-stats] error:', message)
-    return res.status(500).json({ error: message })
+    logError('admin-stats', err)
+    return res.status(500).json({ error: GENERIC_ERROR })
   }
 }

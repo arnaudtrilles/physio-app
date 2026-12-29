@@ -5,18 +5,17 @@ import type { PlanId, BillingInterval } from '../../config/stripePlans'
 
 interface PricingPageProps {
   currentPlan?: PlanId
-  userId?: string
-  userEmail?: string
   onClose: () => void
 }
 
-export function PricingPage({ currentPlan = 'basique', userId, userEmail, onClose }: PricingPageProps) {
+export function PricingPage({ currentPlan = 'basique', onClose }: PricingPageProps) {
   const [billings, setBillings] = useState<Record<PlanId, BillingInterval>>({
     basique: 'monthly',
     pro: 'monthly',
     cabinet: 'monthly',
   })
   const [loading, setLoading] = useState<PlanId | null>(null)
+  const [paymentError, setPaymentError] = useState('')
 
   function toggleBilling(planId: PlanId) {
     setBillings(prev => ({ ...prev, [planId]: prev[planId] === 'monthly' ? 'annual' : 'monthly' }))
@@ -25,6 +24,7 @@ export function PricingPage({ currentPlan = 'basique', userId, userEmail, onClos
   async function handleChoose(planId: PlanId, priceId: string) {
     if (planId === currentPlan) return
     setLoading(planId)
+    setPaymentError('')
     try {
       const auth = await authHeaders()
       const res = await fetch('/api/create-checkout-session', {
@@ -32,8 +32,6 @@ export function PricingPage({ currentPlan = 'basique', userId, userEmail, onClos
         headers: { 'Content-Type': 'application/json', ...auth },
         body: JSON.stringify({
           priceId,
-          userId,
-          userEmail,
           successUrl: `${window.location.origin}/?payment=success`,
           cancelUrl: `${window.location.origin}/?payment=cancelled`,
         }),
@@ -41,7 +39,8 @@ export function PricingPage({ currentPlan = 'basique', userId, userEmail, onClos
       const { url, error } = await res.json()
       if (error) throw new Error(error)
       window.location.href = url
-    } catch {
+    } catch (e) {
+      setPaymentError((e as Error).message || 'Paiement indisponible. Réessayez dans un instant.')
       setLoading(null)
     }
   }
@@ -59,11 +58,17 @@ export function PricingPage({ currentPlan = 'basique', userId, userEmail, onClos
       <div className="scroll-area" style={{ paddingBottom: '2rem' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
 
+          {paymentError && (
+            <div role="alert" style={{ padding: '0.7rem 0.9rem', borderRadius: 'var(--radius-md)', background: '#fef2f2', color: '#b91c1c', fontSize: '0.82rem' }}>
+              {paymentError}
+            </div>
+          )}
           {PLANS.map(plan => {
             const isCurrent = plan.id === currentPlan
             const isLoading = loading === plan.id
             const billing = billings[plan.id]
-            const isAnnual = billing === 'annual'
+            // Sans tarif annuel créé dans Stripe, l'afficher tromperait : c'est le mensuel qui serait débité.
+            const isAnnual = billing === 'annual' && !!plan.priceIdAnnual
 
             const monthlyPrice = plan.priceMonthly
             const annualTotal = plan.priceAnnual
@@ -99,7 +104,7 @@ export function PricingPage({ currentPlan = 'basique', userId, userEmail, onClos
                   </div>
 
                   {/* Toggle mensuel / annuel individuel */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  {plan.priceIdAnnual && <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <span style={{ fontSize: '0.65rem', fontWeight: 600, color: isAnnual ? 'var(--text-muted)' : 'var(--primary-dark)' }}>Mois</span>
                     <button
                       onClick={() => toggleBilling(plan.id)}
@@ -108,7 +113,7 @@ export function PricingPage({ currentPlan = 'basique', userId, userEmail, onClos
                       <span style={{ position: 'absolute', top: 2, left: isAnnual ? 18 : 2, width: 18, height: 18, borderRadius: '50%', background: 'white', boxShadow: '0 1px 3px rgba(0,0,0,0.2)', transition: 'left 0.2s' }} />
                     </button>
                     <span style={{ fontSize: '0.65rem', fontWeight: 600, color: isAnnual ? 'var(--primary-dark)' : 'var(--text-muted)' }}>An</span>
-                  </div>
+                  </div>}
                 </div>
 
                 {/* Prix */}

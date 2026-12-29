@@ -12,13 +12,8 @@ import { Redis } from '@upstash/redis'
 //
 // La clé de bucket est `${name}:user:${userId}`, `${name}:ip:${ip}` ou
 // `${name}:ipceil:${ip}` :
-//   - userId existe → limite per-user (généreuse, pas de fausse positive sur
-//     cabinet partagé / 4G CGNAT) ET un plafond per-IP large appliqué EN PLUS.
-//     Le plafond borne l'abus par JWT forgé : le userId n'étant qu'un décodage
-//     best-effort (cf. _auth.ts), un attaquant peut générer des `sub` aléatoires
-//     → autant de buckets per-user neufs = quota per-user illimité. Le plafond
-//     per-IP (par défaut perUser.max × 6) rattrape ce cas sans gêner un cabinet
-//     réel (6 postes à plein régime derrière une même IP).
+//   - userId existe → limite per-user (pas de faux positif sur cabinet partagé
+//     / 4G CGNAT) et plafond per-IP large en plus (6 postes à plein régime).
 //   - userId absent → fallback IP avec limite plus stricte (anti-abus anonyme)
 
 const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL
@@ -97,8 +92,7 @@ export interface RateLimitConfig {
   perIp: { max: number; windowMs: number }
   /**
    * Plafond per-IP appliqué EN PLUS de la limite per-user sur les requêtes
-   * authentifiées, pour borner l'abus par JWT forgé (sub aléatoires → buckets
-   * per-user illimités). Doit rester large pour ne pas pénaliser un cabinet /
+   * authentifiées. Doit rester large pour ne pas pénaliser un cabinet /
    * CGNAT partageant une IP. Par défaut : perUser.max × 6, même fenêtre.
    */
   perIpCeiling?: { max: number; windowMs: number }
@@ -129,8 +123,7 @@ export async function rateLimit(opts: {
     })
     if (!userRes.allowed) return userRes
 
-    // 2. Plafond per-IP anti-abus (borne les JWT forgés sans gêner les
-    //    cabinets / CGNAT partageant une IP — plafond large par défaut).
+    // 2. Plafond per-IP (large : cabinets et CGNAT partagent une IP).
     const ceiling = config.perIpCeiling ?? {
       max: config.perUser.max * 6,
       windowMs: config.perUser.windowMs,
@@ -181,8 +174,13 @@ async function checkScope(opts: {
     : { allowed: false, scope: opts.scope, retryAfterMs: r.retryAfterMs }
 }
 
+const first = (value: string | string[] | undefined): string | undefined =>
+  (Array.isArray(value) ? value[0] : value)?.trim() || undefined
+
+/** En-têtes posés par Vercel d'abord : `x-forwarded-for` peut être forgé par le client. */
 export function getClientIp(headers: Record<string, string | string[] | undefined>): string {
-  const fwd = headers['x-forwarded-for']
-  if (Array.isArray(fwd)) return fwd[0] ?? 'unknown'
-  return (fwd as string | undefined)?.split(',')[0]?.trim() ?? 'unknown'
+  return first(headers['x-vercel-forwarded-for'])?.split(',')[0].trim()
+    ?? first(headers['x-real-ip'])
+    ?? first(headers['x-forwarded-for'])?.split(',').at(-1)?.trim()
+    ?? 'unknown'
 }
