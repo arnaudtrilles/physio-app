@@ -1,4 +1,5 @@
 import { useState, type CSSProperties, type FormEvent } from 'react'
+import { capitalizeWords } from '../utils/patientName'
 import { colors, spacing, radius, typography, shadow, motion } from '../design/tokens'
 import { Button } from '../design/primitives'
 import { useAuth } from '../hooks/useAuth'
@@ -274,7 +275,7 @@ export function AuthScreen() {
                 <input
                   type="text"
                   value={prenom}
-                  onChange={e => setPrenom(e.target.value.replace(/\b\w/g, c => c.toUpperCase()))}
+                  onChange={e => setPrenom(capitalizeWords(e.target.value))}
                   placeholder="Jean"
                   autoComplete="given-name"
                   style={inputStyle}

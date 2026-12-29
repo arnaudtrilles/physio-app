@@ -36,7 +36,7 @@ import { hashInputs, documentFingerprint, getCachedBilanPDF, setCachedBilanPDF, 
 import { buildVerbalConsentDoc } from './utils/pdfPersistence'
 import type { PatientDocumentSource } from './types'
 import type { BilanIntermediaireEntry } from './utils/clinicalPrompt'
-import type { BilanRecord, BilanIntermediaireRecord, NoteSeanceRecord, SmartObjectif, ExerciceBankEntry, ProfileData, FicheExercice, BilanDocument, PatientDocument, PatientPrescription, LetterRecord, LetterAuditEntry, AICallAuditEntry, ClosedTreatment, BilanType } from './types'
+import type { BilanRecord, BilanIntermediaireRecord, NoteSeanceRecord, SmartObjectif, ExerciceBankEntry, ProfileData, FicheExercice, BilanDocument, PatientDocument, PatientPrescription, LetterRecord, LetterAuditEntry, AICallAuditEntry, ClosedTreatment, BilanType, PrescriptionDocument } from './types'
 import { callClaudeSecure, UnmaskedDocumentsError } from './utils/claudeSecure'
 import { parseExercicesFromMarkdown, addExercicesToBank } from './utils/parseExercices'
 import { downloadExercicesPDF } from './utils/exercicesDomicilePdf'
@@ -60,6 +60,9 @@ import { parseFrDate } from './utils/parseFrDate'
 import { buildImprovementEntries, improvDelta } from './utils/improvement'
 import { PDF_BILAN_SYSTEM_PROMPT, PDF_SORTIE_SYSTEM_PROMPT, PDF_ANALYSE_SYSTEM_PROMPT } from './lib/pdfReportPrompts'
 import { pk, renamePatientInCloud } from './lib/syncEngine'
+import { formatPrenom, repairKeyedNames, repairRecordNames } from './utils/patientName'
+import { purgeLocalPHI } from './lib/localDataPurge'
+import { ForeignDataScreen } from './components/ForeignDataScreen'
 import { hasDeadAnalyseIA, stripDeadAnalyseIA } from './lib/bilanAnalyseIAPurge'
 import { patientKeyToScrubHint, type ScrubPatientHint } from './utils/transcriptionScrub'
 import { VoicePatientProvider } from './utils/voicePatientContext'
@@ -140,6 +143,10 @@ const DEMO_DB: BilanRecord[] = [
   { id:15, nom:'PETIT',    prenom:'Lucas',  dateNaissance:'22/11/1975', dateBilan:'17/12/2025', zoneCount:2, evn:6, zone:'Rachis Lombaire',pathologie:'Lombalgie chronique commune',          avatarBg:'#f97316', bilanType:'lombaire',status:'complet', sexe:'masculin' },
 ]
 
+// Avec un vrai compte, des patients fictifs seraient envoyés dans son dossier cloud.
+const supabaseConfigured = !!(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY)
+const INITIAL_DB = supabaseConfigured ? [] : DEMO_DB
+
 const DEFAULT_PROFILE: ProfileData = { nom: '', prenom: '', profession: 'Kinésithérapeute', photo: null }
 
 const TUTORIAL_STEPS: TutorialStep[] = [
@@ -149,6 +156,11 @@ const TUTORIAL_STEPS: TutorialStep[] = [
   { id: 'bilan', emoji: '🔍', title: 'Bilan clinique', description: 'Ici, votre bilan clinique optimisé pour la zone concernée — infos générales, douleur, examen et conseils. Enregistrez à la fin.', selector: null, tooltip: 'center' },
   { id: 'done', emoji: '🎉', title: 'Bilan créé avec succès !', description: 'Excellent travail. Que souhaitez-vous faire avec ce bilan ?', selector: null, tooltip: 'center', isActionStep: true },
 ]
+
+async function eraseDeviceAndReload(): Promise<void> {
+  await purgeLocalPHI()
+  window.location.assign('/')
+}
 
 function App() {
   const { user, loading: authLoading, signOut } = useAuth()
@@ -263,7 +275,7 @@ function App() {
   const [bilanSortieForLetter, setBilanSortieForLetter] = useState<Record<string, unknown> | null>(null)
   const { toasts, showToast, removeToast } = useToast()
   // ── Persistent state (IndexedDB — no size limit) ───────────────────────────
-  const [db, setDb, dbLoaded] = useIndexedDB<BilanRecord[]>('physio_db', DEMO_DB)
+  const [db, setDb, dbLoaded] = useIndexedDB<BilanRecord[]>('physio_db', INITIAL_DB)
   const [dbIntermediaires, setDbIntermediaires, intLoaded] = useIndexedDB<BilanIntermediaireRecord[]>('physio_intermediaires_db', [])
   const [dbNotes, setDbNotes, notesLoaded] = useIndexedDB<NoteSeanceRecord[]>('physio_notes_seance_db', [])
   const [dbObjectifs, setDbObjectifs, objLoaded] = useIndexedDB<SmartObjectif[]>('physio_objectifs_db', [])
@@ -272,9 +284,9 @@ function App() {
   const [dbLetters, setDbLetters, lettersLoaded] = useIndexedDB<LetterRecord[]>('physio_letters', [])
   const [dbLetterAudit, setDbLetterAudit, auditLoaded] = useIndexedDB<LetterAuditEntry[]>('physio_letter_audit', [])
   const [dbAICallAudit, setDbAICallAudit, aiAuditLoaded] = useIndexedDB<AICallAuditEntry[]>('physio_ai_call_audit', [])
-  const [dbPrescriptions, setDbPrescriptions] = useIndexedDB<PatientPrescription[]>('physio_prescriptions', [])
+  const [dbPrescriptions, setDbPrescriptions, prescLoaded] = useIndexedDB<PatientPrescription[]>('physio_prescriptions', [])
   const [dbClosedTreatments, setDbClosedTreatments, closedLoaded] = useIndexedDB<ClosedTreatment[]>('physio_closed_treatments', [])
-  // Soft delete : liste des patientKeys supprimés (données conservées, juste masquées)
+  // Ancienne liste des patients archivés, reportée sur `archivedAt` au démarrage
   const [deletedPatientKeys, setDeletedPatientKeys] = useLocalStorage<string[]>('physio_deleted_patients', [])
   // Source de vérité unique pour le sexe d'un patient. Indépendante des BilanRecord
   // (qui peuvent être créés/supprimés/réécrits) : une fois renseigné, il persiste.
@@ -294,10 +306,7 @@ function App() {
   const [onboarded, setOnboarded] = useIndexedDB<boolean>('physio_onboarded_v3', false)
   // Vertex AI: auth is server-side, no client key needed — always truthy
   const apiKey = 'vertex'
-  const allDataLoaded = dbLoaded && intLoaded && notesLoaded && objLoaded && exLoaded && docsLoaded && lettersLoaded && auditLoaded && aiAuditLoaded && profLoaded && keyLoaded && closedLoaded && sexeMapLoaded
-
-  // ── Sync plan Stripe depuis Supabase après connexion ──────────────────────
-  usePlanSync(user, profile, setProfile)
+  const allDataLoaded = dbLoaded && intLoaded && notesLoaded && objLoaded && exLoaded && docsLoaded && lettersLoaded && auditLoaded && aiAuditLoaded && profLoaded && keyLoaded && closedLoaded && sexeMapLoaded && prescLoaded
 
   // ── PostHog : identification utilisateur ─────────────────────────────────
   useEffect(() => {
@@ -309,7 +318,7 @@ function App() {
   }, [user?.id, profile.plan])
 
   // ── Sync IndexedDB ↔ Supabase ──────────────────────────────────────────────
-  const { syncStatus, patientMapRef } = useSync({
+  const { syncStatus, patientMapRef, dataOwner, saveBeforeLeaving } = useSync({
     user, allDataLoaded,
     db, setDb, dbIntermediaires, setDbIntermediaires,
     dbNotes, setDbNotes, dbObjectifs, setDbObjectifs,
@@ -317,13 +326,32 @@ function App() {
     dbLetters, setDbLetters, dbLetterAudit, setDbLetterAudit,
     dbAICallAudit, setDbAICallAudit, dbPrescriptions, setDbPrescriptions,
     dbClosedTreatments, setDbClosedTreatments, profile, setProfile,
-  })
+  }, eraseDeviceAndReload)
+
+  // ── Plan Stripe, une fois établi que les données locales sont bien les siennes ──
+  usePlanSync(dataOwner === 'current' ? user : null, setProfile)
 
   // ── Documents patients : backfill Storage, persistance, réconciliation, attache PDF ──
   // Logique extraite verbatim dans useDocumentSync (comportement strictement identique).
   const { cloudDocsPending, repairDocuments, deleteLostDocuments, attachPdfToPatient } = useDocumentSync({
-    user, allDataLoaded, db, setDb, dbPatientDocs, setDbPatientDocs,
+    // Tant que le propriétaire des données n'est pas établi, aucun envoi.
+    user: dataOwner === 'current' ? user : null,
+    allDataLoaded, db, setDb, dbPatientDocs, setDbPatientDocs, dbPrescriptions, setDbPrescriptions,
   })
+
+  /** Se déconnecter efface l'appareil : on enregistre d'abord ce qui ne l'est pas. */
+  const handleSignOut = async () => {
+    showToast('Enregistrement avant déconnexion…', 'info')
+    const saved = await saveBeforeLeaving()
+    if ((!saved || cloudDocsPending > 0) && !window.confirm(
+      'Des données de cet appareil ne sont pas encore enregistrées dans le cloud. '
+      + 'Si vous vous déconnectez maintenant, elles seront perdues.\n\nSe déconnecter quand même ?',
+    )) return
+    phCapture('user_signed_out')
+    phReset()
+    const { error } = await signOut()
+    if (error) showToast('Déconnexion impossible. Vérifiez votre connexion et réessayez.', 'error')
+  }
 
   // Si un profil existe déjà dans le cloud (nom rempli après sync), considérer
   // l'utilisateur comme onboardé — évite de refaire le wizard quand on se
@@ -448,8 +476,8 @@ function App() {
   const [rxEditForm, setRxEditForm] = useState<{ nbSeances: string; prescripteur: string; datePrescription: string; seancesAnterieures: string; bilanType: BilanType | ''; customLabel: string }>({ nbSeances: '', prescripteur: '', datePrescription: '', seancesAnterieures: '', bilanType: '', customLabel: '' })
   const [orphanPopupOpen, setOrphanPopupOpen] = useState(false)
   const [rxGroupPicker, setRxGroupPicker] = useState<(import('./types').PrescriptionEntry & { done: number })[] | null>(null)
-  const [rxEditDoc, setRxEditDoc] = useState<{ data: string; mimeType: string; name: string } | null>(null)
-  const [rxDocViewer, setRxDocViewer] = useState<{ data: string; mimeType: string; name: string } | null>(null)
+  const [rxEditDoc, setRxEditDoc] = useState<PrescriptionDocument | null>(null)
+  const [rxDocViewer, setRxDocViewer] = useState<PrescriptionDocument | null>(null)
   const [rxMaskingItem, setRxMaskingItem] = useState<{ dataUrl: string; name: string; mimeType: string } | null>(null)
   const [maskingQueue, setMaskingQueue] = useState<Array<{ dataUrl: string; name: string; mimeType: string }>>([])
   const [patientDocMaskingQueue, setPatientDocMaskingQueue] = useState<Array<{ dataUrl: string; name: string; mimeType: string }>>([])
@@ -492,7 +520,7 @@ function App() {
     next: { nom: string; prenom: string; dateNaissance: string; sexe: '' | 'masculin' | 'feminin' },
   ): Promise<void> => {
     const newNomNorm = next.nom.trim().toUpperCase()
-    const newPrenomNorm = next.prenom.trim().replace(/\b\w/g, (c0: string) => c0.toUpperCase())
+    const newPrenomNorm = formatPrenom(next.prenom)
     const newKey = pk(newNomNorm, newPrenomNorm)
 
     // Récupère l'ancien nom/prénom + dateNaissance depuis un BilanRecord
@@ -516,9 +544,9 @@ function App() {
     if (user && patientMapRef) {
       try {
         await renamePatientInCloud(
-          user.id, oldNom, oldPrenom, oldDateNaissance,
-          newNomNorm, newPrenomNorm,
-          next.dateNaissance, next.sexe || undefined,
+          user.id,
+          { nom: oldNom, prenom: oldPrenom, dateNaissance: oldDateNaissance },
+          { nom: newNomNorm, prenom: newPrenomNorm, dateNaissance: next.dateNaissance },
           patientMapRef.current,
         )
       } catch (e) {
@@ -977,6 +1005,19 @@ Règles :
     setDb(stripDeadAnalyseIA)
   }, [dbLoaded, db, setDb])
 
+  // L'ancienne liste vivait sur un seul appareil et contenait des noms de patients.
+  useEffect(() => {
+    if (!dbLoaded || deletedPatientKeys.length === 0) return
+    const archived = new Set(Object.keys(repairKeyedNames(Object.fromEntries(deletedPatientKeys.map(k => [k, true])))))
+    const archivedAt = new Date().toISOString()
+    setDb(prev => prev.map(b => (!b.archivedAt && archived.has(pk(b.nom || 'Anonyme', b.prenom || '')) ? { ...b, archivedAt } : b)))
+    setDeletedPatientKeys([])
+  }, [dbLoaded, deletedPatientKeys, setDb, setDeletedPatientKeys])
+
+  useEffect(() => {
+    if (sexeMapLoaded) setDbPatientSexe(prev => repairKeyedNames(prev))
+  }, [sexeMapLoaded, setDbPatientSexe])
+
   // Migration sexe au démarrage :
   // 1. Backfill du registre `dbPatientSexe` depuis les bilans existants (legacy).
   // 2. Propage le sexe du registre à tous les bilans qui n'en ont pas (pour les prompts).
@@ -1292,7 +1333,7 @@ Règles :
     // round-trip sync ne crée pas un doublon de profil par mismatch de casse
     // (« Mamo molalign » local vs « MAMO Molalign » cloud).
     const nomNorm = (formData.nom || 'Anonyme').trim().toUpperCase()
-    const prenomNorm = (formData.prenom || '').trim().replace(/\b\w/g, c => c.toUpperCase())
+    const prenomNorm = formatPrenom(formData.prenom || '')
 
     // Persiste le sexe dans le registre patient dès qu'il est connu, pour qu'il
     // survive même si le bilan est supprimé/réécrit.
@@ -1658,7 +1699,7 @@ Règles :
         const raw = JSON.parse(ev.target?.result as string)
         const parsed = backupSchema.parse(raw)
         // Un ancien backup peut réintroduire le champ mort `analyseIA`.
-        setDb(stripDeadAnalyseIA(parsed.db))
+        setDb(repairRecordNames(stripDeadAnalyseIA(parsed.db)))
         if (parsed.dbIntermediaires) setDbIntermediaires(parsed.dbIntermediaires as unknown as BilanIntermediaireRecord[])
         if (parsed.dbNotes) setDbNotes(parsed.dbNotes as unknown as NoteSeanceRecord[])
         if (parsed.dbObjectifs) setDbObjectifs(parsed.dbObjectifs as unknown as SmartObjectif[])
@@ -1754,10 +1795,8 @@ Règles :
 
   // ── Render ────────────────────────────────────────────────────────────────────
 
-  // Patients soft-deleted : données conservées dans IndexedDB, masquées dans l'UI
-  const visibleDb = db.filter(r =>
-    !deletedPatientKeys.includes(pk(r.nom || 'Anonyme', r.prenom || ''))
-  )
+  // Patients archivés : données conservées, masquées dans l'UI
+  const visibleDb = db.filter(r => !r.archivedAt)
 
   // Auth gate: loading → login → app
   if (authLoading) {
@@ -1768,10 +1807,19 @@ Règles :
     )
   }
 
-  const supabaseConfigured = !!(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY)
-
   if (supabaseConfigured && !user) {
     return <AuthScreen />
+  }
+
+  if (supabaseConfigured && dataOwner === 'other') {
+    return <ForeignDataScreen onSignOut={() => signOut(true)} onErase={eraseDeviceAndReload} />
+  }
+  if (supabaseConfigured && dataOwner === 'checking') {
+    return (
+      <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: c.surfaceMuted }}>
+        <div className="spinner" style={{ width: 32, height: 32 }} />
+      </div>
+    )
   }
 
   if (supabaseConfigured && !onboarded && allDataLoaded) {
@@ -1794,7 +1842,7 @@ Règles :
         userId={user.id}
         userEmail={user.email ?? ''}
         onUnlocked={() => setAppLockUnlocked(true)}
-        onForgot={() => { void signOut() }}
+        onForgot={() => { void handleSignOut() }}
         onConfigMissing={() => { setAppLockEnabled(false); setAppLockUnlocked(true) }}
       />
     )
@@ -1994,12 +2042,12 @@ Règles :
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#dc2626" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
               </div>
               <div>
-                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--primary-dark)' }}>Supprimer le patient</h3>
+                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--primary-dark)' }}>Archiver le patient</h3>
                 <p style={{ margin: '0.25rem 0 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>{deletingPatientKey}</p>
               </div>
             </div>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-main)', lineHeight: 1.5, margin: '0 0 1.25rem' }}>
-              Cette action supprimera <strong>définitivement</strong> tous les bilans, notes de séance, bilans intermédiaires et documents associés à ce patient.
+              Ce patient n'apparaîtra plus dans l'application. Ses bilans, séances et documents restent <strong>conservés</strong>.
             </p>
             <div style={{ display: 'flex', gap: '0.75rem' }}>
               <button
@@ -2011,16 +2059,15 @@ Règles :
                 onClick={() => {
                   const patKey = deletingPatientKey
                   // Soft delete : on conserve les données, on masque juste le patient
-                  if (patKey && !deletedPatientKeys.includes(patKey)) {
-                    setDeletedPatientKeys(prev => [...prev, patKey])
-                  }
+                  const archivedAt = new Date().toISOString()
+                  setDb(prev => prev.map(b => (pk(b.nom || 'Anonyme', b.prenom || '') === patKey ? { ...b, archivedAt } : b)))
                   phCapture('patient_deleted')
                   setDeletingPatientKey(null)
                   setSelectedPatient(null)
-                  showToast('Patient archivé (données conservées 30 jours)', 'success')
+                  showToast('Patient archivé (données conservées)', 'success')
                 }}
                 style={{ flex: 1, padding: '0.7rem', borderRadius: 'var(--radius-lg)', background: '#dc2626', border: 'none', color: 'white', fontWeight: 700, fontSize: '0.88rem', cursor: 'pointer' }}>
-                Supprimer
+                Archiver
               </button>
             </div>
           </div>
@@ -2124,7 +2171,7 @@ Règles :
           onProfile={() => setStep('profile')}
           onPricing={() => setStep('pricing')}
           onRelaunchTutorial={() => { setTutorialIdx(0); setTutorialActive(true); localStorage.removeItem('physio_tutorial_done'); setStep('dashboard') }}
-          onSignOut={() => { phCapture('user_signed_out'); phReset(); signOut() }}
+          onSignOut={() => { void handleSignOut() }}
           analyticsEnabled={analyticsEnabled}
           onToggleAnalytics={(v) => {
             if (v) { phOptIn(); } else { phOptOut(); }
@@ -2581,7 +2628,7 @@ Règles :
                 // Normalisation cohérente avec `pk()` (cloud canonical) — évite la
                 // divergence local/cloud après round-trip qui dédoublait le profil.
                 const nomNorm = quickAddData.nom.trim().toUpperCase()
-                const prenomNorm = quickAddData.prenom.trim().replace(/\b\w/g, c => c.toUpperCase())
+                const prenomNorm = formatPrenom(quickAddData.prenom)
                 const record: BilanRecord = {
                   id: newId,
                   createdAt: new Date().toISOString(),

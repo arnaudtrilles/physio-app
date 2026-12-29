@@ -1,133 +1,41 @@
 import { describe, it, expect } from 'vitest'
-import { pk, deduplicateLocalData, mergeWithLocalDocs, detectUnionedStores } from './syncEngine'
-import type { LocalData } from './syncEngine'
+import { pk, splitPatientKey } from './syncEngine'
+import { capitalizeWords, formatPrenom, repairCase, repairRecordNames } from '../utils/patientName'
 
-// Cœur de la sync IndexedDB ↔ Supabase. Ces helpers décident quand deux
-// enregistrements sont "le même" (fingerprints) et comment fusionner local et
-// cloud. Une régression ici = doublons patients OU perte de données (un refresh
-// pendant le debounce de 3 s détruit un bilan). Verrouillage par tests.
-
-// Construit un LocalData vide ; on ne remplit que les stores testés.
-const emptyLocal = (): LocalData => ({
-  db: [], dbIntermediaires: [], dbNotes: [], dbObjectifs: [],
-  dbExerciceBank: [], dbPatientDocs: [], dbLetters: [],
-  dbLetterAudit: [], dbAICallAudit: [], dbPrescriptions: [],
-  dbClosedTreatments: [], profile: {} as LocalData['profile'],
-})
-
-describe('pk (clé patient)', () => {
-  it('uppercase le nom et titlecase le prénom', () => {
+describe('pk', () => {
+  it('normalise NOM en majuscules et Prénom en casse titre', () => {
     expect(pk('dupont', 'jean')).toBe('DUPONT Jean')
+    expect(pk(' martin ', ' jean-paul ')).toBe('MARTIN Jean-Paul')
   })
-
-  it('titlecase chaque mot d\'un prénom composé', () => {
-    expect(pk('dupont', 'jean pierre')).toBe('DUPONT Jean Pierre')
+  it('respecte les accents', () => {
+    expect(pk('lefèvre', 'hélène')).toBe('LEFÈVRE Hélène')
+    expect(pk('x', 'élodie')).toBe('X Élodie')
   })
-
-  it('ajoute la date de naissance pour désambiguer les homonymes', () => {
-    expect(pk('Dupont', 'Jean', '1990-01-01')).toBe('DUPONT Jean|1990-01-01')
-  })
-
-  it('rogne les espaces superflus', () => {
-    expect(pk('  dupont  ', '  jean  ')).toBe('DUPONT Jean')
+  it('ajoute la date de naissance si fournie', () => {
+    expect(pk('Dupont', 'jean', '1990-01-01')).toBe('DUPONT Jean|1990-01-01')
+    expect(pk('Dupont', 'jean', '  ')).toBe('DUPONT Jean')
   })
 })
 
-describe('deduplicateLocalData', () => {
-  it('fusionne les bilans identiques malgré une casse nom/prénom différente', () => {
-    const data = emptyLocal()
-    data.db = [
-      { nom: 'Dupont', prenom: 'Jean', dateBilan: '2024-01-01', bilanType: 'epaule', zone: 'epaule' },
-      { nom: 'DUPONT', prenom: 'jean', dateBilan: '2024-01-01', bilanType: 'epaule', zone: 'epaule' },
-    ] as LocalData['db']
-    expect(deduplicateLocalData(data).db).toHaveLength(1)
-  })
-
-  it('déduplique la banque d\'exercices par id', () => {
-    const data = emptyLocal()
-    data.dbExerciceBank = [{ id: 'x' }, { id: 'x' }, { id: 'y' }] as LocalData['dbExerciceBank']
-    expect(deduplicateLocalData(data).dbExerciceBank).toHaveLength(2)
-  })
-
-  it('conserve les bilans réellement distincts', () => {
-    const data = emptyLocal()
-    data.db = [
-      { nom: 'DUPONT', prenom: 'Jean', dateBilan: '2024-01-01', bilanType: 'epaule', zone: 'epaule' },
-      { nom: 'DUPONT', prenom: 'Jean', dateBilan: '2024-02-01', bilanType: 'epaule', zone: 'epaule' },
-    ] as LocalData['db']
-    expect(deduplicateLocalData(data).db).toHaveLength(2)
-  })
+describe('splitPatientKey', () => {
+  it.each([
+    ['DUPONT Jean', 'DUPONT', 'Jean'],
+    ['LE GALL Anne Marie', 'LE GALL', 'Anne Marie'],
+    ['DUPONT Jean|01/01/1980', 'DUPONT', 'Jean'],
+    ['DUPONT', 'DUPONT', ''],
+  ])('%s', (key, nom, prenom) => { expect(splitPatientKey(key)).toEqual({ nom, prenom }) })
 })
 
-describe('mergeWithLocalDocs', () => {
-  it('réattache le compteRendu local (champ client-only non persisté en cloud)', () => {
-    const cloud = emptyLocal()
-    cloud.db = [
-      { nom: 'DUPONT', prenom: 'Jean', dateBilan: '2024-01-01', bilanType: 'epaule', zone: 'epaule' },
-    ] as LocalData['db']
-    const local = emptyLocal()
-    local.db = [
-      { nom: 'DUPONT', prenom: 'Jean', dateBilan: '2024-01-01', bilanType: 'epaule', zone: 'epaule', compteRendu: 'CACHE_LOCAL' },
-    ] as LocalData['db']
-
-    const merged = mergeWithLocalDocs(cloud, local)
-    expect(merged.db).toHaveLength(1)
-    expect(merged.db[0].compteRendu).toBe('CACHE_LOCAL')
+describe('mise en forme des noms', () => {
+  it('répare les anciennes déformations sans toucher aux noms corrects', () => {
+    expect(repairCase('HéLèNe')).toBe('Hélène')
+    expect(repairCase('LEFÈVRE FrançOis')).toBe('LEFÈVRE François')
+    expect(repairCase('McDonald')).toBe('McDonald')
+    expect(formatPrenom("d'arc élise")).toBe("D'Arc Élise")
   })
-
-  it('préserve un bilan présent en local mais absent du cloud', () => {
-    const cloud = emptyLocal()
-    const local = emptyLocal()
-    local.db = [
-      { nom: 'MARTIN', prenom: 'Paul', dateBilan: '2024-03-01', bilanType: 'genou', zone: 'genou' },
-    ] as LocalData['db']
-
-    const merged = mergeWithLocalDocs(cloud, local)
-    expect(merged.db).toHaveLength(1)
-    expect(merged.db[0].nom).toBe('MARTIN')
-  })
-
-  it('réattache le binaire local d\'un document et dédupe par patientKey+name', () => {
-    const cloud = emptyLocal()
-    cloud.dbPatientDocs = [
-      { patientKey: 'DUPONT Jean', name: 'ordo.pdf', addedAt: '2024-01-01T00:00:00Z' },
-    ] as LocalData['dbPatientDocs']
-    const local = emptyLocal()
-    local.dbPatientDocs = [
-      { patientKey: 'DUPONT Jean', name: 'ordo.pdf', addedAt: '2024-01-02T00:00:00Z', data: 'BASE64' },
-    ] as LocalData['dbPatientDocs']
-
-    const merged = mergeWithLocalDocs(cloud, local)
-    expect(merged.dbPatientDocs).toHaveLength(1)
-    expect(merged.dbPatientDocs[0].data).toBe('BASE64')
-  })
-})
-
-describe('detectUnionedStores', () => {
-  it('signale un store où le merge a ajouté des enregistrements local-only', () => {
-    const merged = emptyLocal()
-    merged.db = [{}, {}] as LocalData['db']
-    const cloud = emptyLocal()
-    cloud.db = [{}] as LocalData['db']
-
-    expect(detectUnionedStores(merged, cloud).db).toBe(true)
-  })
-
-  it('ne signale rien quand les tailles sont égales', () => {
-    const merged = emptyLocal()
-    merged.dbNotes = [{}] as LocalData['dbNotes']
-    const cloud = emptyLocal()
-    cloud.dbNotes = [{}] as LocalData['dbNotes']
-
-    expect(detectUnionedStores(merged, cloud).dbNotes).toBe(false)
-  })
-
-  it('signale les documents même quand le merge a RÉDUIT le nombre d\'entrées (dédupe orphelins)', () => {
-    const merged = emptyLocal()
-    merged.dbPatientDocs = [{}] as LocalData['dbPatientDocs']
-    const cloud = emptyLocal()
-    cloud.dbPatientDocs = [{}, {}] as LocalData['dbPatientDocs']
-
-    expect(detectUnionedStores(merged, cloud).dbPatientDocs).toBe(true)
+  it('ne mange pas l’espace en cours de saisie', () => { expect(capitalizeWords('anne ')).toBe('Anne ') })
+  it('renvoie la même référence si rien ne change', () => {
+    const clean = [{ prenom: 'Hélène' }]
+    expect(repairRecordNames(clean)).toBe(clean)
   })
 })

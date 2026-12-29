@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { BilanRecord, PatientDocument, PatientDocumentSource } from '../types'
 import { sourceBadgeLabel } from '../utils/pdfPersistence'
-import { downloadDocBlob } from '../lib/documentStorage'
+import { useCloudFile } from '../hooks/useCloudFile'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -133,40 +133,13 @@ function DocViewer({ doc, onClose, onHydrated }: {
   const isImg = doc.mimeType.startsWith('image/')
   const isPdf = doc.mimeType === 'application/pdf'
 
-  // Data récupérée depuis Storage si manquante localement.
-  const [hydratedData, setHydratedData] = useState<string | null>(null)
-  const [hydrating, setHydrating] = useState(false)
-  const [hydrateError, setHydrateError] = useState<string | null>(null)
-
   const localData = getDisplayData(doc)
-  const effectiveData = localData || hydratedData || undefined
-
-  // Lazy fetch : si pas de data locale mais un storagePath, on télécharge.
+  const { data: effectiveData, loading: hydrating, error: hydrateError } = useCloudFile(localData, doc.storagePath)
   useEffect(() => {
-    if (localData) return
-    if (!doc.storagePath) return
-    if (hydratedData || hydrating) return
-    let cancelled = false
-    setHydrating(true)
-    setHydrateError(null)
-    downloadDocBlob(doc.storagePath)
-      .then(b64 => {
-        if (cancelled) return
-        if (!b64) {
-          setHydrateError('Fichier introuvable dans le cloud (blob orphelin).')
-          return
-        }
-        setHydratedData(b64)
-        onHydrated?.(b64)
-      })
-      .catch(err => {
-        if (cancelled) return
-        const msg = err instanceof Error ? err.message : 'Erreur réseau'
-        setHydrateError(msg)
-      })
-      .finally(() => { if (!cancelled) setHydrating(false) })
-    return () => { cancelled = true }
-  }, [doc.storagePath, localData, hydratedData, hydrating, onHydrated])
+    if (!localData && effectiveData) onHydrated?.(effectiveData)
+    // Une seule fois par téléchargement, même si le parent recrée le callback.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [localData, effectiveData])
 
   // Pour les PDF : on convertit en blob URL (iframe data: URL n'affiche que la 1ʳᵉ page sur iOS Safari).
   // Pour les images : data URL marche bien et reste plus simple.

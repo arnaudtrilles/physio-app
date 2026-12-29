@@ -44,7 +44,7 @@ export function deleteAppDB(): Promise<void> {
   })
 }
 
-async function idbGet<T>(key: string): Promise<T | undefined> {
+export async function idbGet<T>(key: string): Promise<T | undefined> {
   const db = await openDB()
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readonly')
@@ -54,7 +54,30 @@ async function idbGet<T>(key: string): Promise<T | undefined> {
   })
 }
 
-async function idbSet<T>(key: string, value: T): Promise<void> {
+const writesInFlight = new Set<Promise<void>>()
+const keysNotSaved = new Set<string>()
+
+/**
+ * Attend la fin des écritures en cours. Renvoie false si la dernière écriture
+ * d'une clé a échoué (disque plein…) : la base est alors en retard sur l'écran.
+ */
+export async function localWritesSaved(): Promise<boolean> {
+  await Promise.allSettled([...writesInFlight])
+  return keysNotSaved.size === 0
+}
+
+export function idbSet<T>(key: string, value: T): Promise<void> {
+  const write = writeKey(key, value).then(
+    () => { keysNotSaved.delete(key) },
+    (e: unknown) => { keysNotSaved.add(key); throw e },
+  )
+  writesInFlight.add(write)
+  const forget = () => { writesInFlight.delete(write) }
+  write.then(forget, forget)
+  return write
+}
+
+async function writeKey<T>(key: string, value: T): Promise<void> {
   const db = await openDB()
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite')

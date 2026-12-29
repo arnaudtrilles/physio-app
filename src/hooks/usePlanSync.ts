@@ -7,25 +7,21 @@ import type { ProfileData } from '../types'
 // Sans ça, un utilisateur qui paye ne verrait jamais son plan mis à jour dans l'app.
 export function usePlanSync(
   user: User | null,
-  profile: ProfileData,
-  setProfile: (p: ProfileData) => void,
+  setProfile: (update: (prev: ProfileData) => ProfileData) => void,
 ) {
+  const userId = user?.id
   useEffect(() => {
-    if (!user || !supabase) return
+    if (!userId || !supabase) return
 
     supabase
       .from('profiles')
       .select('plan')
-      .eq('id', user.id)
+      .eq('id', userId)
       .single()
       .then(({ data, error }) => {
         if (error || !data) return
         const remotePlan = data.plan as ProfileData['plan']
-        if (remotePlan && remotePlan !== profile.plan) {
-          setProfile({ ...profile, plan: remotePlan })
-        }
+        if (remotePlan) setProfile(prev => (prev.plan === remotePlan ? prev : { ...prev, plan: remotePlan }))
       })
-  // On ne veut relancer que quand l'utilisateur change (connexion/déconnexion)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id])
+  }, [userId, setProfile])
 }

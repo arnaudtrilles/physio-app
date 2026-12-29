@@ -14,7 +14,8 @@
  */
 import { useEffect, useMemo, useCallback, useRef } from 'react'
 import type { User } from '@supabase/supabase-js'
-import type { BilanRecord, PatientDocument, PatientDocumentSource } from '../types'
+import type { BilanRecord, PatientDocument, PatientDocumentSource, PatientPrescription } from '../types'
+import { countLocalOnlyFiles } from '../lib/syncSession'
 import { buildStoragePath, uploadDocBlobWithRetry, docBlobStatus } from '../lib/documentStorage'
 import type { DocReconcileResult, LostDocRef } from '../lib/documentStorage'
 import { buildGeneratedPatientDoc } from '../utils/pdfPersistence'
@@ -29,6 +30,8 @@ export interface UseDocumentSyncParams {
   setDb: Setter<BilanRecord[]>
   dbPatientDocs: PatientDocument[]
   setDbPatientDocs: Setter<PatientDocument[]>
+  dbPrescriptions: PatientPrescription[]
+  setDbPrescriptions: Setter<PatientPrescription[]>
 }
 
 export interface UseDocumentSyncResult {
@@ -44,7 +47,7 @@ export interface UseDocumentSyncResult {
 }
 
 export function useDocumentSync({
-  user, allDataLoaded, db, setDb, dbPatientDocs, setDbPatientDocs,
+  user, allDataLoaded, db, setDb, dbPatientDocs, setDbPatientDocs, dbPrescriptions, setDbPrescriptions,
 }: UseDocumentSyncParams): UseDocumentSyncResult {
   // Documents en cours d'upload Storage — évite les uploads concurrents du même blob.
   // Clé : `bilan:${bilanId}:${docIndex}` ou `patient:${docId}`.
@@ -106,7 +109,30 @@ export function useDocumentSync({
           .finally(() => { inFlight.delete(key) })
       })
     }
-  }, [user?.id, allDataLoaded, dbPatientDocs, db, setDbPatientDocs, setDb])
+
+    // 3. Scans d'ordonnances
+    for (const group of dbPrescriptions) {
+      for (const { id, document: file } of group.prescriptions ?? []) {
+        if (!file?.data || file.storagePath) continue
+        const key = `rx:${group.patientKey}:${id}:${file.name}`
+        if (inFlight.has(key)) continue
+        inFlight.add(key)
+        // Le contenu fait partie de l'identité : remplacer un scan ne doit pas
+        // retomber sur l'ancien fichier.
+        const path = buildStoragePath(uid, 'ordonnance', `${key}|${file.data}`, file.name, file.mimeType)
+        void uploadDocBlobWithRetry(path, file.data, file.mimeType)
+          .then(uploadedPath => {
+            setDbPrescriptions(prev => prev.map(g => ({
+              ...g,
+              prescriptions: (g.prescriptions ?? []).map(p => (p.document && p.document.data === file.data && !p.document.storagePath
+                ? { ...p, document: { ...p.document, storagePath: uploadedPath } } : p)),
+            })))
+          })
+          .catch(err => { console.warn('[Storage] ordonnance non envoyée (nouvel essai au prochain passage):', err) })
+          .finally(() => { inFlight.delete(key) })
+      }
+    }
+  }, [user?.id, allDataLoaded, dbPatientDocs, db, dbPrescriptions, setDbPatientDocs, setDb, setDbPrescriptions])
 
   // ── Stockage persistant : demande au navigateur de NE PAS évincer IndexedDB ──
   // Sans ça, Safari/iOS purge le stockage scriptable après 7 jours d'inactivité
@@ -122,12 +148,10 @@ export function useDocumentSync({
 
   // Nombre de documents présents en local mais PAS encore confirmés dans le cloud
   // (data sans storagePath). Surface l'indicateur "X docs pas encore sauvegardés".
-  const cloudDocsPending = useMemo(() => {
-    let n = 0
-    for (const d of dbPatientDocs) if (d.data && !d.storagePath) n++
-    for (const b of db) for (const doc of (b.documents ?? [])) if (doc.data && !doc.storagePath) n++
-    return n
-  }, [dbPatientDocs, db])
+  const cloudDocsPending = useMemo(
+    () => countLocalOnlyFiles({ db, dbPatientDocs, dbPrescriptions }),
+    [db, dbPatientDocs, dbPrescriptions],
+  )
 
   // ── Réconciliation manuelle : "Réparer les documents" ─────────────────────
   // Pour chaque doc on vérifie le blob cloud en TRI-ÉTAT :

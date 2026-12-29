@@ -9,7 +9,7 @@ const BUGGY_DB = [
     id: 99, nom: 'TESTBUG', prenom: 'Patient', dateNaissance: '01/01/1980',
     dateBilan: '07/05/2026', zoneCount: 1, evn: 5, zone: 'Genou Droit',
     pathologie: '—', avatarBg: '#666', bilanType: 'genou',
-    status: 'complet', sexe: 'masculin',
+    status: 'complet', sexe: 'masculin', diagnosticPhysio: 'Syndrome rotulien droit',
     bilanData: {
       douleur: { evnPire: 7, evnMoy: 4, douleurType: 'mécanique' },
       contrat: {
@@ -57,7 +57,8 @@ test('Résumé d\'un bilan avec objectifs en Array ne crash pas (page blanche)',
   await page.waitForTimeout(500)
 
   await expect(page.getByText(/Résumé · Bilan N°1/i)).toBeVisible()
-  await expect(page.getByText(/Reprendre la course/i)).toBeVisible()
+  // Les objectifs ne figurent plus dans le résumé ; l'hypothèse du praticien, si.
+  await expect(page.getByText(/Syndrome rotulien droit/i).last()).toBeVisible()
 
   const fatal = errs.filter(e => !/Failed to load resource|favicon|manifest|service.?worker/i.test(e))
   expect(fatal, `erreurs console inattendues:\n${fatal.join('\n')}`).toEqual([])

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import type { User, Session, AuthError } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { purgeLocalPHI } from '../lib/localDataPurge'
+import { formatPrenom } from '../utils/patientName'
 
 interface AuthState {
   user: User | null
@@ -52,7 +53,7 @@ export function useAuth() {
       const { error } = await supabase.auth.signUp({
         email,
         password,
-        options: { data: { nom: nom.toUpperCase(), prenom: prenom.replace(/\b\w/g, c => c.toUpperCase()) } },
+        options: { data: { nom: nom.toUpperCase(), prenom: formatPrenom(prenom) } },
       })
       return { error }
     },
@@ -68,14 +69,18 @@ export function useAuth() {
     [],
   )
 
-  const signOut = useCallback(async (): Promise<AuthResult> => {
+  /**
+   * @param keepLocalData l'appareil contient le travail non envoyé d'un autre
+   *   compte : l'effacer ici le détruirait.
+   */
+  const signOut = useCallback(async (keepLocalData = false): Promise<AuthResult> => {
     if (!supabase) return { error: null }
     const { error } = await supabase.auth.signOut()
     if (!error) {
       // Sur poste partagé, le praticien suivant ne doit hériter d'aucune donnée
       // de santé : on purge les bases locales PUIS on recharge en dur pour vider
       // l'état mémoire (React + cache PDF). Cf. purgeLocalPHI.
-      await purgeLocalPHI()
+      if (!keepLocalData) await purgeLocalPHI()
       window.location.assign('/')
     }
     return { error }

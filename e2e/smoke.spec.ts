@@ -41,6 +41,13 @@ test('patient creation wizard reaches bilan with infos générales section', asy
   await expect(nextBtn).toBeEnabled()
   await nextBtn.click()
 
+  // Le consentement est obligatoire avant tout bilan d'un nouveau patient.
+  const confirm = page.getByRole('button', { name: /Confirmer et commencer le bilan/i })
+  await expect(confirm).toBeDisabled()
+  await page.getByText(/J'ai informé le patient/i).click()
+  await page.getByText(/J'ai recueilli son consentement/i).click()
+  await confirm.click()
+
   await expect(page.getByRole('button', { name: /Infos générales/i })).toBeVisible()
   await expect(page.getByPlaceholder(/employé de bureau/i)).toBeVisible()
 })

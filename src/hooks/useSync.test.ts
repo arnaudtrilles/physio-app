@@ -1,85 +1,85 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { act, createElement } from 'react'
+import { act, createElement, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import type { User } from '@supabase/supabase-js'
-import type { BilanRecord, NoteSeanceRecord, ProfileData } from '../types'
+import type { BilanRecord } from '../types'
+import type { LocalData } from '../lib/syncStores'
+import { FakeSupabase } from '../test/fakeSupabase'
 
-// Cloud simulé : on observe uniquement ce que useSync envoie, table par table.
-const cloud = vi.hoisted(() => ({ replaceStore: vi.fn() }))
-vi.mock('../lib/syncEngine', () => {
-  const same = (rows: unknown[]) => rows
-  return {
-    hasCloudData: async () => true,
-    uploadAll: async () => {},
-    downloadAll: async () => ({
-      data: { db: [], dbIntermediaires: [], dbNotes: [], dbObjectifs: [] },
-      patientMap: new Map(),
-    }),
-    deduplicateLocalData: (d: unknown) => d,
-    mergeWithLocalDocs: (_cloud: unknown, local: unknown) => local,
-    detectUnionedStores: () => ({}),
-    syncProfile: async () => {},
-    ensurePatient: async () => {},
-    replaceStore: cloud.replaceStore,
-    convertBilans: same, convertIntermediaires: same, convertNotes: same,
-    convertObjectifs: same, convertClosedTreatments: same, convertExerciceBank: same,
-  }
-})
+// Le hook réel sur un Supabase et un IndexedDB en mémoire.
+const holder = vi.hoisted(() => ({ cloud: null as unknown, idb: new Map<string, unknown>() }))
+vi.mock('../lib/supabase', () => ({ get supabase() { return holder.cloud } }))
+vi.mock('./useIndexedDB', () => ({
+  idbGet: async (k: string) => structuredClone(holder.idb.get(k)),
+  idbSet: async (k: string, v: unknown) => { holder.idb.set(k, structuredClone(v)) },
+  localWritesSaved: async () => true,
+}))
 
 import { useSync } from './useSync'
 
-type Params = Parameters<typeof useSync>[0]
-
 const noop = () => {}
 const makeUser = (id: string) => ({ id }) as User
-const bilan = (notes: string) => [{ id: 1, notes }] as unknown as BilanRecord[]
-const note = (resume: string) => [{ id: 1, resume }] as unknown as NoteSeanceRecord[]
+const bilan = (over: Partial<BilanRecord> = {}): BilanRecord => ({
+  id: 1, nom: 'DUPONT', prenom: 'Jean', dateNaissance: '', dateBilan: '10/01/2026', zoneCount: 1, notes: 'v1', ...over,
+})
+const initial = (): LocalData => ({
+  db: [], dbIntermediaires: [], dbNotes: [], dbObjectifs: [], dbExerciceBank: [], dbPatientDocs: [],
+  dbLetters: [], dbLetterAudit: [], dbAICallAudit: [], dbPrescriptions: [], dbClosedTreatments: [],
+  profile: { nom: '', prenom: '', profession: 'Kinésithérapeute', photo: null },
+})
 
-let params: Params
+let cloud: FakeSupabase
 let root: Root
+let start: LocalData
+const onSafe = vi.fn()
+const seen = {} as { sync: ReturnType<typeof useSync>; data: LocalData; setDb: (v: BilanRecord[]) => void }
 
-function Harness(p: Params) {
-  useSync(p)
+function Harness({ user }: { user: User | null }) {
+  const [db, setDb] = useState(start.db)
+  const [dbIntermediaires, setDbIntermediaires] = useState(start.dbIntermediaires)
+  const [dbNotes, setDbNotes] = useState(start.dbNotes)
+  const [dbObjectifs, setDbObjectifs] = useState(start.dbObjectifs)
+  const [dbExerciceBank, setDbExerciceBank] = useState(start.dbExerciceBank)
+  const [dbPatientDocs, setDbPatientDocs] = useState(start.dbPatientDocs)
+  const [dbLetters, setDbLetters] = useState(start.dbLetters)
+  const [dbLetterAudit, setDbLetterAudit] = useState(start.dbLetterAudit)
+  const [dbAICallAudit, setDbAICallAudit] = useState(start.dbAICallAudit)
+  const [dbPrescriptions, setDbPrescriptions] = useState(start.dbPrescriptions)
+  const [dbClosedTreatments, setDbClosedTreatments] = useState(start.dbClosedTreatments)
+  const [profile, setProfile] = useState(start.profile)
+  const data = {
+    db, dbIntermediaires, dbNotes, dbObjectifs, dbExerciceBank, dbPatientDocs,
+    dbLetters, dbLetterAudit, dbAICallAudit, dbPrescriptions, dbClosedTreatments, profile,
+  }
+  const sync = useSync({
+    user, allDataLoaded: true, ...data,
+    setDb, setDbIntermediaires, setDbNotes, setDbObjectifs, setDbExerciceBank, setDbPatientDocs,
+    setDbLetters, setDbLetterAudit, setDbAICallAudit, setDbPrescriptions, setDbClosedTreatments, setProfile,
+  }, onSafe)
+  Object.assign(seen, { sync, data, setDb })
   return null
 }
 
-async function update(patch: Partial<Params>) {
-  params = { ...params, ...patch }
-  await act(async () => { root.render(createElement(Harness, params)) })
-}
-
+const render = (user: User | null) => act(async () => { root.render(createElement(Harness, { user })) })
 const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
-const pushes = () => cloud.replaceStore.mock.calls.map(([userId, table, rows]) => ({ userId, table, rows }))
+const edit = (db: BilanRecord[]) => act(async () => { seen.setDb(db) })
+const notes = () => cloud.rows('bilans').map(r => r.notes)
 
-beforeEach(async () => {
+beforeEach(() => {
   vi.useFakeTimers()
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  // Strict minimum lu par react-dom.
-  vi.stubGlobal('window', { document: { activeElement: null }, HTMLIFrameElement: class {} })
-  cloud.replaceStore.mockReset().mockResolvedValue(undefined)
-  // Le composant ne rend rien : un conteneur factice suffit, sans DOM.
+  // Strict minimum lu par react-dom et par le hook.
+  vi.stubGlobal('window', { document: { activeElement: null }, HTMLIFrameElement: class {}, addEventListener: noop, removeEventListener: noop })
+  vi.stubGlobal('document', { visibilityState: 'visible', addEventListener: noop, removeEventListener: noop })
+  vi.stubGlobal('navigator', { onLine: true })
   const container = { nodeType: 1, tagName: 'DIV', namespaceURI: 'http://www.w3.org/1999/xhtml', addEventListener: noop, removeEventListener: noop, textContent: '' } as Record<string, unknown>
   container.ownerDocument = { nodeType: 9, addEventListener: noop, removeEventListener: noop }
   root = createRoot(container as unknown as HTMLElement)
-  params = {
-    user: makeUser('u1'), allDataLoaded: true,
-    db: [], setDb: noop, dbIntermediaires: [], setDbIntermediaires: noop,
-    dbNotes: [], setDbNotes: noop, dbObjectifs: [], setDbObjectifs: noop,
-    dbExerciceBank: [], setDbExerciceBank: noop, dbPatientDocs: [], setDbPatientDocs: noop,
-    dbLetters: [], setDbLetters: noop, dbLetterAudit: [], setDbLetterAudit: noop,
-    dbAICallAudit: [], setDbAICallAudit: noop, dbPrescriptions: [], setDbPrescriptions: noop,
-    dbClosedTreatments: [], setDbClosedTreatments: noop,
-    profile: {} as ProfileData, setProfile: noop,
-  }
-  await update({})
-  // Consomme les marqueurs « vient du cloud » posés par la synchro initiale.
-  await update({
-    db: [], dbIntermediaires: [], dbNotes: [], dbObjectifs: [], dbExerciceBank: [],
-    dbPatientDocs: [], dbLetters: [], dbLetterAudit: [], dbAICallAudit: [],
-    dbPrescriptions: [], dbClosedTreatments: [], profile: {} as ProfileData,
-  })
-  await advance(3000)
-  cloud.replaceStore.mockClear()
+  cloud = new FakeSupabase('u1', 'u2')
+  holder.cloud = cloud
+  holder.idb.clear()
+  onSafe.mockReset()
+  start = initial()
 })
 
 afterEach(async () => {
@@ -88,53 +88,60 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-describe('useSync — envois différés', () => {
-  it('envoie les deux stores modifiés à moins de 3 s d’écart', async () => {
-    await update({ db: bilan('modifié') })
+describe('useSync', () => {
+  it('envoie les données de l’appareil puis chaque changement', async () => {
+    start.db = [bilan()]
+    await render(makeUser('u1'))
+    await advance(0)
+    expect(notes()).toEqual(['v1'])
+    expect(seen.sync.syncStatus).toBe('done')
+    await edit([bilan({ notes: 'v2' })])
     await advance(1000)
-    await update({ dbNotes: note('modifiée') })
+    await render(makeUser('u1')) // session rafraîchie : même compte, nouvel objet
     await advance(3000)
-    expect(pushes()).toEqual([
-      { userId: 'u1', table: 'bilans', rows: bilan('modifié') },
-      { userId: 'u1', table: 'notes_seance', rows: note('modifiée') },
-    ])
+    expect(notes()).toEqual(['v2'])
   })
 
-  it('n’envoie que la dernière version d’un store modifié plusieurs fois', async () => {
-    await update({ db: bilan('v1') })
-    await advance(1000)
-    await update({ db: bilan('v2') })
-    await advance(3000)
-    expect(pushes()).toEqual([{ userId: 'u1', table: 'bilans', rows: bilan('v2') }])
+  it('n’envoie rien après la déconnexion', async () => {
+    await render(makeUser('u1'))
+    await advance(0)
+    await edit([bilan()])
+    await render(null)
+    await advance(10_000)
+    expect(notes()).toEqual([])
   })
 
-  it('conserve l’envoi en attente quand la session est rafraîchie', async () => {
-    await update({ db: bilan('modifié') })
-    await advance(1000)
-    await update({ user: makeUser('u1') })
-    await advance(3000)
-    expect(pushes()).toHaveLength(1)
+  it('enregistre tout de suite avant de quitter, et le dit quand c’est impossible', async () => {
+    await render(makeUser('u1'))
+    await advance(0)
+    await edit([bilan()])
+    let saved: boolean | undefined
+    await act(async () => { saved = await seen.sync.saveBeforeLeaving() })
+    expect(saved).toBe(true)
+    expect(notes()).toEqual(['v1'])
+
+    cloud.offline = true
+    vi.spyOn(console, 'error').mockImplementation(noop)
+    await edit([bilan({ notes: 'v2' })])
+    await act(async () => { saved = await seen.sync.saveBeforeLeaving() })
+    expect(saved).toBe(false)
   })
 
-  it('envoie le dernier journal quand courriers et journal changent en alternance', async () => {
-    const letters = (contenu: string) => [{ contenu }] as unknown as Params['dbLetters']
-    const audit = (type: string) => [{ type }] as unknown as Params['dbLetterAudit']
-    await update({ dbLetterAudit: audit('ancien') })
-    await advance(1000)
-    await update({ dbLetters: letters('c'), dbLetterAudit: audit('récent') })
-    await advance(3000)
-    const auditPushes = pushes().filter(p => p.table === 'letter_audit')
-    expect(auditPushes).toHaveLength(1)
-    expect(auditPushes[0].rows).toMatchObject([{ type: 'récent' }])
-    expect(pushes().filter(p => p.table === 'letters')).toHaveLength(1)
+  it('ne mélange jamais le travail non envoyé d’un autre compte', async () => {
+    start.db = [bilan()]
+    holder.idb.set('physio_sync_state', { userId: 'u1', baselines: {}, deleted: {} })
+    await render(makeUser('u2'))
+    await advance(5000)
+    expect(seen.sync.dataOwner).toBe('other')
+    expect(cloud.writes).toEqual([])
+    expect(onSafe).not.toHaveBeenCalled()
   })
 
-  it('abandonne les envois en attente à la déconnexion', async () => {
-    await update({ db: bilan('modifié') })
-    await update({ user: null })
-    await advance(3000)
-    await update({ user: makeUser('u2') })
-    await advance(3000)
-    expect(pushes()).toEqual([])
+  it('efface l’appareil si l’autre compte avait tout enregistré', async () => {
+    holder.idb.set('physio_sync_state', { userId: 'u1', baselines: {}, deleted: {} })
+    await render(makeUser('u2'))
+    await advance(0)
+    expect(onSafe).toHaveBeenCalledOnce()
+    expect(cloud.writes).toEqual([])
   })
 })

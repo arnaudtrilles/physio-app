@@ -107,6 +107,8 @@ export interface BilanRecord {
   compteRendu?: CompteRendu
   /** Erreur dernière tentative de génération du compte rendu (pour retry à la demande). */
   compteRenduError?: string | null
+  /** Patient archivé (ISO) : fiche masquée partout, données conservées. */
+  archivedAt?: string
   /** Indice de précision LOCAL (ISO, sub-jour) posé à la création — NON synchronisé
    *  (la synchro est un full-replace ; cf. treatmentEpisodes). Pour dater l'épisode
    *  de PEC, le signal DURABLE est la date clinique (dateBilan), pas ce champ. */
@@ -333,13 +335,22 @@ export interface ExerciceBankEntry {
   occurrences: number
 }
 
+export interface PrescriptionDocument {
+  /** base64 — vide tant que le fichier n'a pas été récupéré depuis le cloud. */
+  data: string
+  mimeType: string
+  name: string
+  /** Chemin Supabase Storage, présent dès que le fichier y est enregistré. */
+  storagePath?: string
+}
+
 export interface PrescriptionEntry {
   id: number
   nbSeances: number
   datePrescription: string   // dd/mm/yyyy
   prescripteur: string
   /** Photo ou scan de l'ordonnance (base64) */
-  document?: { data: string; mimeType: string; name: string }
+  document?: PrescriptionDocument
   /** Type de bilan/zone couvert par cette prescription. Si absent → globale (compat). */
   bilanType?: BilanType
   /** Libellé personnalisé (utile pour renommer "Autres bilans" en ex: "ATM"). */

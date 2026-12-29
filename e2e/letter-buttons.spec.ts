@@ -4,6 +4,8 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('physio_tutorial_done', 'true')
     sessionStorage.setItem('splash_ts', Date.now().toString())
+    // Les courriers sont réservés au forfait Pro.
+    localStorage.setItem('physio_profile', JSON.stringify({ nom: 'KINE', prenom: 'Test', profession: 'Kinésithérapeute', photo: null, plan: 'pro' }))
   })
 })
 

@@ -186,6 +186,9 @@ export async function uploadDocBlobWithRetry(
       }
     }
   }
+  // Un envoi dont seule la réponse s'est perdue : le path étant propre au
+  // document, un blob déjà présent est le bon.
+  if (await docBlobStatus(path) === 'present') return path
   throw lastErr instanceof Error ? lastErr : new Error(`Storage upload échoué après ${attempts} tentatives (${path})`)
 }
 

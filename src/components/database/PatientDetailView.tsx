@@ -7,6 +7,7 @@ import { callClaudeSecure } from '../../utils/claudeSecure'
 import { analyseSeanceMiniSchema } from '../../utils/validation'
 import { colors as c } from '../../design/tokens'
 import { pk } from '../../lib/syncEngine'
+import { RxDocViewer } from './RxDocViewer'
 import { deleteDocBlob } from '../../lib/documentStorage'
 import { PatientHeader } from '../patient/PatientHeader'
 import { PatientHeroCard } from '../patient/PatientHeroCard'
@@ -628,24 +629,7 @@ export function PatientDetailView() {
                             )}
 
                             {/* Viewer ordonnance */}
-                            {rxDocViewer && (
-                              <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: 6000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
-                                onClick={() => setRxDocViewer(null)}>
-                                <div onClick={e => e.stopPropagation()} style={{ background: 'var(--surface)', borderRadius: 'var(--radius-xl)', padding: '1rem', maxWidth: '90vw', maxHeight: '90vh', overflow: 'auto', boxShadow: 'var(--shadow-2xl)', display: 'flex', flexDirection: 'column', gap: 10 }}>
-                                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                    <span style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--primary-dark)' }}>Ordonnance</span>
-                                    <button onClick={() => setRxDocViewer(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4 }}>
-                                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                                    </button>
-                                  </div>
-                                  {rxDocViewer!.mimeType === 'application/pdf' ? (
-                                    <iframe src={`data:application/pdf;base64,${rxDocViewer!.data}`} style={{ width: '80vw', height: '75vh', border: 'none', borderRadius: 8 }} />
-                                  ) : (
-                                    <img src={`data:${rxDocViewer!.mimeType};base64,${rxDocViewer!.data}`} alt="Ordonnance" style={{ maxWidth: '80vw', maxHeight: '75vh', objectFit: 'contain', borderRadius: 8 }} />
-                                  )}
-                                </div>
-                              </div>
-                            )}
+                            {rxDocViewer && <RxDocViewer doc={rxDocViewer!} onClose={() => setRxDocViewer(null)} />}
                           </div>
                         )
                       })()}

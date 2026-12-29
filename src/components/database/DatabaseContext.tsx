@@ -12,6 +12,7 @@ import type {
   PatientPrescription,
   PrescriptionEntry,
   SmartObjectif,
+  PrescriptionDocument,
 } from '../../types'
 import type { NoteSeanceData } from '../NoteSeance'
 
@@ -41,7 +42,7 @@ export type TreatmentEpisode = {
   closure?: ClosedTreatment
 }
 
-export type RxDoc = { data: string; mimeType: string; name: string }
+export type RxDoc = PrescriptionDocument
 export type MaskingItem = { dataUrl: string; name: string; mimeType: string }
 export type RxEditPopupState = { mode: 'add' | 'edit'; entry?: PrescriptionEntry } | null
 export type RxEditFormState = {
