@@ -74,7 +74,7 @@ const C = {
 
 // ── Label maps universels ─────────────────────────────────────────────────────
 
-const DOULEUR_LABELS: Record<string, string> = {
+export const DOULEUR_LABELS: Record<string, string> = {
   evnPire: 'EVN — Pire', evnMieux: 'EVN — Mieux', evnMoy: 'EVN — Moyenne',
   douleurType: 'Type', nocturne: 'Nocturne', derouillage: 'Dérouillage matinal',
   debutSymptomes: 'Début des symptômes', facteurDeclenchant: 'Facteur déclenchant',
@@ -87,7 +87,7 @@ const DOULEUR_LABELS: Record<string, string> = {
   mouvementsEmpirent: 'Mouvements aggravants', mouvementsSoulagent: 'Mouvements soulageants',
 }
 
-const FLAG_LABELS: Record<string, string> = {
+export const FLAG_LABELS: Record<string, string> = {
   tttMedical: 'TTT médical', antecedents: 'Antécédents', comorbidites: 'Comorbidités',
   imageries: 'Imagerie(s)', traumatisme: 'Traumatisme récent', traumatismeRecent: 'Traumatisme récent',
   fievre: 'Fièvre', pertePoids: 'Perte de poids', atcdCancer: 'ATCD cancer',
@@ -128,7 +128,7 @@ const FLAG_LABELS: Record<string, string> = {
   difficultesAcces: "Difficulté d'accès aux soins", litige: 'Litige / indemnisation',
 }
 
-const SCORE_LABELS: Record<string, string> = {
+export const SCORE_LABELS: Record<string, string> = {
   ffaam: 'F-FAAM', faam: 'F-FAAM', cait: 'CAIT',
   psfs: 'PSFS', psfs1: 'PSFS 1 — score', psfs2: 'PSFS 2 — score', psfs3: 'PSFS 3 — score',
   psfs1Label: 'PSFS 1 — activité', psfs2Label: 'PSFS 2 — activité', psfs3Label: 'PSFS 3 — activité',
@@ -142,7 +142,7 @@ const SCORE_LABELS: Record<string, string> = {
   had: 'HAD', dn4: 'DN4', autres: 'Autres', autresScores: 'Autres', notes: 'Notes',
 }
 
-const EXAM_LABELS: Record<string, string> = {
+export const EXAM_LABELS: Record<string, string> = {
   morfho: 'Morphostatique', morpho: 'Morphostatique', oedeme: 'Œdème',
   // morpho sub-keys
   rachis: 'Attitude rachis', mi: 'Attitude MI', corrigeable: 'Corrigeable',
@@ -174,7 +174,7 @@ const EXAM_LABELS: Record<string, string> = {
   chaussage: 'Modif. chaussage',
 }
 
-const FORCE_LABELS: Record<string, string> = {
+export const FORCE_LABELS: Record<string, string> = {
   // épaule
   planScapula90: 'Plan scapula 90°', re1: 'RE 1', re2StabEpaule: 'RE2 stab épaule',
   re2StabCharge: 'RE2 stab + charge', re2SansStab: 'RE2 sans stab',
@@ -191,7 +191,7 @@ const FORCE_LABELS: Record<string, string> = {
   transverse: 'Transverse', droitsAbdomen: 'Droits abdomen', obliques: 'Obliques',
 }
 
-const NEURO_LABELS: Record<string, string> = {
+export const NEURO_LABELS: Record<string, string> = {
   reflexes: 'Réflexes', reflexesAutres: 'Réflexes — autres',
   reflexeBicipital: 'Réflexe bicipital (C5-C6)', reflexeBrachioRadial: 'Réflexe brachio-radial (C6)',
   reflexeTricipital: 'Réflexe tricipital (C7)', reflexeQuadriciptal: 'Réflexe quadricipital',
@@ -214,7 +214,7 @@ const NEURO_LABELS: Record<string, string> = {
   lasegue: 'Lasègue', pkb: 'PKB', slump: 'Slump',
 }
 
-const TESTS_LABELS: Record<string, string> = {
+export const TESTS_LABELS: Record<string, string> = {
   // Épaule
   bearHug: 'Bear Hug', bellyPress: 'Belly Press', externalRotLagSign: 'External Rotation Lag Sign',
   obrien: "O'Brien", palpationAC: 'Palpation AC', crossArm: 'Cross-Arm',

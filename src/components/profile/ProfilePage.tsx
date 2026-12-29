@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties } from 'react'
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { ProfileData } from '../../types'
 import type { ToastType } from '../../hooks/useToast'
 
@@ -8,6 +8,7 @@ type ProfilePageProps = {
   onBack: () => void
   onExportData: () => void
   onImportFile: (file: File) => void
+  bilanArchive: ReactNode
   letterAuditCount: number
   aiAuditCount: number
   aiAuditWithDocsCount: number
@@ -53,6 +54,7 @@ export function ProfilePage({
   onBack,
   onExportData,
   onImportFile,
+  bilanArchive,
   letterAuditCount,
   aiAuditCount,
   aiAuditWithDocsCount,
@@ -343,6 +345,8 @@ export function ProfilePage({
               </button>
             </div>
           </div>
+
+          {bilanArchive}
 
           <div style={{ background: 'var(--surface)', borderRadius: 'var(--radius-xl)', padding: '1.25rem', marginBottom: '1.25rem', boxShadow: 'var(--shadow-sm)', border: '1px solid var(--border-color)' }}>
             <div style={{ fontWeight: 700, color: 'var(--primary-dark)', marginBottom: '0.5rem', fontSize: '0.92rem' }}>Sauvegarde multi-appareils</div>

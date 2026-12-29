@@ -51,6 +51,7 @@ import { NoteSeance } from './components/NoteSeance'
 import type { NoteSeanceHandle, NoteSeanceData, ExerciceDomicile } from './components/NoteSeance'
 import { DictableTextarea } from './components/VoiceMic'
 import { PDFPreview } from './components/PDFPreview'
+import { BilanArchiveCard } from './components/profile/BilanArchiveCard'
 import { BilanResumeModal } from './components/BilanResumeModal'
 import { useOnlineStatus } from './hooks/useOnlineStatus'
 import { useAuth } from './hooks/useAuth'
@@ -2138,6 +2139,7 @@ Règles :
           onBack={() => setStep('settings')}
           onExportData={handleExportData}
           onImportFile={handleImportFile}
+          bilanArchive={<BilanArchiveCard bilans={db} followUps={dbIntermediaires} ready={allDataLoaded} syncStatus={syncStatus} />}
           letterAuditCount={dbLetterAudit.length}
           aiAuditCount={dbAICallAudit.length}
           aiAuditWithDocsCount={dbAICallAudit.filter(e => e.hasDocuments).length}
