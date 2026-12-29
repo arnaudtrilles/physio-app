@@ -16,6 +16,7 @@ import {
   deduplicateLocalData,
   type PatientMap, type LocalData,
 } from '../lib/syncEngine'
+import { PushQueue } from '../lib/pushQueue'
 import { stripDeadAnalyseIA } from '../lib/bilanAnalyseIAPurge'
 import type {
   BilanRecord, BilanIntermediaireRecord, NoteSeanceRecord,
@@ -178,6 +179,7 @@ export function useSync(params: UseSyncParams) {
   const pmRef = useRef<PatientMap>(new Map())
   const initDone = useRef(false)
   const fromSync = useRef(new Set<string>())
+  const [pushQueue] = useState(() => new PushQueue(DEBOUNCE_MS))
 
   // Track previous values for change detection
   const prev = useRef({
@@ -299,6 +301,11 @@ export function useSync(params: UseSyncParams) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, allDataLoaded])
 
+  // Déconnexion, changement de compte ou démontage : ne rien envoyer après coup.
+  // Dépend de l'id et non de l'objet user, recréé à chaque refresh de session.
+  const currentUserId = user?.id
+  useEffect(() => () => pushQueue.reset(), [currentUserId, pushQueue])
+
   // ── Ongoing sync ────────────────────────────────────────────
 
   useEffect(() => {
@@ -306,7 +313,6 @@ export function useSync(params: UseSyncParams) {
 
     // Check which stores changed
     const p = prev.current
-    const changed: Array<() => Promise<void>> = []
     const userId = user.id
     const pm = pmRef.current
 
@@ -323,48 +329,50 @@ export function useSync(params: UseSyncParams) {
     }
 
     if (db !== p.db && !fromSync.current.has('db')) {
-      changed.push(async () => {
+      pushQueue.enqueue('db', async () => {
         await ensurePatients(db)
         await replaceStore(userId, 'bilans', convertBilans(db, userId, pm))
       })
     } else fromSync.current.delete('db')
 
     if (dbIntermediaires !== p.dbIntermediaires && !fromSync.current.has('int')) {
-      changed.push(async () => {
+      pushQueue.enqueue('int', async () => {
         await ensurePatients(dbIntermediaires)
         await replaceStore(userId, 'bilans_intermediaires', convertIntermediaires(dbIntermediaires, userId, pm))
       })
     } else fromSync.current.delete('int')
 
     if (dbNotes !== p.dbNotes && !fromSync.current.has('notes')) {
-      changed.push(async () => {
+      pushQueue.enqueue('notes', async () => {
         await ensurePatients(dbNotes)
         await replaceStore(userId, 'notes_seance', convertNotes(dbNotes, userId, pm))
       })
     } else fromSync.current.delete('notes')
 
     if (dbObjectifs !== p.dbObjectifs && !fromSync.current.has('obj')) {
-      changed.push(async () => {
+      pushQueue.enqueue('obj', async () => {
         await ensurePatients(dbObjectifs as Array<{ patientKey?: string }>)
         await replaceStore(userId, 'objectifs', convertObjectifs(dbObjectifs, userId, pm))
       })
     } else fromSync.current.delete('obj')
 
     if (dbExerciceBank !== p.dbExerciceBank && !fromSync.current.has('ex')) {
-      changed.push(async () => {
+      pushQueue.enqueue('ex', async () => {
         await replaceStore(userId, 'exercice_bank', convertExerciceBank(dbExerciceBank, userId))
       })
     } else fromSync.current.delete('ex')
 
     if (dbClosedTreatments !== p.dbClosedTreatments && !fromSync.current.has('closed')) {
-      changed.push(async () => {
+      pushQueue.enqueue('closed', async () => {
         await ensurePatients(dbClosedTreatments as Array<{ patientKey?: string }>)
         await replaceStore(userId, 'closed_treatments', convertClosedTreatments(dbClosedTreatments, userId, pm))
       })
     } else fromSync.current.delete('closed')
 
     if (dbLetters !== p.dbLetters && !fromSync.current.has('letters')) {
-      changed.push(async () => {
+      // Cet envoi réécrit aussi letter_audit : un envoi 'la' plus ancien est caduc.
+      pushQueue.drop('la')
+      pushQueue.enqueue('letters', async () => {
         // Delete audit first (FK), then letters, then re-insert both
         await replaceStore(userId, 'letter_audit', dbLetterAudit.map(a => ({
           practitioner_id: userId, letter_id: null,
@@ -385,7 +393,7 @@ export function useSync(params: UseSyncParams) {
     if (dbLetterAudit !== p.dbLetterAudit && !fromSync.current.has('la')) {
       // Only sync if letters didn't also change (letters sync handles both)
       if (dbLetters === p.dbLetters) {
-        changed.push(async () => {
+        pushQueue.enqueue('la', async () => {
           await replaceStore(userId, 'letter_audit', dbLetterAudit.map(a => ({
             practitioner_id: userId, letter_id: null,
             patient_key: a.patientKey || null, type: a.type,
@@ -398,7 +406,7 @@ export function useSync(params: UseSyncParams) {
     } else fromSync.current.delete('la')
 
     if (dbAICallAudit !== p.dbAICallAudit && !fromSync.current.has('ai')) {
-      changed.push(async () => {
+      pushQueue.enqueue('ai', async () => {
         await replaceStore(userId, 'ai_call_audit', dbAICallAudit.map(a => ({
           practitioner_id: userId, category: a.category,
           patient_key: a.patientKey || null, pseudonymized: a.pseudonymized ?? true,
@@ -412,7 +420,7 @@ export function useSync(params: UseSyncParams) {
     } else fromSync.current.delete('ai')
 
     if (dbPrescriptions !== p.dbPrescriptions && !fromSync.current.has('presc')) {
-      changed.push(async () => {
+      pushQueue.enqueue('presc', async () => {
         const flat: Record<string, unknown>[] = []
         for (const pp of dbPrescriptions) {
           if (!pm.has(pp.patientKey) && pp.patientKey) {
@@ -436,7 +444,7 @@ export function useSync(params: UseSyncParams) {
     } else fromSync.current.delete('presc')
 
     if (dbPatientDocs !== p.dbPatientDocs && !fromSync.current.has('docs')) {
-      changed.push(async () => {
+      pushQueue.enqueue('docs', async () => {
         await replaceStore(userId, 'patient_documents', dbPatientDocs
           .filter(d => pm.has(d.patientKey))
           .map(d => ({
@@ -452,7 +460,7 @@ export function useSync(params: UseSyncParams) {
     } else fromSync.current.delete('docs')
 
     if (profile !== p.profile && !fromSync.current.has('profile')) {
-      changed.push(() => syncProfile(userId, profile))
+      pushQueue.enqueue('profile', () => syncProfile(userId, profile))
     } else fromSync.current.delete('profile')
 
     // Update prev ref
@@ -461,16 +469,6 @@ export function useSync(params: UseSyncParams) {
       dbPatientDocs, dbLetters, dbLetterAudit, dbAICallAudit,
       dbPrescriptions, dbClosedTreatments, profile,
     }
-
-    if (changed.length === 0) return
-
-    const timer = setTimeout(async () => {
-      for (const fn of changed) {
-        try { await fn() } catch (e) { console.error('[Sync] push error:', e) }
-      }
-    }, DEBOUNCE_MS)
-
-    return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db, dbIntermediaires, dbNotes, dbObjectifs, dbExerciceBank,
       dbPatientDocs, dbLetters, dbLetterAudit, dbAICallAudit,
