@@ -16,6 +16,7 @@ import {
   deduplicateLocalData,
   type PatientMap, type LocalData,
 } from '../lib/syncEngine'
+import { stripDeadAnalyseIA } from '../lib/bilanAnalyseIAPurge'
 import type {
   BilanRecord, BilanIntermediaireRecord, NoteSeanceRecord,
   SmartObjectif, ExerciceBankEntry, PatientDocument,
@@ -217,7 +218,9 @@ export function useSync(params: UseSyncParams) {
       const userId = user.id
       try {
         const rawLocal: LocalData = {
-          db, dbIntermediaires, dbNotes, dbObjectifs, dbExerciceBank,
+          // `db` est capturé avant la purge de démarrage (App) : on purge aussi
+          // ici, sinon le merge réinjecterait le champ mort `analyseIA`.
+          db: stripDeadAnalyseIA(db), dbIntermediaires, dbNotes, dbObjectifs, dbExerciceBank,
           dbPatientDocs, dbLetters, dbLetterAudit, dbAICallAudit,
           dbPrescriptions, dbClosedTreatments, profile,
         }

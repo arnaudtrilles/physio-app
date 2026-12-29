@@ -60,6 +60,7 @@ import { parseFrDate } from './utils/parseFrDate'
 import { buildImprovementEntries, improvDelta } from './utils/improvement'
 import { PDF_BILAN_SYSTEM_PROMPT, PDF_SORTIE_SYSTEM_PROMPT, PDF_ANALYSE_SYSTEM_PROMPT } from './lib/pdfReportPrompts'
 import { pk, renamePatientInCloud } from './lib/syncEngine'
+import { hasDeadAnalyseIA, stripDeadAnalyseIA } from './lib/bilanAnalyseIAPurge'
 import { patientKeyToScrubHint, type ScrubPatientHint } from './utils/transcriptionScrub'
 import { VoicePatientProvider } from './utils/voicePatientContext'
 import {
@@ -969,6 +970,13 @@ Règles :
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formData.nom, formData.prenom, db])
 
+  // Purge hors-DM au démarrage : retire le champ mort `analyseIA` des bilans
+  // hérités (état React + IndexedDB). No-op dès que les bilans sont propres.
+  useEffect(() => {
+    if (!dbLoaded || !hasDeadAnalyseIA(db)) return
+    setDb(stripDeadAnalyseIA)
+  }, [dbLoaded, db, setDb])
+
   // Migration sexe au démarrage :
   // 1. Backfill du registre `dbPatientSexe` depuis les bilans existants (legacy).
   // 2. Propage le sexe du registre à tous les bilans qui n'en ont pas (pour les prompts).
@@ -1649,7 +1657,8 @@ Règles :
       try {
         const raw = JSON.parse(ev.target?.result as string)
         const parsed = backupSchema.parse(raw)
-        setDb(parsed.db)
+        // Un ancien backup peut réintroduire le champ mort `analyseIA`.
+        setDb(stripDeadAnalyseIA(parsed.db))
         if (parsed.dbIntermediaires) setDbIntermediaires(parsed.dbIntermediaires as unknown as BilanIntermediaireRecord[])
         if (parsed.dbNotes) setDbNotes(parsed.dbNotes as unknown as NoteSeanceRecord[])
         if (parsed.dbObjectifs) setDbObjectifs(parsed.dbObjectifs as unknown as SmartObjectif[])
