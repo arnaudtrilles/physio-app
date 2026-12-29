@@ -29,7 +29,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm test
+      # Valeurs factices : sans elles, Supabase, Sentry et PostHog sont exclus du
+      # bundle et un dépassement de taille n'apparaît que sur Vercel.
       - run: pnpm build
+        env:
+          VITE_SUPABASE_URL: https://example.supabase.co
+          VITE_SUPABASE_ANON_KEY: factice
+          VITE_SENTRY_DSN: https://factice@o1.ingest.sentry.io/1
+          VITE_POSTHOG_KEY: factice
 
   e2e:
     runs-on: ubuntu-latest

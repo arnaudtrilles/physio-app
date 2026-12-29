@@ -348,6 +348,18 @@ export default defineConfig({
   ],
   build: {
     sourcemap: true,
+    rolldownOptions: {
+      output: {
+        // Le mode hors ligne refuse tout fichier de plus de 2 Mio. Séparer les
+        // bibliothèques évite aussi de les retélécharger à chaque mise à jour.
+        codeSplitting: {
+          groups: [
+            { name: 'services', test: /node_modules[\\/](@sentry|posthog-js|@posthog|@supabase)/, tags: ['$initial'] },
+            { name: 'vendor', test: /node_modules/, tags: ['$initial'] },
+          ],
+        },
+      },
+    },
   },
   server: {
     host: true,

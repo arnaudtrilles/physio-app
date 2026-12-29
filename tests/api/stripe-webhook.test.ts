@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({
   seen: new Set<string>(),
   plans: {} as Record<string, string>,
   currentSub: 'sub',
-  fail: { read: false, update: false },
+  fail: { read: false, update: false, noTable: false },
 }))
 
 vi.mock('stripe', () => ({
@@ -21,10 +21,16 @@ vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
     from: (table: string) => table === 'stripe_events'
       ? {
-          select: () => ({ eq: (_: string, id: string) => ({ maybeSingle: async () => h.fail.read
+          select: () => ({ eq: (_: string, id: string) => ({ maybeSingle: async () => h.fail.noTable
+            ? { data: null, error: { code: 'PGRST205', message: 'table absente' } }
+            : h.fail.read
             ? { data: null, error: { message: 'panne' } }
             : { data: h.seen.has(id) ? { id } : null, error: null } }) }),
-          insert: async ({ id }: { id: string }) => { h.seen.add(id); return { error: null } },
+          insert: async ({ id }: { id: string }) => {
+            if (h.fail.noTable) return { error: { code: 'PGRST205', message: 'table absente' } }
+            h.seen.add(id)
+            return { error: null }
+          },
         }
       : {
           update: (u: { plan: string }) => ({ eq: (_: string, id: string) => {
@@ -59,7 +65,7 @@ const deliver = async (event: unknown) => {
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  h.seen.clear(); h.plans = { u1: 'basique' }; h.currentSub = 'sub'; h.fail = { read: false, update: false }
+  h.seen.clear(); h.plans = { u1: 'basique' }; h.currentSub = 'sub'; h.fail = { read: false, update: false, noTable: false }
 })
 
 describe('webhook Stripe', () => {
@@ -77,6 +83,18 @@ describe('webhook Stripe', () => {
     h.fail.update = false
     expect(await deliver(updated('e1', knownPrice))).toBe(200)
     expect(h.plans.u1).toBe(knownPlan)
+  })
+
+  it('active le forfait même si la table stripe_events n\'existe pas', async () => {
+    h.fail.noTable = true
+    expect(await deliver(updated('e1', knownPrice))).toBe(200)
+    expect(h.plans.u1).toBe(knownPlan)
+  })
+
+  it('laisse Stripe réessayer si la lecture de stripe_events tombe en panne', async () => {
+    h.fail.read = true
+    expect(await deliver(updated('e1', knownPrice))).toBe(500)
+    expect(h.plans.u1).toBe('basique')
   })
 
   it('ne rétrograde pas un client sur un tarif inconnu', async () => {

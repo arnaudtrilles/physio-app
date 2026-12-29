@@ -41,6 +41,11 @@ interface ProfileChange {
   onlyIfSubscription?: string
 }
 
+// Table du script supabase-plans.sql non créée. Elle n'évite que des retraitements
+// sans effet : son absence ne doit pas priver un client de son forfait.
+const isMissingTable = (error: { code?: string } | null) =>
+  error?.code === 'PGRST205' || error?.code === '42P01'
+
 const idOf = (ref: string | { id: string } | null): string | undefined =>
   (typeof ref === 'string' ? ref : ref?.id)
 
@@ -110,7 +115,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     const { data: known, error: readError } = await supabase
       .from('stripe_events').select('id').eq('id', event.id).maybeSingle()
-    if (readError) throw new Error(`stripe_events: ${readError.message}`)
+    if (readError && !isMissingTable(readError)) throw new Error(`stripe_events: ${readError.message}`)
     if (known) return res.status(200).json({ received: true, duplicate: true })
 
     const change = await profileUpdateFor(event)
@@ -127,7 +132,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // Marqué comme traité seulement une fois appliqué. La mise à jour étant
     // idempotente, deux livraisons simultanées sont sans effet.
     const { error: markError } = await supabase.from('stripe_events').insert({ id: event.id })
-    if (markError && markError.code !== '23505') throw new Error(`stripe_events: ${markError.message}`)
+    if (markError && markError.code !== '23505' && !isMissingTable(markError)) throw new Error(`stripe_events: ${markError.message}`)
     return res.status(200).json({ received: true })
   } catch (err) {
     logError('stripe-webhook', err)
