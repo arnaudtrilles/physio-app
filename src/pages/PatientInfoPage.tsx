@@ -54,8 +54,9 @@ export default function PatientInfoPage() {
             <div style={S.card}>
               <div style={S.cardTitle}>Audio</div>
               <p style={S.cardP}>
-                L'enregistrement audio est transcrit en texte, puis supprimé immédiatement.
-                Aucun audio n'est conservé après la séance.
+                L'enregistrement audio est transcrit en texte, puis supprimé.
+                Si la transcription échoue, il reste sur l'appareil de votre
+                kinésithérapeute le temps de la relancer, 30 jours au maximum.
               </p>
             </div>
             <div style={S.card}>

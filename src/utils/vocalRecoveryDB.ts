@@ -189,6 +189,32 @@ export async function deleteCompletedRecoveries(): Promise<number> {
   })
 }
 
+export const RECOVERY_MAX_DAYS = 30
+
+/**
+ * Supprime les enregistrements restés sans suite depuis 30 jours, durée inscrite
+ * au registre des traitements. Ceux d'avant la v2 en font partie : aucun écran
+ * ne permet de les retrouver.
+ */
+export async function deleteStaleRecoveries(now = Date.now()): Promise<number> {
+  const limit = now - RECOVERY_MAX_DAYS * 86_400_000
+  const db = await openVocalDB()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite')
+    let count = 0
+    const req = tx.objectStore(STORE).openCursor()
+    req.onsuccess = () => {
+      const cursor = req.result
+      if (!cursor) return
+      const touched = Date.parse((cursor.value as VocalRecovery).updatedAt)
+      if (touched < limit) { cursor.delete(); count++ }
+      cursor.continue()
+    }
+    tx.oncomplete = () => resolve(count)
+    tx.onerror = () => reject(tx.error)
+  })
+}
+
 /**
  * Construit un nouvel id unique pour un recovery.
  */

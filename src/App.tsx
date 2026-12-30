@@ -4,6 +4,7 @@ import { useIndexedDB } from './hooks/useIndexedDB'
 import { useTheme } from './hooks/useTheme'
 import { useLocalStorage } from './hooks/useLocalStorage'
 import { useToast } from './hooks/useToast'
+import { deleteStaleRecoveries } from './utils/vocalRecoveryDB'
 import { ToastContainer } from './components/ui/Toast'
 import { LazyFallback } from './components/ui/LazyFallback'
 // Formulaires de bilan : seuls les types *Handle restent ici (effacés au build)
@@ -331,7 +332,11 @@ function App() {
   }, eraseDeviceAndReload)
 
   // ── Plan Stripe, une fois établi que les données locales sont bien les siennes ──
-  usePlanSync(dataOwner === 'current' ? user : null, setProfile)
+  usePlanSync(dataOwner === 'current' ? user : null, setProfile, showToast)
+
+  useEffect(() => {
+    deleteStaleRecoveries().catch(err => console.warn('[vocal] purge impossible', (err as Error).name))
+  }, [])
 
   // ── Documents patients : backfill Storage, persistance, réconciliation, attache PDF ──
   // Logique extraite verbatim dans useDocumentSync (comportement strictement identique).
