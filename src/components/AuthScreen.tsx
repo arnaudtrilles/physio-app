@@ -3,6 +3,7 @@ import { capitalizeWords } from '../utils/patientName'
 import { colors, spacing, radius, typography, shadow, motion } from '../design/tokens'
 import { Button } from '../design/primitives'
 import { useAuth } from '../hooks/useAuth'
+import { emailLinkError, friendlyAuthError } from '../utils/authMessages'
 
 type Tab = 'login' | 'signup'
 
@@ -15,7 +16,7 @@ export function AuthScreen() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(() => emailLinkError(window.location.hash))
   const [loading, setLoading] = useState(false)
   const [signupSuccess, setSignupSuccess] = useState(false)
   const [resetSent, setResetSent] = useState(false)
@@ -37,7 +38,7 @@ export function AuthScreen() {
     setError(null)
     const { error: err } = await resetPassword(email.trim())
     setLoading(false)
-    if (err) { setError(friendlyError(err.message)); return }
+    if (err) { setError(friendlyAuthError(err.message)); return }
     setResetSent(true)
   }
 
@@ -80,7 +81,7 @@ export function AuthScreen() {
     setLoading(false)
 
     if (authError) {
-      setError(friendlyError(authError.message))
+      setError(friendlyAuthError(authError.message))
       return
     }
 
@@ -344,7 +345,8 @@ export function AuthScreen() {
             />
             {resetSent && (
               <div style={{ ...successStyle, marginTop: spacing.sm, fontSize: typography.label }}>
-                Email de réinitialisation envoyé à <strong>{email}</strong>
+                Si un compte existe pour <strong>{email}</strong>, un e-mail vient de partir.
+                Pensez à regarder dans les indésirables.
               </div>
             )}
           </div>
@@ -393,20 +395,3 @@ export function AuthScreen() {
 }
 
 // ── Helpers ───────────────────────────────────────────────────────
-
-function friendlyError(message: string): string {
-  const lower = message.toLowerCase()
-  if (lower.includes('invalid login credentials'))
-    return 'Adresse e-mail ou mot de passe incorrect.'
-  if (lower.includes('email not confirmed'))
-    return 'Veuillez confirmer votre adresse e-mail avant de vous connecter.'
-  if (lower.includes('user already registered'))
-    return 'Cette adresse e-mail est déjà utilisée.'
-  if (lower.includes('signup is not allowed') || lower.includes('signups not allowed'))
-    return "Les inscriptions ne sont pas autorisées pour le moment."
-  if (lower.includes('rate limit') || lower.includes('too many requests'))
-    return 'Trop de tentatives. Veuillez réessayer dans quelques instants.'
-  if (lower.includes('password') && lower.includes('at least'))
-    return 'Le mot de passe doit contenir au moins 6 caractères.'
-  return message
-}

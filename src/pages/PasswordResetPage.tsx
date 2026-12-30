@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { colors, spacing, radius, typography, shadow } from '../design/tokens'
 import { Button } from '../design/primitives'
+import { friendlyAuthError } from '../utils/authMessages'
 
 export default function PasswordResetPage() {
   const [password, setPassword] = useState('')
@@ -18,7 +19,7 @@ export default function PasswordResetPage() {
     setStatus('loading')
     setError('')
     const { error: err } = await supabase.auth.updateUser({ password })
-    if (err) { setError(err.message); setStatus('error'); return }
+    if (err) { setError(friendlyAuthError(err.message)); setStatus('error'); return }
 
     setStatus('done')
     setTimeout(() => { window.location.href = '/' }, 2500)
