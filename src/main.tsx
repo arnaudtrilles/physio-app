@@ -26,17 +26,20 @@ if (import.meta.env.VITE_SENTRY_DSN) {
 applyInitialTheme()
 initPostHog()
 
-// Recharge automatiquement quand un nouveau service worker prend le contrôle
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    window.location.reload()
-  })
-}
 
 const isAdminRoute = window.location.pathname === '/admin'
 const isPatientInfoRoute = window.location.pathname === '/patients' || window.location.pathname === '/patients/'
 const hashParams = new URLSearchParams(window.location.hash.slice(1))
 const isPasswordRecovery = hashParams.get('type') === 'recovery'
+
+// Recharge automatiquement quand un nouveau service worker prend le contrôle.
+// Pas pendant un changement de mot de passe : le jeton du lien a déjà quitté
+// l'URL, un rechargement ferait disparaître le formulaire.
+if ('serviceWorker' in navigator && !isPasswordRecovery) {
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    window.location.reload()
+  })
+}
 
 if (isAdminRoute) {
   import('./pages/AdminPage').then(({ default: AdminPage }) => {
