@@ -14,16 +14,15 @@ export function PricingPage({ currentPlan = 'basique', onClose }: PricingPagePro
     pro: 'monthly',
     cabinet: 'monthly',
   })
-  const [loading, setLoading] = useState<PlanId | null>(null)
+  const [loading, setLoading] = useState<PlanId | 'manage' | null>(null)
   const [paymentError, setPaymentError] = useState('')
 
   function toggleBilling(planId: PlanId) {
     setBillings(prev => ({ ...prev, [planId]: prev[planId] === 'monthly' ? 'annual' : 'monthly' }))
   }
 
-  async function handleChoose(planId: PlanId, priceId: string) {
-    if (planId === currentPlan) return
-    setLoading(planId)
+  async function openStripe(target: PlanId | 'manage', request: { priceId: string } | { manage: true }) {
+    setLoading(target)
     setPaymentError('')
     try {
       const auth = await authHeaders()
@@ -31,7 +30,7 @@ export function PricingPage({ currentPlan = 'basique', onClose }: PricingPagePro
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...auth },
         body: JSON.stringify({
-          priceId,
+          ...request,
           successUrl: `${window.location.origin}/?payment=success`,
           cancelUrl: `${window.location.origin}/?payment=cancelled`,
         }),
@@ -150,8 +149,8 @@ export function PricingPage({ currentPlan = 'basique', onClose }: PricingPagePro
 
                 {/* Bouton */}
                 <button
-                  onClick={() => !isCurrent && !isLoading && handleChoose(plan.id, plan.priceId)}
-                  disabled={isCurrent || isLoading}
+                  onClick={() => openStripe(plan.id, { priceId: plan.priceId })}
+                  disabled={isCurrent || loading !== null}
                   style={{
                     width: '100%', padding: '0.7rem', borderRadius: 'var(--radius-full)',
                     border: isCurrent ? '1px solid var(--border-color)' : 'none',
@@ -171,6 +170,11 @@ export function PricingPage({ currentPlan = 'basique', onClose }: PricingPagePro
               </div>
             )
           })}
+
+          <button type="button" disabled={loading !== null} onClick={() => openStripe('manage', { manage: true })}
+            style={{ padding: '0.7rem', borderRadius: 'var(--radius-full)', border: '1px solid var(--border-color)', background: 'transparent', color: 'var(--primary-dark)', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer' }}>
+            {loading === 'manage' ? 'Redirection...' : 'Gérer ou résilier mon abonnement'}
+          </button>
 
           <p style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textAlign: 'center', lineHeight: 1.5 }}>
             Paiement sécurisé par Stripe · Résiliable à tout moment
