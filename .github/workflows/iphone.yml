@@ -40,9 +40,9 @@ jobs:
         run: |
           npx vite build --outDir /tmp/neuve --emptyOutDir
           cp -R /tmp/neuve /tmp/ancienne
-          git worktree add /tmp/ref 6f4aa7e
-          ln -s "$PWD/node_modules" /tmp/ref/node_modules
-          (cd /tmp/ref && npx vite build --outDir /tmp/reference --emptyOutDir)
+          git checkout -q 6f4aa7e -- src index.html
+          npx vite build --outDir /tmp/reference --emptyOutDir
+          git checkout -q HEAD -- src index.html
           ios-check/prepare.sh /tmp/neuve Neuve
           ios-check/prepare.sh /tmp/ancienne Ancienne translucide
           ios-check/prepare.sh /tmp/reference Reference translucide
