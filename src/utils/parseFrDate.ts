@@ -10,10 +10,6 @@
  * Comportement : renvoie 0 si l'entrée est vide ou ne correspond pas exactement
  * au motif `d/m/yyyy` (1-2 chiffres jour, 1-2 chiffres mois, 4 chiffres année).
  * Conservateur — un 0 trie le record comme antérieur à tout le reste.
- *
- * NB : `clinicalPrompt.ts` conserve volontairement sa propre variante
- * (`parseFrDateStr`) qui gère en plus le repli ISO via `Date.parse` ; elle n'est
- * donc PAS factorisée ici pour préserver son comportement.
  */
 export function parseFrDate(s: string | undefined): number {
   if (!s) return 0

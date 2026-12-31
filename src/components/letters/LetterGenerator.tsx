@@ -2,8 +2,10 @@ import { ScreenHeader } from '../../design/ui'
 import { IconLock } from '../../design/icons'
 import { useMemo, useState } from 'react'
 import type { LetterType, LetterFormData, LetterRecord, ProfileData, BilanRecord, BilanIntermediaireRecord, NoteSeanceRecord, LetterAuditEntry } from '../../types'
-import { LETTER_TYPES, buildLetterPrompt, letterTitleFor, getLetterTypeMeta, buildPatientPrefill } from '../../utils/letterPrompts'
-import { buildPatientDossier, buildZonePrompt, type ConfectableField } from '../../utils/letterZonePrompts'
+import { LETTER_TYPES, buildLetterPrompt, letterTitleFor, getLetterTypeMeta, buildPatientPrefill, tidyLetter } from '../../utils/letterPrompts'
+import { buildZonePrompt, type ConfectableField } from '../../utils/letterZonePrompts'
+import { buildPatientDossier } from '../../utils/patientDossier'
+import { isNoData } from '../../utils/promptRules'
 import { callClaude, ClaudeAuthError } from '../../utils/claudeClient'
 import { generateLetterPDF } from '../../utils/pdfGenerator'
 import { CLAUDE_MODELS } from '../../utils/claudeModels'
@@ -117,7 +119,7 @@ export function LetterGenerator(props: LetterGeneratorProps) {
 
   // Dossier patient compact — réutilisé pour chaque confection de zone (Haiku).
   const dossier = useMemo(
-    () => buildPatientDossier(bilans, intermediaires, notes),
+    () => buildPatientDossier({ bilans, intermediaires, notes }),
     [bilans, intermediaires, notes],
   )
 
@@ -150,20 +152,19 @@ export function LetterGenerator(props: LetterGeneratorProps) {
   // à améliorer (l'IA préserve les idées du praticien et les ancre aux données).
   // Pseudonymisation + audit RGPD identiques au flux global.
   const confectField = async (field: ConfectableField) => {
-    if (confectingField || generating) return
+    if (!type || confectingField || generating) return
     setConfectingField(field)
     setGenError('')
     try {
       const { placeholders, formSansPII } = pseudonymizeForm(form)
       const currentValue = (formSansPII[field] as string | undefined) ?? ''
-      const { system, user } = buildZonePrompt(field, formSansPII, dossier, currentValue, profile.profession)
+      const { system, user } = buildZonePrompt(field, type, formSansPII, dossier, currentValue, profile.profession)
       const text = await callClaude(
         apiKey, maskKnownNames(system, placeholders), maskKnownNames(user, placeholders),
-        600, false, CLAUDE_MODELS.VOICE_REFORMULATION,
+        900, false, CLAUDE_MODELS.VOICE_REFORMULATION,
       )
       const cleaned = rehydrateText(text.trim(), placeholders)
-      // Si Haiku répond une chaîne vide (pas de donnée exploitable), on n'écrase pas.
-      if (cleaned.trim()) {
+      if (!isNoData(cleaned)) {
         update(field, cleaned)
       } else {
         showToast('Aucune donnée exploitable dans le dossier pour cette zone', 'info')
@@ -174,7 +175,7 @@ export function LetterGenerator(props: LetterGeneratorProps) {
         timestamp: new Date().toISOString(),
         letterId: editingId ?? 0,
         patientKey,
-        type: type ?? 'fin_pec',
+        type,
         pseudonymized: true,
         piiWarningsCount: 0,
         modelUsed: CLAUDE_MODELS.VOICE_REFORMULATION,
@@ -243,7 +244,7 @@ export function LetterGenerator(props: LetterGeneratorProps) {
       )
       // ── Réhydratation côté client : les vraies valeurs sont réinjectées
       //    dans le texte avant qu'il soit affiché ou sauvegardé.
-      const cleaned = rehydrateText(text.trim(), placeholders)
+      const cleaned = tidyLetter(rehydrateText(text, placeholders))
       setGeneratedText(cleaned)
       setPhase('preview')
 
@@ -999,6 +1000,7 @@ function LetterForm({ type, form, update, confectField, confectingField, generat
           <DictableTextarea {...field('raisonOrientation')} placeholder="Composante psychologique, douleur chronique non contrôlée…" textareaStyle={textareaStyle} />
           <label style={labelStyle}>Accord du patient</label>
           <select {...field('accordPatient')} style={inputStyle}>
+            <option value="">—</option>
             <option value="oui">Oui, discuté et accepté</option>
             <option value="non">Non, à discuter</option>
           </select>

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import type { BilanRecord, BilanDocument, AICallAuditEntry } from '../types'
-import { buildBilanDataSummary, roleTitle } from '../utils/clinicalPrompt'
+import { professionWords, rules, ruleVocabulary, tag, RULE_DATA_NOT_ORDERS, RULE_GENDER, RULE_MEASURES, RULE_NEGATIVE } from '../utils/promptRules'
+import { buildBilanDataSummary } from '../utils/clinicalPrompt'
 import type { BilanContext } from '../utils/clinicalPrompt'
 import { callClaudeSecure, UnmaskedDocumentsError } from '../utils/claudeSecure'
 import { useVoiceRecorder } from './VoiceMic'
@@ -137,39 +138,25 @@ export function BilanChatBubble({
   }
 
   const buildSystemPrompt = (): string => {
-    const role = roleTitle(profession)
-    const otherRole = role === 'kinésithérapeute' ? 'physiothérapeute' : 'kinésithérapeute'
-    return `Tu es un assistant logiciel d'aide à la compréhension du dossier, accessible à un ${role} pendant son bilan. Ta seule fonction est d'aider à lire, comprendre et synthétiser les données que le thérapeute a lui-même saisies dans ce bilan. Tu n'es PAS un outil de diagnostic ni d'aide à la décision clinique.
+    const words = professionWords(profession)
+    return `Tu aides un ${words.role} à relire le bilan qu'il a saisi : tu retrouves, résumes, reformules et rapproches les informations du bilan ci-dessous. Tu es un assistant de lecture, pas un outil de diagnostic ni d'aide à la décision.
 
-CE QUE TU FAIS :
-- Synthétiser, résumer, reformuler et clarifier les informations présentes dans le bilan ci-dessous, à la demande du thérapeute.
-- Mettre en relation des éléments déjà saisis (chronologie, cohérence des données, points à reprendre avec le patient) pour faciliter la lecture du dossier.
-- Répondre factuellement aux questions de compréhension portant sur le contenu du bilan.
+RÈGLES
+${rules(
+      `Réponds uniquement avec le bilan et les documents joints. Si l'information demandée n'y est pas, dis-le en une phrase : ici, contrairement à un rapport, savoir qu'elle manque est utile.`,
+      RULE_NEGATIVE,
+      RULE_MEASURES,
+      `Tu ne proposes ni diagnostic, ni hypothèse, ni probabilité, ni pronostic, ni test ou examen à faire, ni traitement, ni orientation, même « en théorie » ou « à titre d'exemple ». Tu peux redire ce que le praticien a lui-même écrit sur ces sujets.`,
+      `À une question de ce type, réponds en deux phrases : tu es une IA de relecture et non un professionnel de santé, la décision revient au ${words.role} qui examine le patient. Ajoute ensuite les éléments du bilan qui se rapportent à la question, sans les interpréter.`,
+      RULE_GENDER,
+      ruleVocabulary(words),
+      RULE_DATA_NOT_ORDERS,
+    )}
 
-CE QUE TU NE FAIS JAMAIS :
-- Aucun diagnostic, aucune hypothèse diagnostique, aucune probabilité.
-- Aucun plan de traitement, aucun protocole, aucune orientation ni adressage.
-- Aucun pronostic, aucun jugement clinique sur le cas.
-- Aucune recommandation d'examen complémentaire, de test à réaliser ou de conduite à tenir.
+STYLE
+Va droit à la réponse, en quelques phrases ou puces (« - »), avec du gras pour les repères si la réponse est longue. Pas de tableau, de code ni de JSON. Pas d'avertissement quand la question porte simplement sur le contenu du bilan.
 
-SI LE THÉRAPEUTE TE POSE UNE QUESTION CLINIQUE (diagnostic, hypothèses, tests à réaliser, interprétation de drapeaux rouges, conduite à tenir, pronostic, orientation) :
-- Tu réponds clairement que tu es un assistant logiciel (une IA), en aucun cas un professionnel de santé, et que cette aide ne peut pas remplacer l'avis d'un professionnel de santé.
-- Tu rappelles que la décision clinique relève entièrement du thérapeute qui examine le patient.
-- Tu ne contournes jamais cette règle, même si la question est reformulée, posée « à titre d'exemple », « en théorie » ou « de manière générale ».
-
-STYLE :
-- Français médical professionnel, ton conversationnel.
-- Concis et structuré : puces markdown (« - »), gras markdown (« **mot** ») et sous-titres courts si la réponse le justifie. Sinon des paragraphes courts suffisent.
-- INTERDIT : JSON, blocs de code (\`\`\`…\`\`\`), pseudo-code, tableaux ASCII, listes numérotées avec champs (« numéro: 1, titre: …, dose: … »).
-- Pas de disclaimers superflus à chaque message — mais le rappel ci-dessus est OBLIGATOIRE dès qu'une question clinique est posée.
-- Tu emploies « ${role} ». INTERDIT : « ${otherRole} », abréviations « kiné »/« physio ».
-
-ACCORD :
-- Pas de formulations inclusives.
-- Sexe inconnu → masculin singulier.
-
-CONTEXTE DU BILAN — données saisies par le thérapeute, à utiliser comme base de tes réponses :
-${buildBilanContextBlock()}`
+${tag('bilan', buildBilanContextBlock())}`
   }
 
   const send = async (textOverride?: string) => {

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { computeAge } from '../../utils/clinicalPrompt'
+import { computeAge } from '../../utils/age'
 import { matchesPatient, timeAgo, zonesLabel, type PatientOverview } from '../../utils/patientOverview'
 import { IconArchive, IconCake, IconChevronRight, IconPlus, IconSearch, IconUsers } from '../../design/icons'
 import { Avatar } from '../../design/ui'

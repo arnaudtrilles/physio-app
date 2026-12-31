@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
-import { computeAge } from './clinicalPrompt';
+import { computeAge } from './age';
 import { composeBodyChart, BODY_CHART_W, BODY_CHART_H } from '../components/BodyDrawing';
 
 // ── Nettoyage texte pour jsPDF (Helvetica ne supporte pas certains caractères) ─

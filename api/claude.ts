@@ -231,6 +231,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const textBlock = response.content.find(b => b.type === 'text')
     const result = textBlock && textBlock.type === 'text' ? textBlock.text : ''
 
+    // Un document coupé en pleine phrase passerait pour complet.
+    if (response.stop_reason === 'max_tokens') {
+      return res.status(422).json({ error: 'La réponse était trop longue et a été coupée. Réessayez avec un texte plus court.' })
+    }
+
     if (!result) {
       return res.status(503).json({ error: 'Réponse vide de l\'IA. Réessayez.' })
     }

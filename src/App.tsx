@@ -32,7 +32,8 @@ const BilanEvolutionIA = lazy(() => import('./components/BilanEvolutionIA').then
 const LetterGenerator = lazy(() => import('./components/letters/LetterGenerator').then(m => ({ default: m.LetterGenerator })))
 import { generatePDF } from './utils/pdfGenerator'
 import { getBilanType, BILAN_ZONE_LABELS, DEFAULT_ZONE_FOR_BILAN } from './utils/bilanRouter'
-import { buildPDFReportPrompt, buildSortiePDFPrompt, computeAge } from './utils/clinicalPrompt'
+import { exercicesDicteesSystemPrompt } from './utils/clinicalPrompt'
+import { computeAge } from './utils/age'
 import { hashInputs, documentFingerprint, getCachedBilanPDF, setCachedBilanPDF, getCachedAnalysePDF, setCachedAnalysePDF } from './utils/pdfCache'
 import { buildVerbalConsentDoc } from './utils/pdfPersistence'
 import type { PatientDocumentSource } from './types'
@@ -61,7 +62,10 @@ import { useSync } from './hooks/useSync'
 import { useDocumentSync } from './hooks/useDocumentSync'
 import { parseFrDate } from './utils/parseFrDate'
 import { buildImprovementEntries, improvDelta } from './utils/improvement'
-import { PDF_BILAN_SYSTEM_PROMPT, PDF_SORTIE_SYSTEM_PROMPT, PDF_ANALYSE_SYSTEM_PROMPT } from './lib/pdfReportPrompts'
+import { buildPDFReportPrompt, buildSortiePDFPrompt, numberSections, pdfBilanSystemPrompt, PDF_PROMPT_VERSION } from './lib/pdfReportPrompts'
+import { buildPatientDossier } from './utils/patientDossier'
+import { isNoData, professionWords } from './utils/promptRules'
+import { buildSynthesePrompt } from './utils/sortieSynthesePrompt'
 import { pk, renamePatientInCloud } from './lib/syncEngine'
 import { formatPrenom, repairKeyedNames, repairRecordNames } from './utils/patientName'
 import { purgeLocalPHI } from './lib/localDataPurge'
@@ -396,7 +400,7 @@ function App() {
   const [currentBilanId, setCurrentBilanId] = useState<number | null>(null)
   const [currentBilanDataOverride, setCurrentBilanDataOverride] = useState<Record<string, unknown> | null>(null)
   const [ficheBackStep, setFicheBackStep] = useState<'analyse_ia' | 'database'>('analyse_ia')
-  const [ficheExerciceContextOverride, setFicheExerciceContextOverride] = useState<{ notesLibres: string; bilanData: Record<string, unknown>; zone: string } | null>(null)
+  const [ficheExerciceContextOverride, setFicheExerciceContextOverride] = useState<{ zone: string } | null>(null)
   const [ficheExerciceSource, setFicheExerciceSource] = useState<{ type: 'note' | 'intermediaire'; id: number } | null>(null)
   const [bilanZoneBackStep, setBilanZoneBackStep] = useState<'identity' | 'database'>('identity')
   const [deletingBilanId, setDeletingBilanId] = useState<number | null>(null)
@@ -558,9 +562,8 @@ function App() {
   const [pdfPreviewMarkdown, setPdfPreviewMarkdown] = useState('')
   const [pdfPreviewZone, setPdfPreviewZone] = useState('')
   const [pdfPreviewTitle, setPdfPreviewTitle] = useState('')
-  // undefined = comportement par défaut (10. Signature + Bilan_Physiotherapie).
-  // Le rapport d'évolution surcharge : signatureTitle=null, filenamePrefix='Rapport_Evolution'.
-  const [pdfPreviewSignatureTitle, setPdfPreviewSignatureTitle] = useState<string | null | undefined>(undefined)
+  // null = signature sans titre numéroté : le nombre de rubriques varie d'un bilan à l'autre.
+  const [pdfPreviewSignatureTitle, setPdfPreviewSignatureTitle] = useState<string | null | undefined>(null)
   const [pdfPreviewFilenamePrefix, setPdfPreviewFilenamePrefix] = useState<string | undefined>(undefined)
   // Origine attachée au PDF auto-sauvegardé dans le dossier patient.
   const [pdfPreviewSource, setPdfPreviewSource] = useState<Exclude<PatientDocumentSource, 'upload'>>('analyse-ia')
@@ -786,46 +789,17 @@ function App() {
     })
 
   const handleGenerateExercices = useCallback(async (prompt: string): Promise<ExerciceDomicile[]> => {
-    const systemPrompt = `Tu es un kinésithérapeute expert. À partir de la dictée du thérapeute, génère la liste des exercices à domicile structurés en JSON.
-
-Le thérapeute peut dicter :
-- plusieurs exercices d'un coup ("squat mural 3×15, pont fessier 3×12…") → tu renvoies TOUS les exercices
-- un seul exercice décrit librement → tu renvoies un array à 1 élément
-
-Réponds UNIQUEMENT avec un objet JSON valide (pas de markdown, pas de commentaire) avec cette structure exacte :
-{
-  "exercices": [
-    {
-      "nom": "Nom professionnel de l'exercice",
-      "categorie": "Catégorie · Contexte (ex: Renforcement quadriceps · Phase 2 post-LCA)",
-      "protocole": {
-        "series": "3",
-        "tempsOuReps": "15" ou "30 sec",
-        "recuperation": "45 sec",
-        "frequence": "2× par jour"
-      },
-      "description": "Consignes brèves : position de départ, mouvement clé, limite de sécurité. Langage accessible au patient."
-    }
-  ]
-}
-
-Règles :
-- Si le thérapeute donne un dosage explicite (ex: "3×15"), utilise-le tel quel.
-- Si aucun dosage n'est donné, propose un dosage adapté au contexte clinique.
-- Maximum 6 exercices.
-- Sois précis et professionnel.`
-
     const result = await callClaudeSecure({
       apiKey,
-      systemPrompt,
-      userPrompt: prompt,
+      systemPrompt: exercicesDicteesSystemPrompt(profile.profession),
+      userPrompt: `<dictee>\n${prompt.trim()}\n</dictee>`,
       maxOutputTokens: 4096,
       jsonMode: true,
       patient: { nom: formData.nom || '', prenom: formData.prenom || '', patientKey: pk(formData.nom || 'Anonyme', formData.prenom) },
       category: 'fiche_exercice',
     })
 
-    const parsed = JSON.parse(result)
+    const parsed = JSON.parse(result.match(/\{[\s\S]*\}/)?.[0] ?? result)
     const list = Array.isArray(parsed?.exercices) ? parsed.exercices : []
     return list.map((ex: { nom?: string; categorie?: string; protocole?: ExerciceDomicile['protocole']; description?: string }) => ({
       nom: ex.nom || prompt,
@@ -835,7 +809,7 @@ Règles :
       description: ex.description || '',
       source: 'ia' as const,
     }))
-  }, [apiKey, formData.nom, formData.prenom])
+  }, [apiKey, formData.nom, formData.prenom, profile.profession])
 
   const handleExportExercicesPDF = useCallback((exercices: ExerciceDomicile[]) => {
     if (exercices.length === 0) return
@@ -1393,21 +1367,30 @@ Règles :
     sexe: (f.sexe === 'masculin' || f.sexe === 'feminin') ? f.sexe : undefined,
   })
 
+  const metierTitle = professionWords(profile.profession).metier.toUpperCase()
+
+  /** Antécédents saisis dans la fiche du patient, réunis en une ligne. */
+  const antecedentsText = (f: typeof formData) =>
+    [f.chirurgie, f.famille, f.notes].map(v => v?.trim()).filter(Boolean).join(' ; ') || undefined
+
   const handleExportPDF = async () => {
     const bilanData = getBilanData()
     setPdfPreviewZone(selectedBodyZone ?? '')
-    setPdfPreviewTitle('BILAN EN PHYSIOTHÉRAPIE')
+    setPdfPreviewTitle(`BILAN EN ${metierTitle}`)
 
     if (apiKey && bilanData) {
       // Cache hit : même bilan + analyse + patient + sexe + documents → on resert le
       // markdown précédent sans appel IA. Invalidation automatique dès qu'un champ change.
       const cacheHash = hashInputs({
         flow: 'pdf_analyse',
+        version: PDF_PROMPT_VERSION,
+        profession: profile.profession,
         bilanId: currentBilanId,
         zone: selectedBodyZone ?? '',
         bilanType: getBilanType(selectedBodyZone ?? '') ?? '',
         bilanData,
         notesLibres: bilanNotes || '',
+        diagnostic: diagnosticPhysio || '',
         patient: {
           nom: formData.nom,
           prenom: formData.prenom,
@@ -1433,16 +1416,15 @@ Règles :
       showToast('Génération du rapport en cours…', 'success')
       try {
         const userPrompt = buildPDFReportPrompt({
-          patient: formData,
+          patient: { ...formData, antecedents: antecedentsText(formData) },
           zone: selectedBodyZone ?? '',
-          bilanType: getBilanType(selectedBodyZone ?? '') ?? '',
           bilanData,
           notesLibres: bilanNotes || undefined,
-          therapistProfession: profile.profession,
+          diagnostic: diagnosticPhysio || undefined,
         })
         const report = await callClaudeWithDocGuard({
           apiKey,
-          systemPrompt: PDF_ANALYSE_SYSTEM_PROMPT,
+          systemPrompt: pdfBilanSystemPrompt('initial', profile.profession),
           userPrompt,
           maxOutputTokens: 8192,
           jsonMode: false,
@@ -1455,8 +1437,9 @@ Règles :
           category: 'pdf_analyse',
           onAudit: recordAIAudit,
         })
-        setCachedAnalysePDF(cacheHash, report)
-        setPdfPreviewMarkdown(report)
+        const document = numberSections(report)
+        setCachedAnalysePDF(cacheHash, document)
+        setPdfPreviewMarkdown(document)
         setPdfPreviewSource('analyse-ia')
         setPdfPreviewPatientKey(pk(formData.nom || 'Anonyme', formData.prenom))
         setStep('pdf_preview')
@@ -1498,9 +1481,9 @@ Règles :
     setFormData(prev => ({ ...prev, nom: record.nom, prenom: record.prenom, dateNaissance: record.dateNaissance, sexe: recSexe ?? prev.sexe }))
     setPdfPreviewZone(record.zone ?? '')
     setPdfPreviewTitle(
-      mode === 'sortie' ? 'BILAN DE SORTIE EN PHYSIOTHÉRAPIE'
-        : mode === 'intermediaire' ? 'BILAN INTERMÉDIAIRE EN PHYSIOTHÉRAPIE'
-        : 'BILAN EN PHYSIOTHÉRAPIE'
+      mode === 'sortie' ? `BILAN DE SORTIE EN ${metierTitle}`
+        : mode === 'intermediaire' ? `BILAN INTERMÉDIAIRE EN ${metierTitle}`
+        : `BILAN EN ${metierTitle}`
     )
 
     if (apiKey && record.bilanData) {
@@ -1521,12 +1504,15 @@ Règles :
         : undefined
       const cacheHash = hashInputs({
         flow: 'pdf_bilan',
+        version: PDF_PROMPT_VERSION,
+        profession: profile.profession,
         bilanId: record.id,
         mode,
         zone: record.zone ?? '',
         bilanType: getBilanType(record.zone ?? '') ?? '',
         bilanData: record.bilanData,
         notesLibres: record.notes || '',
+        diagnostic: record.diagnosticPhysio || '',
         initialBilanRef: initialBilanRef ?? null,
         patient: {
           nom: record.nom,
@@ -1551,23 +1537,21 @@ Règles :
           ? buildSortiePDFPrompt({
               patient: { nom: record.nom, prenom: record.prenom, dateNaissance: record.dateNaissance, sexe: recSexe },
               zone: record.zone ?? '',
-              bilanType: getBilanType(record.zone ?? '') ?? '',
-              sortieData: record.bilanData,
+              bilanData: record.bilanData,
               initialBilanRef,
               notesLibres: record.notes || undefined,
-              therapistProfession: profile.profession,
             })
           : buildPDFReportPrompt({
               patient: { nom: record.nom, prenom: record.prenom, dateNaissance: record.dateNaissance, sexe: recSexe },
               zone: record.zone ?? '',
-              bilanType: getBilanType(record.zone ?? '') ?? '',
+              dateBilan: record.dateBilan,
               bilanData: record.bilanData,
               notesLibres: record.notes || undefined,
-              therapistProfession: profile.profession,
+              diagnostic: record.diagnosticPhysio || undefined,
             })
         const report = await callClaudeWithDocGuard({
           apiKey,
-          systemPrompt: mode === 'sortie' ? PDF_SORTIE_SYSTEM_PROMPT : PDF_BILAN_SYSTEM_PROMPT,
+          systemPrompt: pdfBilanSystemPrompt(mode, profile.profession),
           userPrompt,
           maxOutputTokens: 8192,
           jsonMode: false,
@@ -1580,8 +1564,9 @@ Règles :
           category: 'pdf_bilan',
           onAudit: recordAIAudit,
         })
-        setCachedBilanPDF(cacheHash, report)
-        setPdfPreviewMarkdown(report)
+        const document = numberSections(report)
+        setCachedBilanPDF(cacheHash, document)
+        setPdfPreviewMarkdown(document)
         setPdfPreviewSource('bilan')
         setPdfPreviewPatientKey(pk(record.nom || 'Anonyme', record.prenom || ''))
         setStep('pdf_preview')
@@ -1852,6 +1837,8 @@ Règles :
       {step === 'database' && (
         <DatabaseProvider value={{
           apiKey,
+          profession: profile.profession,
+          getPatientSexe,
           consultationChooserOpen,
           db: visibleDb,
           patients,
@@ -2498,6 +2485,7 @@ Règles :
           date: r.dateBilan,
           zone: r.zone ?? '',
           data: r.data ?? {},
+          sortie: r.type === 'sortie',
         }))
         const evolutionSeances = notes.map(r => ({
           num: r.numSeance,
@@ -2512,13 +2500,12 @@ Règles :
           <BilanEvolutionIA
             apiKey={apiKey}
             context={{
-              patient: { nom: formData.nom, prenom: formData.prenom, dateNaissance: formData.dateNaissance, profession: formData.profession, sport: formData.sport, antecedents: formData.famille },
+              patient: { nom: formData.nom, prenom: formData.prenom, dateNaissance: formData.dateNaissance, sexe: getPatientSexe(patKey), profession: formData.profession, sport: formData.sport, antecedents: antecedentsText(formData) },
               bilans: evolutionBilans,
               intermediaires: evolutionIntermediaires,
               seances: evolutionSeances,
               currentZoneLabel,
               closedAntecedents,
-              therapistProfession: profile.profession,
             }}
             patientKey={pk(formData.nom || 'Anonyme', formData.prenom)}
             profession={profile.profession}
@@ -2693,7 +2680,7 @@ Règles :
 
               setPdfPreviewMarkdown(md.join('\n'))
               setPdfPreviewZone(currentZoneLabel ?? '')
-              setPdfPreviewTitle("RAPPORT D'ÉVOLUTION EN PHYSIOTHÉRAPIE")
+              setPdfPreviewTitle(`RAPPORT D'ÉVOLUTION EN ${metierTitle}`)
               setPdfPreviewSignatureTitle(null)
               setPdfPreviewFilenamePrefix('Rapport_Evolution')
               setPdfPreviewSource('evolution')
@@ -2790,13 +2777,14 @@ Règles :
         <Suspense fallback={<LazyFallback />}>
         <BilanNoteIntermediaire
           apiKey={apiKey}
-          patient={{ nom: formData.nom, prenom: formData.prenom, dateNaissance: formData.dateNaissance }}
+          patient={{ nom: formData.nom, prenom: formData.prenom, dateNaissance: formData.dateNaissance, sexe: getPatientSexe(currentIntermediaireForNote.patientKey) }}
           patientKey={currentIntermediaireForNote.patientKey}
           profession={profile.profession}
           onAudit={recordAIAudit}
           zone={currentIntermediaireForNote.zone ?? ''}
           bilanType={currentIntermediaireForNote.bilanType ?? getBilanType(currentIntermediaireForNote.zone ?? '')}
           intermData={currentIntermediaireForNote.data ?? {}}
+          notes={currentIntermediaireForNote.notes}
           historique={currentIntermediaireHistorique}
           closedAntecedents={getClosedAntecedents(currentIntermediaireForNote.patientKey, currentIntermediaireForNote.bilanType ?? getBilanType(currentIntermediaireForNote.zone ?? ''))}
           seances={(() => {
@@ -2807,11 +2795,9 @@ Règles :
               .sort((a, b) => a.id - b.id)
               .map(n => ({
                 date: n.dateSeance, numSeance: n.numSeance, eva: n.data.eva, observance: n.data.observance,
-                evolution: n.data.evolution, interventions: n.data.interventions, tolerance: n.data.tolerance,
-                toleranceDetail: n.data.toleranceDetail, prochaineEtape: n.data.prochaineEtape,
-                noteSubjective: n.data.noteSubjective, mesures: n.data.mesures,
-                analyseIA: n.analyseIA ? { resume: n.analyseIA.resume, evolution: n.analyseIA.evolution, focus: n.analyseIA.focus, conseil: n.analyseIA.conseil } : null,
-                ficheExercice: n.ficheExercice,
+                evolution: n.data.evolution, interventions: n.data.interventions, detailDosage: n.data.detailDosage,
+                tolerance: n.data.tolerance, toleranceDetail: n.data.toleranceDetail, prochaineEtape: n.data.prochaineEtape,
+                notePlan: n.data.notePlan, noteSubjective: n.data.noteSubjective, mesures: n.data.mesures,
               }))
           })()}
           cached={currentIntermediaireForNote.analyseIA ?? null}
@@ -2820,7 +2806,7 @@ Règles :
               r.id === currentIntermediaireForNote.id ? { ...r, analyseIA: analyse } : r
             ))
             setCurrentIntermediaireForNote(prev => prev ? { ...prev, analyseIA: analyse } : prev)
-            showToast('Note diagnostique générée', 'success')
+            showToast('Point d’étape rédigé', 'success')
           }}
           onBack={() => setStep('database')}
           onGoToProfile={() => setStep('profile')}
@@ -2865,7 +2851,7 @@ Règles :
             attachPdfToPatient(blob, fileName, pdfPreviewPatientKey, pdfPreviewSource)
           }}
           onBack={() => {
-            setPdfPreviewSignatureTitle(undefined)
+            setPdfPreviewSignatureTitle(null)
             setPdfPreviewFilenamePrefix(undefined)
             setStep('database')
           }}
@@ -2954,35 +2940,8 @@ Règles :
         <FicheExerciceIA
           apiKey={apiKey}
           profession={profile.profession}
-          context={{
-            patient: { nom: formData.nom, prenom: formData.prenom, dateNaissance: formData.dateNaissance, profession: formData.profession, sport: formData.sport, antecedents: formData.famille },
-            zone: ficheExerciceContextOverride?.zone ?? selectedBodyZone ?? '',
-            bilanType: getBilanType(ficheExerciceContextOverride?.zone ?? selectedBodyZone ?? ''),
-            bilanData: ficheExerciceContextOverride?.bilanData ?? currentBilanDataOverride ?? getBilanData() ?? {},
-            notesLibres: ficheExerciceContextOverride?.notesLibres ?? bilanNotes,
-            therapist: { specialites: profile.specialites, techniques: profile.techniques, equipements: profile.equipements, autresCompetences: profile.autresCompetences },
-            closedAntecedents: getClosedAntecedents(selectedPatient ?? pk(formData.nom || 'Anonyme', formData.prenom), getBilanType(ficheExerciceContextOverride?.zone ?? selectedBodyZone ?? '')),
-            patientHistory: (() => {
-              const patKey = selectedPatient ?? `${formData.nom}_${formData.prenom}_${formData.dateNaissance}`
-              const currentZone = ficheExerciceContextOverride?.zone ?? selectedBodyZone ?? ''
-              const currentBt = getBilanType(currentZone)
-              const history: import('./utils/clinicalPrompt').PatientHistoryEntry[] = []
-              // Scope strict à la zone courante (on ne mélange pas les PEC)
-              for (const b of getPatientBilans(patKey)) {
-                if ((b.bilanType ?? getBilanType(b.zone ?? '')) !== currentBt) continue
-                history.push({ type: 'bilan', date: b.dateBilan, zone: b.zone ?? '', evn: b.evn, data: b.bilanData as Record<string, unknown> | undefined, ficheExercice: b.ficheExercice })
-              }
-              for (const b of getPatientIntermediaires(patKey)) {
-                if ((b.bilanType ?? getBilanType(b.zone ?? '')) !== currentBt) continue
-                history.push({ type: 'intermediaire', date: b.dateBilan, zone: b.zone ?? '', data: b.data, analyseIA: b.analyseIA ? { resume: b.analyseIA.noteDiagnostique.description, evolution: b.analyseIA.noteDiagnostique.evolution } : null, ficheExercice: b.ficheExercice })
-              }
-              for (const n of getPatientNotes(patKey)) {
-                if ((n.bilanType ?? getBilanType(n.zone ?? '')) !== currentBt) continue
-                history.push({ type: 'note_seance', date: n.dateSeance, zone: n.zone ?? '', noteData: n.data, analyseIA: n.analyseIA ? { focus: n.analyseIA.focus } : null, ficheExercice: n.ficheExercice })
-              }
-              return history
-            })(),
-          }}
+          patient={{ nom: formData.nom, prenom: formData.prenom }}
+          zone={ficheExerciceContextOverride?.zone ?? selectedBodyZone ?? ''}
           patientKey={selectedPatient ?? pk(formData.nom || 'Anonyme', formData.prenom)}
           onAudit={recordAIAudit}
           cached={
@@ -3132,35 +3091,34 @@ Règles :
                   setInitialLetterType(type === 'fin_anticipee' ? 'fin_pec_anticipee' : 'fin_pec')
                   setStep('letter')
                 }}
-                onGenerateSyntheseField={async (field) => {
+                onGenerateSyntheseField={async (field, draft) => {
                   const patKey = selectedPatient ?? ''
                   const allBilans = getPatientBilans(patKey).filter(r => (r.status === 'complet' || r.bilanData) && matchBt(r.bilanType, r.zone))
-                  const allInters = getPatientIntermediaires(patKey).filter(r => matchBt(r.bilanType, r.zone))
+                  const allInters = getPatientIntermediaires(patKey).filter(r => r.id !== currentBilanIntermediaireId && matchBt(r.bilanType, r.zone))
                   const allNotes = getPatientNotes(patKey).filter(r => matchBt(r.bilanType, r.zone))
                   const closedLines = sortieBt ? getClosedAntecedents(patKey, sortieBt) : []
-                  const historiqueStr = [
-                    ...allBilans.map(b => `Bilan initial ${b.dateBilan} — EVN ${b.evn ?? '?'}/10 — Zone: ${b.zone ?? '?'}`),
-                    ...allInters.map(r => { const tc = (r.data?.troncCommun as Record<string, unknown>) ?? {}; return `Bilan intermédiaire ${r.dateBilan} — EVN ${(tc.evn as Record<string, unknown>)?.pireActuel ?? '?'}/10` }),
-                    ...allNotes.map(n => `Séance n°${n.numSeance} ${n.dateSeance} — EVA ${n.data.eva}/10 — ${n.data.evolution} — Interventions: ${n.data.interventions.join(', ')}`),
-                    ...(closedLines.length > 0 ? ['', 'Antécédents d\'autres PEC (clôturées, contexte) :', ...closedLines.map(l => `- ${l}`)] : [])
-                  ].join('\n')
-                  const fieldPrompts: Record<'resumePEC' | 'resultatsObtenus' | 'facteursLimitants', string> = {
-                    resumePEC: "Rédige un résumé factuel de la prise en charge à partir de l'historique fourni : techniques mises en œuvre, fréquence et nombre de séances, progression observée. Reste descriptif. N'invente rien qui n'apparaît pas dans l'historique.",
-                    resultatsObtenus: "Rédige une description factuelle des résultats observés à partir de l'historique fourni : évolution EVN/EVA, scores, gains fonctionnels rapportés. Reste descriptif. N'invente rien qui n'apparaît pas dans l'historique.",
-                    facteursLimitants: "Rédige une description factuelle des facteurs limitants rencontrés pendant la PEC à partir de l'historique fourni (compliance, tolérance, autres). Si aucun n'est identifiable, écris 'Aucun facteur limitant identifié'. N'invente rien.",
-                  }
+                  const { system, user } = buildSynthesePrompt(field, {
+                    dossier: buildPatientDossier({ bilans: allBilans, intermediaires: allInters, notes: allNotes, closedAntecedents: closedLines }),
+                    current: draft,
+                    sexe: getPatientSexe(patKey),
+                    profession: profile.profession,
+                  })
                   const maxRetries = 2
                   for (let attempt = 0; attempt <= maxRetries; attempt++) {
                     try {
                       const raw = await callClaudeSecure({
                         apiKey,
-                        systemPrompt: 'Tu es un assistant rédactionnel pour kinésithérapeute. Tu reformules sobrement des données factuelles fournies. Tu n\'émets aucune recommandation, aucune interprétation diagnostique, aucun jugement clinique. Tu n\'inventes rien qui ne figure pas dans les données. Sois concis et professionnel. Réponds en texte brut, sans markdown.',
-                        userPrompt: `HISTORIQUE PATIENT :\n${historiqueStr}\n\n${fieldPrompts[field]}`,
+                        systemPrompt: system,
+                        userPrompt: user,
                         maxOutputTokens: 1024,
                         patient: { nom: formData.nom, prenom: formData.prenom, patientKey: patKey },
                         category: 'bilan_analyse', onAudit: recordAIAudit,
                       })
-                      return stripMd(raw ?? '').trim()
+                      if (isNoData(raw ?? '')) {
+                        showToast('Rien dans le dossier ne permet de remplir ce champ', 'info')
+                        return ''
+                      }
+                      return stripMd(raw).trim()
                     } catch (err) {
                       console.warn(`[BilanSortie] Synthèse field "${field}" attempt ${attempt + 1} failed:`, err)
                       if (attempt < maxRetries) {

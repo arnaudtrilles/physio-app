@@ -1,5 +1,5 @@
 import type { LetterFormData } from '../types'
-import { computeAge } from './clinicalPrompt'
+import { computeAge } from './age'
 
 /**
  * Pseudonymisation des courriers avant envoi à l'IA.

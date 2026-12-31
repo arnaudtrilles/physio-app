@@ -2,7 +2,7 @@ import { ScreenHeader } from '../design/ui'
 import { IconClose } from '../design/icons'
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import type { CompteRendu, CompteRenduData } from '../types'
-import { computeAge } from '../utils/clinicalPrompt'
+import { computeAge } from '../utils/age'
 import {
   Chip,
   Badge,

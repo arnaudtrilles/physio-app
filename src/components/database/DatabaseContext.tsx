@@ -55,8 +55,6 @@ export type RxEditFormState = {
   customLabel: string
 }
 export type FicheExerciceContext = {
-  notesLibres: string
-  bilanData: Record<string, unknown>
   zone: string
 }
 export type FicheExerciceSource = { type: 'note' | 'intermediaire'; id: number }
@@ -79,6 +77,8 @@ export type ResumeBilanState = { record: BilanRecord; bilanNum: number } | null
 export interface DatabaseContextValue {
   // ── State (read-only values) ──────────────────────────────────────────────
   apiKey: string
+  profession: string
+  getPatientSexe: (patientKey: string) => 'masculin' | 'feminin' | undefined
   consultationChooserOpen: boolean
   db: BilanRecord[]
   patients: PatientOverview[]

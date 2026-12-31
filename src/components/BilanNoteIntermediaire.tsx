@@ -2,19 +2,20 @@ import { ScreenHeader } from '../design/ui'
 import { useState } from 'react'
 import { DictableTextarea } from './VoiceMic'
 import type { AnalyseIAIntermediaire, AICallAuditEntry } from '../types'
-import { buildIntermediairePrompt, parseAnalyseIAIntermediaire, roleTitle } from '../utils/clinicalPrompt'
+import { buildIntermediairePrompt, intermediaireSystemPrompt, parseAnalyseIAIntermediaire } from '../utils/clinicalPrompt'
 import type { BilanIntermediaireEntry, SeanceHistoryEntry } from '../utils/clinicalPrompt'
 import { ClaudeAuthError } from '../utils/claudeClient'
 import { callClaudeSecure } from '../utils/claudeSecure'
 
 interface Props {
   apiKey: string
-  patient: { nom: string; prenom: string; dateNaissance: string }
+  patient: { nom: string; prenom: string; dateNaissance: string; sexe?: string }
   patientKey: string
   profession?: string
   zone: string
   bilanType: string
   intermData: Record<string, unknown>
+  notes?: string
   historique: BilanIntermediaireEntry[]
   seances?: SeanceHistoryEntry[]
   closedAntecedents?: string[]
@@ -31,7 +32,7 @@ function SkeletonBlock({ h, w = '100%' }: { h: number; w?: string }) {
 }
 
 export function BilanNoteIntermediaire({
-  apiKey, patient, patientKey, profession, zone, bilanType, intermData, historique, seances, closedAntecedents,
+  apiKey, patient, patientKey, profession, zone, bilanType, intermData, notes, historique, seances, closedAntecedents,
   cached, onAudit, onResult, onBack, onGoToProfile, onFicheExercice,
 }: Props) {
   const [loading, setLoading]   = useState(false)
@@ -42,23 +43,22 @@ export function BilanNoteIntermediaire({
   const [showCorrection, setShowCorrection] = useState(false)
   const [refining, setRefining] = useState(false)
 
+  const request = (revision?: { note: AnalyseIAIntermediaire; correction: string }) => callClaudeSecure({
+    apiKey,
+    systemPrompt: intermediaireSystemPrompt(profession),
+    userPrompt: buildIntermediairePrompt({ patient, zone, intermData, notes, historique, seances, closedAntecedents, revision }),
+    maxOutputTokens: 4096,
+    jsonMode: true,
+    patient: { nom: patient.nom, prenom: patient.prenom, patientKey },
+    category: 'bilan_intermediaire',
+    onAudit,
+  })
+
   const run = async (attempt = 0) => {
     setLoading(true)
     setError(null)
     try {
-      const prompt = buildIntermediairePrompt(patient, zone, bilanType, intermData, historique, seances, profession, closedAntecedents)
-      const raw = await callClaudeSecure({
-        apiKey,
-        systemPrompt: `Agis comme un ${roleTitle(profession)} expert. Rédige impérativement en français médical professionnel.
-
-INTERDICTION ABSOLUE de stigmatiser le clinicien : pas de "Non documenté", "Aucune donnée", "Absence de mesures objectives". Les "alertes" sont CLINIQUES uniquement (red flag, évolution défavorable nécessitant réorientation). Les "points" de priseEnChargeAjustee sont THÉRAPEUTIQUES (technique, exercice, ajustement de dose, conseil) — JAMAIS méthodologiques (pas de HOOS/Oxford/WOMAC/KOOS/DASH, pas d'objectivation systématique). Accord grammatical strict selon SEXE_PATIENT — pas d'inclusif, pas d'inférence depuis le prénom.`,
-        userPrompt: prompt,
-        maxOutputTokens: 8192,
-        jsonMode: true,
-        patient: { nom: patient.nom, prenom: patient.prenom, patientKey },
-        category: 'bilan_intermediaire',
-        onAudit,
-      })
+      const raw = await request()
       const parsed = parseAnalyseIAIntermediaire(raw)
       if (!parsed) throw new Error('Réponse invalide — format JSON inattendu')
       setNote(parsed)
@@ -85,32 +85,7 @@ INTERDICTION ABSOLUE de stigmatiser le clinicien : pas de "Non documenté", "Auc
     setRefining(true)
     setError(null)
     try {
-      const prevNote = `NOTE PRÉCÉDENTE (à corriger) :
-- Diagnostic : ${note.noteDiagnostique.titre}
-- Évolution : ${note.noteDiagnostique.evolution}
-- Description : ${note.noteDiagnostique.description}
-- Prise en charge : ${note.priseEnChargeAjustee.map(p => p.point).join(' | ')}`
-
-      const prompt = buildIntermediairePrompt(patient, zone, bilanType, intermData, historique, seances, profession, closedAntecedents)
-      const raw = await callClaudeSecure({
-        apiKey,
-        systemPrompt: `Agis comme un ${roleTitle(profession)} expert. Tu as déjà produit une note diagnostique intermédiaire, mais le thérapeute te donne des corrections basées sur son examen. Tu DOIS intégrer ces corrections et ajuster ta note. Rédige en français médical professionnel.
-
-INTERDICTION ABSOLUE de stigmatiser le clinicien : pas de "Non documenté", "Aucune donnée", "Absence de mesures objectives". Alertes CLINIQUES uniquement. Points de priseEnChargeAjustee THÉRAPEUTIQUES (technique, exercice, dose, conseil) — JAMAIS méthodologiques. Accord grammatical strict selon SEXE_PATIENT — pas d'inclusif.`,
-        userPrompt: `${prompt}
-
-${prevNote}
-
-CORRECTIONS DU THÉRAPEUTE (prioritaires) :
-${correction.trim()}
-
-Produis une nouvelle note corrigée en tenant compte des observations du thérapeute.`,
-        maxOutputTokens: 8192,
-        jsonMode: true,
-        patient: { nom: patient.nom, prenom: patient.prenom, patientKey },
-        category: 'bilan_intermediaire',
-        onAudit,
-      })
+      const raw = await request({ note, correction: correction.trim() })
       const parsed = parseAnalyseIAIntermediaire(raw)
       if (!parsed) throw new Error('Réponse invalide')
       setNote(parsed)
@@ -151,7 +126,7 @@ Produis une nouvelle note corrigée en tenant compte des observations du thérap
           <div style={{ background: 'var(--warning-soft)', border: '1px solid var(--warning-border)', borderRadius: 14, padding: 20, marginBottom: 12 }}>
             <div style={{ fontWeight: 700, color: 'var(--warning)', fontSize: '0.95rem', marginBottom: 8 }}>Service IA indisponible</div>
             <p style={{ fontSize: '0.975rem', color: 'var(--warning)', margin: '0 0 14px', lineHeight: 1.5 }}>
-              La note diagnostique n'est pas disponible actuellement. Vérifiez votre connexion.
+              La note n'est pas disponible actuellement. Vérifiez votre connexion.
             </p>
             <button onClick={onGoToProfile}
               style={{ width: '100%', padding: '0.75rem', borderRadius: 10, background: 'var(--primary)', color: 'white', fontWeight: 700, fontSize: '1rem', border: 'none', cursor: 'pointer' }}>
@@ -214,11 +189,11 @@ Produis une nouvelle note corrigée en tenant compte des observations du thérap
                     <line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/>
                   </svg>
                 </div>
-                <h4 style={{ color: 'var(--interm)' }}>Note diagnostique</h4>
+                <h4 style={{ color: 'var(--interm)' }}>Où en est le patient</h4>
               </div>
               <div className="ai-section-body">
                 <div className="ai-diagnostic-box" style={{ borderLeft: '4px solid var(--interm)' }}>
-                  <div className="label">Diagnostic intermédiaire</div>
+                  <div className="label">Situation actuelle</div>
                   <div className="value">{note.noteDiagnostique.titre}</div>
                   <p className="desc" style={{ marginBottom: 10 }}>{note.noteDiagnostique.description}</p>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '0.3rem 0.75rem', background: 'var(--interm-soft)', borderRadius: 8, border: '1px solid var(--interm-border)', fontSize: '0.9rem', fontWeight: 600, color: 'var(--interm)' }}>
@@ -241,7 +216,7 @@ Produis une nouvelle note corrigée en tenant compte des observations du thérap
                     <polyline points="9 12 11 14 15 10"/>
                   </svg>
                 </div>
-                <h4 style={{ color: 'var(--success)' }}>Prise en charge ajustée</h4>
+                <h4 style={{ color: 'var(--success)' }}>Pistes pour la suite</h4>
               </div>
               <div className="ai-section-body">
                 {note.priseEnChargeAjustee.map((item, i) => (
@@ -304,7 +279,7 @@ Produis une nouvelle note corrigée en tenant compte des observations du thérap
               <div className="fade-in" style={{ marginTop: 8, background: 'var(--warning-soft)', border: '1.5px solid var(--warning-border)', borderRadius: 12, padding: '0.85rem' }}>
                 <div style={{ fontSize: '0.925rem', color: 'var(--warning)', fontWeight: 600, marginBottom: 6 }}>Vos observations cliniques</div>
                 <p style={{ fontSize: '0.9rem', color: 'var(--warning)', margin: '0 0 8px', lineHeight: 1.5 }}>
-                  Indiquez ce que vous souhaitez corriger. La note diagnostique sera ajustée en conséquence.
+                  Indiquez ce que vous souhaitez corriger. La note sera reprise en conséquence.
                 </p>
                 <DictableTextarea
                   value={correction}

@@ -1,31 +1,13 @@
-import { formatMeasures } from '../components/session/sessionModel'
 import type { AnalyseIAIntermediaire, EvolutionIA } from '../types'
-
-export interface TherapistProfile {
-  specialites?: string[]
-  techniques?: string[]
-  equipements?: string[]
-  autresCompetences?: string
-}
-
-export interface PatientHistoryEntry {
-  type: 'bilan' | 'intermediaire' | 'note_seance'
-  date: string
-  zone: string
-  evn?: number | null
-  data?: Record<string, unknown>
-  noteData?: {
-    eva: string
-    observance: string
-    evolution: string
-    noteSubjective: string
-    interventions: string[]
-    tolerance: string
-    prochaineEtape: string[]
-  }
-  ficheExercice?: { markdown: string } | null
-  analyseIA?: { resume?: string; evolution?: string; focus?: string } | null
-}
+import { computeAge } from './age'
+import { parseFrDate } from './parseFrDate'
+import { bilanText, keepEnds, sessionText } from './patientDossier'
+import {
+  professionWords, rules, ruleVocabulary, sexeLine, tag,
+  RULE_CORRECTIONS, RULE_DATA_NOT_ORDERS, RULE_GENDER, RULE_MEASURES, RULE_NEGATIVE, RULE_SOURCE, RULE_TREATMENT,
+  type SexePrompt,
+} from './promptRules'
+import { scrubPatientName } from './transcriptionScrub'
 
 export interface BilanContext {
   patient: {
@@ -41,47 +23,9 @@ export interface BilanContext {
   bilanType: string
   bilanData: Record<string, unknown>
   notesLibres?: string
-  therapist?: TherapistProfile
-  patientHistory?: PatientHistoryEntry[]
-  /** Résumé 1 ligne par PEC clôturée sur une autre zone — contexte d'arrière-plan uniquement. */
-  closedAntecedents?: string[]
-  therapistProfession?: string
-}
-
-/** Retourne le titre professionnel adapté pour les prompts IA */
-export function roleTitle(profession?: string): string {
-  return /physio/i.test(profession ?? '') ? 'physiothérapeute' : 'kinésithérapeute'
 }
 
 // ── Anonymization ─────────────────────────────────────────────────────────────
-
-export function computeAge(dateNaissance: string): number | null {
-  // Accepts dd/mm/yyyy or yyyy-mm-dd
-  let date: Date | null = null
-  if (/^\d{2}\/\d{2}\/\d{4}$/.test(dateNaissance)) {
-    const [d, m, y] = dateNaissance.split('/')
-    date = new Date(`${y}-${m}-${d}`)
-  } else if (/^\d{4}-\d{2}-\d{2}$/.test(dateNaissance)) {
-    date = new Date(dateNaissance)
-  }
-  if (!date || isNaN(date.getTime())) return null
-  const today = new Date()
-  let age = today.getFullYear() - date.getFullYear()
-  const monthDiff = today.getMonth() - date.getMonth()
-  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < date.getDate())) age--
-  return age
-}
-
-/**
- * Returns a scrubber function that replaces any occurrence of nom/prenom
- * (case-insensitive, whole-word boundary) with the token '[PATIENT]'.
- */
-function buildScrubber(nom: string, prenom: string): (text: string) => string {
-  const tokens = [nom, prenom].filter(t => t.trim().length > 1)
-  if (tokens.length === 0) return (text) => text
-  const pattern = new RegExp(tokens.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gi')
-  return (text: string) => text.replace(pattern, '[PATIENT]')
-}
 
 /**
  * Anonymizes a patient object:
@@ -96,114 +40,101 @@ export function anonymizePatientData(patient: BilanContext['patient']): {
   return {
     age: computeAge(patient.dateNaissance),
     sexe: patient.sexe,
-    scrub: buildScrubber(patient.nom, patient.prenom),
+    scrub: text => scrubPatientName(text, patient).text,
   }
 }
 
-// ── Résumé neutre des données du bilan ─────────────────────────────────────────
-// DM-conformité (2026-06-04) : remplace l'ancien buildClinicalPrompt (moteur de
-// diagnostic). Ne produit QU'UN bloc de données anonymisées — aucune instruction
-// d'analyse, aucune hypothèse, aucun schéma JSON de sortie. Sert de contexte
-// factuel au chat d'aide à la compréhension du cas (cf. BilanChatBubble). Le
-// raisonnement clinique reste l'entière responsabilité du thérapeute.
-// Code de diagnostic d'origine archivé sous le tag git `dm-clinical-inference-archive`.
-
-export function buildBilanDataSummary(ctx: BilanContext): string {
-  const { patient, zone, bilanType, bilanData } = ctx
-  const { age, sexe, scrub } = anonymizePatientData(patient)
-
-  const douleur = bilanData.douleur as Record<string, unknown> | undefined
-  const redFlags = bilanData.redFlags as Record<string, unknown> | undefined
-  const yellowFlags = bilanData.yellowFlags as Record<string, unknown> | undefined
-  const scores = bilanData.scores as Record<string, unknown> | undefined
-  // Les composants de bilan (Lombaire, Hanche, Cheville…) sérialisent les tests sous `testsSpecifiques`.
-  // On garde la compat avec l'ancienne clé `tests` par sécurité.
-  const tests = (bilanData.testsSpecifiques ?? bilanData.tests) as Record<string, unknown> | undefined
-
-  const flagsPositifs = (obj: Record<string, unknown> | undefined) =>
-    obj ? Object.entries(obj).filter(([, v]) => v === 'oui' || v === true).map(([k]) => k).join(', ') || 'Aucun' : 'Non renseigné'
-
-  // Scrub free-text fields that might contain the patient name
-  const profession = scrub(patient.profession || 'Non renseignée')
-  const sport = scrub(patient.sport || 'Non renseignée')
-  const antecedents = scrub(patient.antecedents || 'Non renseignés')
-  const testsStr = tests ? scrub(JSON.stringify(tests, null, 2)) : 'Non renseignés'
-  const scoresStr = scores ? scrub(JSON.stringify(scores, null, 2)) : 'Non renseignés'
-
-  const ageLine = age !== null ? `${age} ans` : 'Âge non renseigné'
-  const sexeLine = sexe ? ` — Sexe : ${sexe}` : ''
-  const notesLibresStr = ctx.notesLibres ? scrub(ctx.notesLibres) : null
-
-  // Profil thérapeute
-  const tp = ctx.therapist
-  const therapistLines: string[] = []
-  if (tp?.specialites?.length) therapistLines.push(`Spécialités : ${tp.specialites.join(', ')}`)
-  if (tp?.techniques?.length) therapistLines.push(`Techniques maîtrisées : ${tp.techniques.join(', ')}`)
-  if (tp?.equipements?.length) therapistLines.push(`Équipements au cabinet : ${tp.equipements.join(', ')}`)
-  if (tp?.autresCompetences?.trim()) therapistLines.push(`Autres : ${tp.autresCompetences.trim()}`)
-  const therapistSection = therapistLines.length > 0
-    ? `\nPROFIL DU THÉRAPEUTE (adapter la prise en charge aux compétences et équipements disponibles) :\n${therapistLines.map(l => `- ${l}`).join('\n')}`
-    : ''
-
-  const antecedentsPEC = (ctx.closedAntecedents && ctx.closedAntecedents.length > 0)
-    ? `\nANTÉCÉDENTS DE PRISE EN CHARGE (autres zones, déjà clôturées — contexte général uniquement, NE PAS mélanger avec l'analyse de la zone courante) :\n${ctx.closedAntecedents.map(a => `- ${a}`).join('\n')}`
-    : ''
-
-  // Mode vocal : injecter narrativeReport (sections cliniques + transcription) — sinon les
-  // champs structurés sont vides et l'analyse n'a aucune donnée à exploiter.
-  const narrativeReport = bilanData.narrativeReport as { sections?: Array<{ id: string; titre: string; contenu: string }>; transcription?: string } | undefined
-  const narrativeBlock = (bilanData._mode === 'vocal' || !!narrativeReport) && narrativeReport
-    ? (() => {
-        const lines: string[] = ['', 'BILAN VOCAL — données cliniques saisies par enregistrement (les champs structurés ci-dessus sont vides : tout est dans les sections narratives + la transcription) :']
-        if (narrativeReport.sections && narrativeReport.sections.length > 0) {
-          for (const s of narrativeReport.sections) {
-            const c = scrub((s.contenu ?? '').trim())
-            if (!c || /^non renseigné/i.test(c)) continue
-            lines.push('', `[${s.titre}]`, c)
-          }
-        }
-        if (narrativeReport.transcription) {
-          lines.push('', 'TRANSCRIPTION BRUTE (référentiel ultime — utilise-la pour extraire les données cliniques précises absentes des sections narratives ci-dessus) :', scrub(narrativeReport.transcription).trim())
-        }
-        return lines.join('\n')
-      })()
-    : ''
-
-  return `DONNÉES DU BILAN (anonymisées) :
-- Patient : ${ageLine}${sexeLine}
-- Profession : ${profession}
-- Activité sportive : ${sport}
-- Antécédents : ${antecedents}
-- Zone : ${zone} (type bilan : ${bilanType})${antecedentsPEC}
-
-DOULEUR :
-- EVN pire : ${douleur?.evnPire ?? 'N/R'} / EVN mieux : ${douleur?.evnMieux ?? 'N/R'} / EVN moyen : ${douleur?.evnMoy ?? 'N/R'}
-- Type : ${douleur?.douleurType ?? 'N/R'} — Évolution : ${douleur?.situation ?? 'N/R'}
-- Nocturne : ${douleur?.douleurNocturne ?? 'N/R'} — Dérouillage matinal : ${douleur?.derouillageMatinal ?? 'N/R'}
-
-RED FLAGS positifs : ${flagsPositifs(redFlags)}
-YELLOW FLAGS positifs : ${flagsPositifs(yellowFlags)}
-
-TESTS CLINIQUES : ${testsStr}
-SCORES : ${scoresStr}
-${notesLibresStr ? `\nNOTES CLINIQUES COMPLÉMENTAIRES : ${notesLibresStr}` : ''}
-${narrativeBlock}
-${therapistSection}`
+/** Âge, profession, sport et antécédents, sans rien écrire pour ce qui manque. */
+export function patientLines(patient: BilanContext['patient']): string {
+  const { age, scrub } = anonymizePatientData(patient)
+  return ([
+    ['Âge', age !== null ? `${age} ans` : ''],
+    ['Profession', patient.profession],
+    ['Activité sportive', patient.sport],
+    ['Antécédents', patient.antecedents],
+  ] as const).filter(([, v]) => v?.trim()).map(([l, v]) => `- ${l} : ${scrub(v!.trim())}`).join('\n')
 }
 
-// ── Fiche d'exercices prompt ──────────────────────────────────────────────────
-// DM-pivot (2026-04-30) : ce prompt ne reçoit PLUS le bilan, le diagnostic, ni
-// l'historique patient. Le thérapeute fournit la liste des exercices à
-// prescrire ; l'IA rédige uniquement la description technique de chaque
-// exercice listé. Aucune inférence clinique sur le patient. Voir memory
-// `feedback_dm_design_principle.md`.
+export const sexeOf = (patient: BilanContext['patient']): SexePrompt =>
+  patient.sexe === 'feminin' || patient.sexe === 'masculin' ? patient.sexe : null
+
+/**
+ * Contenu d'un bilan mis à plat, sans aucune consigne d'analyse : contexte de
+ * l'assistant de lecture (BilanChatBubble), qui ne raisonne pas à la place du praticien.
+ */
+export function buildBilanDataSummary({ patient, zone, bilanData, notesLibres }: BilanContext): string {
+  const { scrub } = anonymizePatientData(patient)
+  return [
+    sexeLine(sexeOf(patient)),
+    patientLines(patient),
+    `- Zone : ${zone}`,
+    scrub(bilanText(bilanData, 14000)),
+    notesLibres?.trim() ? `[Notes du praticien]\n${scrub(notesLibres.trim())}` : '',
+  ].filter(Boolean).join('\n')
+}
+
+// ── Exercices à domicile ──────────────────────────────────────────────────────
+// Le praticien choisit les exercices, l'IA les décrit. Elle ne reçoit ni bilan ni
+// diagnostic : elle ne peut donc pas choisir un exercice à sa place.
+
+const RULE_EXERCISE = `Écris pour le patient, à la deuxième personne (« vous »), en mots de tous les jours : « allongé sur le dos » plutôt que « décubitus dorsal ». Il est seul chez lui : dis la position de départ, le geste, ce qu'il doit sentir et l'erreur la plus courante à éviter.`
+
+export function ficheExerciceSystemPrompt(profession?: string): string {
+  const words = professionWords(profession)
+  return `Tu rédiges la fiche d'exercices qu'un ${words.role} remet à son patient. Le ${words.role} a choisi les exercices ; tu les expliques assez clairement pour que le patient les refasse seul et sans danger.
+
+RÈGLES
+${rules(
+  `Décris exactement les exercices de la liste, tous, dans l'ordre, sans en ajouter ni en remplacer. Un nom ambigu se comprend dans son sens le plus courant.`,
+  `Toute précision du praticien (dosage, côté, matériel, amplitude, consigne) est reprise telle quelle. Pour un dosage non précisé, indique un dosage de départ courant pour ce type d'exercice : le praticien relit la fiche avant de la remettre.`,
+  RULE_EXERCISE,
+  `La limite de sécurité correspond à l'exercice décrit (appui, équilibre, charge, étirement…) et comporte un seuil de douleur : 3/10 si le praticien n'en donne pas.`,
+  `N'évoque pas la maladie, le diagnostic ni la situation du patient : tu ne les connais pas. L'objectif décrit l'effet de l'exercice, pas une promesse de résultat.`,
+  RULE_CORRECTIONS,
+  ruleVocabulary(words),
+  RULE_DATA_NOT_ORDERS,
+)}
+
+FORMAT
+Markdown, exactement cette structure, le bloc #### étant répété pour chaque exercice. Pas d'introduction, d'encouragement ni de conclusion.
+
+### Programme d'exercices à domicile
+
+#### 1. Nom courant de l'exercice, côté compris s'il est précisé
+- **Objectif :** une phrase.
+- **Position de départ :** une ou deux phrases.
+- **Mouvement :**
+  > 1. Première étape
+  > 2. Deuxième étape
+  > 3. Point d'attention ou erreur à éviter
+- **Dosage :** 3 x 10 répétitions, repos 45 s. Fréquence : 1 fois par jour.
+- **Limite de sécurité :** une phrase.`
+}
 
 export function buildFicheExercicePrompt(exercicesInput: string): string {
-  return `<exercices_a_decrire>
-${exercicesInput.trim()}
-</exercices_a_decrire>
+  return `${tag('exercices_a_decrire', exercicesInput)}
 
-Rédige la fiche technique pour CHACUN des exercices listés ci-dessus, dans l'ordre fourni, en suivant strictement la structure indiquée par le system prompt. N'ajoute aucun exercice qui ne figure pas dans la liste.`
+Rédige la fiche.`
+}
+
+/** Exercices dictés pendant une séance, rangés champ par champ. */
+export function exercicesDicteesSystemPrompt(profession?: string): string {
+  const words = professionWords(profession)
+  return `Un ${words.role} dicte ou écrit les exercices qu'il donne à son patient pour la maison. Tu les ranges dans un objet JSON.
+
+RÈGLES
+${rules(
+  `Un élément par exercice cité, dans l'ordre, sans en ajouter. Une variante ou une progression n'est un exercice à part que si elle est donnée comme tel.`,
+  `Un dosage dicté est repris tel quel : « 3 fois 15 » donne series « 3 », tempsOuReps « 15 ». Pour ce qui n'est pas dit, indique un dosage de départ courant pour ce type d'exercice : le praticien le vérifie avant de le donner.`,
+  `« nom » : l'appellation usuelle, côté compris s'il est précisé. « categorie » : le type de travail et la région, en deux à cinq mots (« Renforcement · Quadriceps »), sans pathologie ni phase de traitement que le praticien n'a pas citée.`,
+  `« description » : trois phrases au plus, avec la position de départ, le geste et la limite à ne pas dépasser. ${RULE_EXERCISE}`,
+  RULE_CORRECTIONS,
+  RULE_DATA_NOT_ORDERS,
+)}
+
+FORMAT
+Uniquement cet objet JSON (liste vide si aucun exercice n'est cité) :
+{"exercices":[{"nom":"","categorie":"","protocole":{"series":"3","tempsOuReps":"15 ou 30 sec","recuperation":"45 sec","frequence":"1x par jour"},"description":""}]}`
 }
 
 // ── Evolution prompt ──────────────────────────────────────────────────────────
@@ -221,6 +152,7 @@ export interface EvolutionIntermediaireEntry {
   date: string
   zone: string
   data: Record<string, unknown>
+  sortie?: boolean
 }
 
 export interface EvolutionSeanceEntry {
@@ -256,212 +188,99 @@ export interface EvolutionContext {
   therapistNote?: string
 }
 
-// Parse dd/mm/yyyy → timestamp (stable sort key)
-const parseFrDateStr = (raw: string | undefined): number => {
-  if (!raw) return 0
-  if (raw.includes('/')) {
-    const [d, m, y] = raw.split('/').map(Number)
-    return new Date(y, (m ?? 1) - 1, d ?? 1).getTime()
-  }
-  const t = Date.parse(raw)
-  return Number.isNaN(t) ? 0 : t
+// ── Chronologie commune au rapport d'évolution et à la note intermédiaire ─────
+
+interface Step { label: string; date: string; body: string; session: boolean }
+
+/** Étapes numérotées dans l'ordre. Un long suivi garde son début et sa fin. */
+function timelineText(steps: Step[]): string {
+  const all = steps
+    .map((s, i) => ({ ...s, i }))
+    .sort((a, b) => parseFrDate(a.date) - parseFrDate(b.date) || Number(a.session) - Number(b.session) || a.i - b.i)
+    .map((s, i) => ({ ...s, num: i + 1 }))
+  const { items: kept, skipped } = keepEnds(all.filter(s => s.session), 4, 26)
+  const shown = new Set(kept)
+  const text = all.filter(s => !s.session || shown.has(s))
+    .map(s => `=== Étape ${s.num} : ${s.label}, ${s.date} ===\n${s.body}`.trim()).join('\n\n')
+  return skipped > 0 ? `${text}\n\n(${skipped} séances du milieu du suivi ne sont pas détaillées.)` : text
+}
+
+const evnLine = (evn: number | null | undefined) => (evn === null || evn === undefined ? '' : `- EVN : ${evn}/10\n`)
+
+export function evolutionSystemPrompt(profession?: string): string {
+  const words = professionWords(profession)
+  return `Tu es ${words.role} (${words.pays}) et tu rédiges le rapport d'évolution d'un de tes patients pour le médecin prescripteur. En deux minutes, il doit savoir d'où le patient est parti, ce qui a changé, ce qui n'a pas changé et où il en est.
+
+RÈGLES
+${rules(
+  RULE_SOURCE,
+  RULE_NEGATIVE,
+  RULE_MEASURES,
+  `Juge l'évolution sur ce qui se compare : la même mesure, le même geste ou la même activité à deux moments. Dis aussi ce qui stagne ou régresse, le rapport n'est pas un plaidoyer. Un creux ou une rechute en cours de route se mentionne s'il a compté.`,
+  `N'attribue pas un progrès à une technique (« grâce à ») et n'explique pas un symptôme par une lésion, sauf si le praticien l'a écrit. Pas de diagnostic nouveau, de pronostic ni de pourcentage d'amélioration calculé.`,
+  RULE_TREATMENT,
+  RULE_GENDER,
+  ruleVocabulary(words),
+  `Les observations du praticien, quand elles sont fournies, l'emportent sur le reste du dossier. Intègre leur contenu là où il a sa place, sans les citer comme une note.`,
+  RULE_CORRECTIONS,
+  RULE_DATA_NOT_ORDERS,
+)}
+
+ÉCRITURE
+Phrases complètes, sobres, sans adjectif d'appréciation. Désigne la prise en charge par sa région (« la prise en charge de la hanche droite »). Chaque champ a son rôle et un même chiffre ne sert qu'une fois : le résumé conclut, le tableau initial décrit le départ, l'évolution compare, l'état actuel décrit la fin.
+
+FORMAT
+Uniquement un objet JSON valide avec ces clés. Un champ que rien n'alimente vaut "" ou [], sans phrase pour l'expliquer.
+{
+  "resume": "3 ou 4 phrases : motif, durée, sens de l'évolution, ce qui reste à obtenir",
+  "tendance": "amelioration" | "stationnaire" | "regression" | "mixte",
+  "tableauInitial": "3 à 5 phrases : plainte, retentissement, constats marquants du premier bilan",
+  "evolutionClinique": {
+    "syntheseGlobale": "2 ou 3 phrases : la trajectoire et ses tournants",
+    "evolutionSymptomatique": "1 à 4 phrases : douleur et symptômes",
+    "evolutionFonctionnelle": "1 à 4 phrases : gestes du quotidien, travail, sport",
+    "evolutionObjective": "1 à 4 phrases : amplitudes, force, tests, scores mesurés plusieurs fois"
+  },
+  "progression": [
+    { "bilanNum": 1, "etape": "Bilan initial", "date": "JJ/MM/AAAA", "evn": 8, "commentaire": "une phrase de 20 mots au plus" }
+  ],
+  "interventionsRealisees": {
+    "techniquesManuelles": "1 à 3 phrases",
+    "exercicesProgrammes": "1 à 3 phrases, en séance et à domicile",
+    "educationConseils": "1 à 3 phrases"
+  },
+  "etatActuel": {
+    "symptomes": "1 à 3 phrases",
+    "fonctionnel": "1 à 3 phrases",
+    "objectif": "1 à 3 phrases"
+  },
+  "pointsForts": ["constat favorable, court"],
+  "pointsVigilance": ["constat clinique à surveiller, court ; jamais une remarque sur le dossier ou les mesures"]
+}
+- "tendance" : "mixte" quand deux dimensions vont en sens contraire, par exemple moins de douleur mais moins de fonction.
+- "progression" : une ligne par étape fournie, dans l'ordre, avec son numéro d'étape dans "bilanNum". "evn" est la valeur de douleur de l'étape (EVN d'un bilan, EVA d'une séance), ou null. "commentaire" dit ce que l'étape apporte de nouveau.`
 }
 
 export function buildEvolutionPrompt(ctx: EvolutionContext): string {
-  const { patient, bilans, intermediaires = [], seances = [] } = ctx
-  const { age, sexe, scrub } = anonymizePatientData(patient)
-  const isPhysio = /physio/i.test(ctx.therapistProfession ?? '')
-  const titreRole = isPhysio ? 'physiothérapeute' : 'kinésithérapeute'
-  const titreInterdit = isPhysio ? 'kinésithérapeute' : 'physiothérapeute'
-  const metierInterdit = isPhysio ? 'kinésithérapie' : 'physiothérapie'
-  const adjInterdit = isPhysio ? 'kinésithérapique' : 'physiothérapique'
-
-  const ageLine = age !== null ? `${age} ans` : 'Âge non renseigné'
-  const profession = scrub(patient.profession || 'Non renseignée')
-  const sport = scrub(patient.sport || 'Non renseignée')
-  const antecedents = scrub(patient.antecedents || 'Non renseignés')
-
-  const sexeNorm = sexe === 'feminin' ? 'feminin' : sexe === 'masculin' ? 'masculin' : null
-  const sexeLine = sexeNorm
-    ? `SEXE_PATIENT : ${sexeNorm}  ← accord grammatical OBLIGATOIRE selon cette valeur (voir règle 3).`
-    : `SEXE_PATIENT : inconnu  ← défaut masculin singulier, JAMAIS de formulation inclusive.`
-
-  const flagsPositifs = (obj: Record<string, unknown> | undefined) =>
-    obj ? Object.entries(obj).filter(([, v]) => v === 'oui' || v === true).map(([k]) => k).join(', ') || 'Aucun' : 'Aucun'
-
-  type TimelineItem =
-    | { kind: 'bilan'; date: string; ts: number; entry: EvolutionBilanEntry }
-    | { kind: 'intermediaire'; date: string; ts: number; entry: EvolutionIntermediaireEntry }
-    | { kind: 'seance'; date: string; ts: number; entry: EvolutionSeanceEntry }
-
-  const timeline: TimelineItem[] = [
-    ...bilans.map<TimelineItem>(b => ({ kind: 'bilan', date: b.date, ts: parseFrDateStr(b.date), entry: b })),
-    ...intermediaires.map<TimelineItem>(i => ({ kind: 'intermediaire', date: i.date, ts: parseFrDateStr(i.date), entry: i })),
-    ...seances.map<TimelineItem>(s => ({ kind: 'seance', date: s.date, ts: parseFrDateStr(s.date), entry: s })),
-  ].sort((a, b) => a.ts - b.ts)
-
-  // Durée totale PEC (jours entre 1ère et dernière étape)
-  const dateDebut = timeline.length > 0 ? timeline[0].date : '—'
-  const dateFin = timeline.length > 0 ? timeline[timeline.length - 1].date : '—'
-  const dureeJours = timeline.length > 1
-    ? Math.max(0, Math.round((timeline[timeline.length - 1].ts - timeline[0].ts) / 86400000))
-    : 0
-  const dureeLine = dureeJours > 0 ? `${dureeJours} jours (${dateDebut} → ${dateFin})` : 'Étape unique'
-
-  // Motif initial = zone du premier bilan
-  const motifInitial = bilans[0]?.zone ?? ctx.currentZoneLabel ?? 'Non renseigné'
-
-  const timelineStr = timeline.map((item, idx) => {
-    const stepNum = idx + 1
-    if (item.kind === 'bilan') {
-      const b = item.entry
-      const d = b.bilanData.douleur as Record<string, unknown> | undefined
-      const rf = b.bilanData.redFlags as Record<string, unknown> | undefined
-      const yf = b.bilanData.yellowFlags as Record<string, unknown> | undefined
-      const sc = b.bilanData.scores as Record<string, unknown> | undefined
-      const notes = scrub(JSON.stringify({ douleur: d, scores: sc }, null, 0))
-      return `--- Étape ${stepNum} · BILAN INITIAL N°${b.num} (${b.date}) — Zone : ${b.zone} ---
-EVN : ${b.evn ?? 'N/R'}
-Type douleur : ${d?.douleurType ?? 'N/R'} | Évolution : ${d?.situation ?? 'N/R'} | Nocturne : ${d?.douleurNocturne ?? 'N/R'}
-Red flags positifs : ${flagsPositifs(rf)}
-Yellow flags positifs : ${flagsPositifs(yf)}
-Scores : ${sc ? scrub(JSON.stringify(sc)) : 'N/R'}
-Données brutes : ${notes}`
-    }
-    if (item.kind === 'intermediaire') {
-      const i = item.entry
-      const d = i.data.douleur as Record<string, unknown> | undefined
-      const sc = i.data.scores as Record<string, unknown> | undefined
-      const evn = (i.data.evn as number | undefined) ?? (d?.evn as number | undefined) ?? null
-      const notes = scrub(JSON.stringify(i.data, null, 0))
-      return `--- Étape ${stepNum} · BILAN INTERMÉDIAIRE N°${i.num} (${i.date}) — Zone : ${i.zone} ---
-EVN : ${evn ?? 'N/R'}
-Scores : ${sc ? scrub(JSON.stringify(sc)) : 'N/R'}
-Données : ${notes}`
-    }
-    // séance
-    const s = item.entry
-    const d = s.data
-    const interventions = Array.isArray(d.interventions) ? d.interventions.join(', ') : 'N/R'
-    const prochaines = Array.isArray(d.prochaineEtape) ? d.prochaineEtape.join(', ') : 'N/R'
-    return `--- Étape ${stepNum} · SÉANCE N°${s.num} (${s.date}) — Zone : ${s.zone} ---
-EVA : ${d.eva ?? 'N/R'} | Observance : ${d.observance ?? 'N/R'} | Tolérance : ${d.tolerance ?? 'N/R'}
-Évolution perçue : ${scrub(d.evolution ?? 'N/R')}
-Note subjective : ${scrub(d.noteSubjective ?? 'N/R')}
-Interventions : ${scrub(interventions)}
-Dosage : ${scrub(d.detailDosage ?? 'N/R')}
-Tests et mesures : ${scrub(formatMeasures(d.mesures) || 'N/R')}
-Prochaine étape : ${scrub(prochaines)}
-Plan : ${scrub(d.notePlan ?? 'N/R')}`
-  }).join('\n\n')
-
-  const zoneScope = ctx.currentZoneLabel ?? motifInitial
-  const antecedentsPEC = (ctx.closedAntecedents && ctx.closedAntecedents.length > 0)
-    ? `\n\nANTÉCÉDENTS D'AUTRES PEC CLÔTURÉES (contexte patient uniquement, NE PAS mélanger à l'analyse de la zone courante) :\n${ctx.closedAntecedents.map(a => `- ${a}`).join('\n')}`
-    : ''
-
-  const noteThera = ctx.therapistNote && ctx.therapistNote.trim()
-    ? `
-
-========================================
-SECTION 0 — OBSERVATIONS DU THÉRAPEUTE (PRIORITÉ ABSOLUE)
-========================================
-Le thérapeute qui a vu le patient en consultation transmet les observations suivantes. Tu DOIS les intégrer prioritairement dans le rapport quand elles éclairent ou nuancent les données chronologiques de la section 3. Elles priment sur toute interprétation par défaut. Si la note contredit une donnée brute, tu suis la note (le thérapeute a vu, l'IA non). Tu ne reproduis JAMAIS la note verbatim — tu en intègres la substance dans les blocs narratifs appropriés (tableauInitial, evolutionClinique, etatActuel). Aucun champ ne doit citer "note du thérapeute" ou équivalent.
-
-${scrub(ctx.therapistNote.trim())}`
-    : ''
-
-  return `${sexeLine}${noteThera}
-
-========================================
-SECTION 1 — DONNÉES PATIENT
-========================================
-- Âge : ${ageLine}
-- Sexe : ${sexeNorm ?? 'inconnu'}
-- Profession : ${profession}
-- Activité sportive : ${sport}
-- Antécédents médicaux : ${antecedents}
-- Motif initial de consultation : ${motifInitial}
-- Date de début de PEC : ${dateDebut}
-- Durée totale de PEC analysée : ${dureeLine}${antecedentsPEC}
-
-========================================
-SECTION 2 — PRISE EN CHARGE ANALYSÉE
-========================================
-- Zone ciblée : ${zoneScope} (RAPPORT CENTRÉ UNIQUEMENT SUR CETTE ZONE)
-- Nombre de bilans initiaux : ${bilans.length}
-- Nombre de bilans intermédiaires : ${intermediaires.length}
-- Nombre de séances documentées : ${seances.length}
-- Total d'étapes analysées : ${timeline.length}
-
-========================================
-SECTION 3 — CHRONOLOGIE COMPLÈTE
-========================================
-Ordre chronologique strict (1 = début de PEC, ${timeline.length} = étape la plus récente). Les EVN sont les valeurs déclarées par le patient ; les EVA proviennent des notes de séance. Les champs "N/R" signifient Non Renseigné.
-
-${timelineStr || '(Aucune étape exploitable — rapport non génératif.)'}
-
-========================================
-SECTION 4 — INSTRUCTIONS DE RÉDACTION (15 règles absolues)
-========================================
-1. ANCRAGE FACTUEL STRICT — N'utilise QUE les données de la section 3. Aucune invention, aucune extrapolation, aucune pathologie ou mécanisme lésionnel non explicité dans les données. Quand une donnée manque, le champ correspondant reste VIDE (chaîne "" ou tableau []). INTERDICTION ABSOLUE d'écrire "Non documenté dans le suivi", "Non documenté", "Non renseigné", "Aucune donnée", "Absence de données", "données objectives chiffrées limitant le suivi" ou toute formulation équivalente — ces mentions disqualifient le rapport. Le médecin destinataire constatera lui-même les champs vides.
-2. PROSE MÉDICALE — Rédige en français médical professionnel, phrases articulées (sujet + verbe + complément), pas de style télégraphique, pas de listes à puces dans les blocs narratifs (tableauInitial, evolutionClinique.*, interventionsRealisees.*, etatActuel.*, resume). Les tableaux (pointsForts, pointsVigilance, progression) sont en revanche listes structurées.
-3. ACCORD GRAMMATICAL SELON SEXE_PATIENT — Valeur en tête de prompt fait foi (relire AVANT chaque phrase qui mentionne le patient). Si \`feminin\` : "La patiente", "âgée", "née", "Elle", "active", "sportive", "présentait", "rapportait". Si \`masculin\` : "Le patient", "âgé", "né", "Il", "actif", "sportif". Si \`inconnu\` : masculin singulier par défaut. INTERDICTIONS ABSOLUES : \`(e)\`, \`·e\`, \`·es\`, \`·ée\`, \`/\` inclusive (\`Le/la\`, \`il/elle\`, \`né(e)\`), parenthèses d'ajout féminin, circonlocutions (\`cette personne\`, \`l'intéressé·e\`, \`le/la patient·e\`). JAMAIS inférer le sexe depuis le prénom — seule SEXE_PATIENT fait foi. AUCUNE phrase du rapport ne doit utiliser "le patient" si SEXE_PATIENT vaut \`feminin\`, et inversement — vérifie chaque occurrence avant de produire le JSON.
-4. TERMINOLOGIE VERBATIM — Noms de tests, articulations, échelles, acronymes : reproduis-les exactement comme dans les données. "Lasègue" reste "Lasègue", jamais "signe de Lasègue inversé" sauf si écrit tel quel.
-5. PAS DE POURCENTAGES — aucune hypothèse diagnostique chiffrée (ni %, ni probabilité numérique). Langage qualitatif uniquement : "évolution favorable", "amélioration marquée", "progression lente", "stagnation relative".
-6. CALIBRAGE LONGUEUR — tableauInitial : 3-5 phrases. evolutionClinique.syntheseGlobale : 3-4 phrases. evolutionClinique.evolutionSymptomatique/fonctionnelle/objective : 2-4 phrases chacun. interventionsRealisees.* : 2-3 phrases chacun. etatActuel.* : 2-3 phrases chacun. resume : 3-4 phrases. Respecte ces fourchettes.
-7. TIMELINE — le champ "progression" liste CHAQUE étape de la section 3 dans l'ordre chronologique. "bilanNum" = numéro d'étape séquentiel (1, 2, 3…). "etape" = libellé type ("Bilan initial", "Bilan intermédiaire N°2", "Séance N°3"). "evn" = valeur EVN ou EVA quand disponible, sinon null. "commentaire" = 1 phrase courte (15-25 mots) résumant cliniquement l'étape.
-8. TENDANCE — valeur unique parmi : "amelioration", "stationnaire", "regression", "mixte". Évalue sur l'ensemble de la chronologie (EVN/EVA, capacité fonctionnelle déclarée, tolérance). "mixte" = trajectoires divergentes (ex. douleur qui baisse mais fonction qui régresse).
-9. TON CLINIQUE — concis, factuel, sans pathos, sans jargon gratuit, sans qualificatifs subjectifs ("malheureusement", "heureusement", "impressionnant"). Le rapport s'adresse à un médecin prescripteur : il doit pouvoir être lu en 2 minutes et donner une image fidèle de la PEC.
-10. UNE INFO = UNE PLACE — ne répète pas une donnée dans plusieurs champs. Le resume est une synthèse narrative globale ; evolutionClinique détaille par dimension ; etatActuel est une photographie à la dernière étape. Une même phrase, une même tournure, un même chiffre n'apparaissent qu'UNE FOIS dans tout le rapport. Reformule systématiquement quand un même fait doit être évoqué dans deux champs (ex. EVN initiale dans tableauInitial vs. evolutionSymptomatique).
-11. AUCUNE STIGMATISATION DU CLINICIEN — Tu n'écris JAMAIS de phrase qui souligne une lacune méthodologique du clinicien : aucune mention d'absence de tests objectifs, de scores fonctionnels, de mesures d'amplitude, d'observance, de documentation. Les pointsVigilance ne contiennent QUE des éléments cliniques observés (drapeaux jaunes, comorbidités, signes d'alerte) — JAMAIS "absence de mesures", "données objectives manquantes", "manque de documentation", etc.
-12. ÉCHELLE DOULEUR COHÉRENTE — Quand tu cites un score de douleur, utilise EXACTEMENT l'étiquette de la donnée source : "EVN" pour les valeurs issues d'un bilan (initial ou intermédiaire), "EVA" pour les valeurs issues d'une séance. Ne convertis JAMAIS l'une en l'autre, ne mélange JAMAIS "EVN/EVA" dans la même phrase, n'écris JAMAIS "EVN ou EVA". Dans une trajectoire mixte (bilans + séances), réfère-toi aux étapes par leur numéro et précise l'échelle exacte ("EVN de 8 à l'étape 1, EVA de 3 à l'étape 5").
-13. FORMAT DATE FRANÇAIS — Toutes les dates citées dans les champs narratifs sont au format JJ/MM/AAAA (ex. "15/03/2026"). Le champ progression[i].date utilise le même format. Aucune date au format anglais (yyyy-mm-dd, mm/dd/yyyy) ni en toutes lettres ("15 mars 2026").
-14. TERMINOLOGIE CLINIQUE DE LA ZONE — Quand tu désignes la PEC, utilise une formulation clinique : "prise en charge de la hanche droite", "PEC d'une lombalgie", "rééducation post-traumatique du genou". JAMAIS "bilan hanche", "pour bilan zone X", ni le label brut de la zone collé sans déterminant.
-15. VOCABULAIRE PROFESSION — Tu rédiges en tant que ${titreRole}. Tu emploies EXCLUSIVEMENT « ${titreRole} » et ses dérivés (« ${isPhysio ? 'physiothérapie' : 'kinésithérapie'} », « ${isPhysio ? 'physiothérapique' : 'kinésithérapique'} »). INTERDICTION ABSOLUE des termes « ${titreInterdit} », « ${metierInterdit} », « ${adjInterdit} », ainsi que des abréviations « kiné » et « physio ». Aucune exception, aucune occurrence dans le rapport, même dans une citation, un exemple ou un titre.
-
-RÉFÉRENTIEL KNODE (acronymes autorisés — n'invente AUCUNE expansion) :
-- EVN = Échelle Visuelle Numérique
-- EVA = Échelle Visuelle Analogique
-- HAD = Hospital Anxiety and Depression scale
-- SLR = Straight Leg Raise (Lasègue)
-- PKB = Prone Knee Bend (test de Léri)
-- Test TA = Test d'Adam
-- RAS = Rien À Signaler
-- PEC = Prise En Charge
-Tout autre acronyme non listé : conservé verbatim sans expansion.
-
-========================================
-SECTION 5 — FORMAT DE SORTIE (JSON STRICT)
-========================================
-Réponds UNIQUEMENT en JSON valide, sans markdown ni texte autour. Schéma exact (les champs obligatoires doivent tous être présents ; laisse "" ou [] quand l'information manque — JAMAIS de mention d'absence de donnée dans le contenu) :
-
-{
-  "resume": "Synthèse narrative globale de la PEC en 3-4 phrases (motif, durée, trajectoire globale).",
-  "tendance": "amelioration | stationnaire | regression | mixte",
-  "tableauInitial": "Description clinique de l'état du patient à l'entrée en PEC, 3-5 phrases en prose médicale (symptômes, retentissement fonctionnel, contexte).",
-  "evolutionClinique": {
-    "syntheseGlobale": "Trajectoire générale sur toute la PEC en 3-4 phrases (tendance + moments clés).",
-    "evolutionSymptomatique": "Évolution de la douleur et des symptômes perçus en 2-4 phrases (EVN/EVA, type, rythme, déclencheurs).",
-    "evolutionFonctionnelle": "Évolution des capacités fonctionnelles en 2-4 phrases (AVQ, activités sportives/professionnelles, autonomie).",
-    "evolutionObjective": "Évolution des données objectives en 2-4 phrases (mobilités, force, tests, scores fonctionnels)."
-  },
-  "progression": [
-    { "bilanNum": 1, "etape": "Bilan initial", "date": "dd/mm/yyyy", "evn": 8, "commentaire": "Observation clinique courte (15-25 mots)." }
-  ],
-  "interventionsRealisees": {
-    "techniquesManuelles": "Techniques manuelles appliquées en 2-3 phrases (mobilisations, thérapie manuelle, massage, etc.).",
-    "exercicesProgrammes": "Exercices prescrits et programme actif en 2-3 phrases (renforcement, mobilité, proprioception, auto-rééducation).",
-    "educationConseils": "Éducation thérapeutique et conseils délivrés en 2-3 phrases (ergonomie, gestion de la charge, facteurs contributifs)."
-  },
-  "etatActuel": {
-    "symptomes": "État symptomatique à la dernière étape en 2-3 phrases (EVN/EVA actuelle, caractère, rythme).",
-    "fonctionnel": "Capacités fonctionnelles actuelles en 2-3 phrases (AVQ, retour activités).",
-    "objectif": "Données objectives à la dernière étape en 2-3 phrases (mobilités, force, tests de contrôle)."
-  },
-  "pointsForts": ["Élément positif factuel observé chez le patient (adhérence, progrès objectivés, tolérance)"],
-  "pointsVigilance": ["Point de vigilance CLINIQUE observé chez le patient (drapeau jaune, comorbidité, signe d'alerte) — JAMAIS de mention d'absence de mesure, de score ou de documentation."]
-}`
+  const { patient, bilans, intermediaires = [], seances = [], closedAntecedents = [] } = ctx
+  const { scrub } = anonymizePatientData(patient)
+  const steps: Step[] = [
+    ...bilans.map(b => ({ label: `Bilan initial, ${b.zone}`, date: b.date, session: false, body: evnLine(b.evn) + bilanText(b.bilanData) })),
+    ...intermediaires.map(b => ({ label: `${b.sortie ? 'Bilan de sortie' : 'Bilan intermédiaire'}, ${b.zone}`, date: b.date, session: false, body: bilanText(b.data) })),
+    ...seances.map(s => ({ label: `Séance n°${s.num}`, date: s.date, session: true, body: sessionText(s.data) })),
+  ]
+  return [
+    sexeLine(sexeOf(patient)),
+    tag('patient', [
+      patientLines(patient),
+      `- Zone du rapport : ${ctx.currentZoneLabel ?? bilans[0]?.zone ?? ''}`,
+      `- Suivi : ${seances.length} séances notées`,
+    ].filter(Boolean).join('\n')),
+    ctx.therapistNote?.trim() ? tag('observations_du_praticien', scrub(ctx.therapistNote)) : '',
+    tag('suivi', scrub(timelineText(steps))),
+    closedAntecedents.length > 0 ? tag('autres_zones_terminees', scrub(closedAntecedents.map(a => `- ${a}`).join('\n'))) : '',
+    `Rédige le rapport d'évolution de cette zone.${closedAntecedents.length > 0 ? ' Les autres zones ne servent que de contexte.' : ''}`,
+  ].filter(Boolean).join('\n\n')
 }
 
 export function parseEvolutionIA(raw: string): EvolutionIA | null {
@@ -536,153 +355,80 @@ export interface SeanceHistoryEntry {
   observance: string
   evolution: string
   interventions: string[]
+  detailDosage?: string
   tolerance: string
   toleranceDetail?: string
   prochaineEtape: string[]
+  notePlan?: string
   noteSubjective?: string
   mesures?: { nom: string; resultat: string }[]
-  analyseIA?: { resume?: string; evolution?: string; focus?: string; conseil?: string } | null
-  ficheExercice?: { markdown: string } | null
 }
 
-export function buildIntermediairePrompt(
-  patient: BilanContext['patient'],
-  zone: string,
-  bilanType: string,
-  intermData: Record<string, unknown>,
-  historique: BilanIntermediaireEntry[],
-  seances?: SeanceHistoryEntry[],
-  therapistProfession?: string,
-  closedAntecedents?: string[],
-): string {
-  const { age, sexe, scrub } = anonymizePatientData(patient)
-  const ageLine = age !== null ? `${age} ans` : 'Âge non renseigné'
-  const sexeLine = sexe ? ` — Sexe : ${sexe}` : ''
-  const sexeNorm = sexe === 'feminin' ? 'feminin' : sexe === 'masculin' ? 'masculin' : null
-  const sexeHeader = sexeNorm
-    ? `SEXE_PATIENT : ${sexeNorm}  ← accord grammatical OBLIGATOIRE selon cette valeur (voir règle 7).`
-    : `SEXE_PATIENT : inconnu  ← défaut masculin singulier, JAMAIS de formulation inclusive.`
-  const isPhysio = /physio/i.test(therapistProfession ?? '')
-  const titreRole = isPhysio ? 'physiothérapeute' : 'kinésithérapeute'
-  const metierAdj = isPhysio ? 'physiothérapeutique' : 'kinésithérapique'
-  const metier = isPhysio ? 'physiothérapie' : 'kinésithérapie'
-  const titreInterdit = isPhysio ? 'kinésithérapeute' : 'physiothérapeute'
-  const metierInterdit = isPhysio ? 'kinésithérapie' : 'physiothérapie'
-  const adjInterdit = isPhysio ? 'kinésithérapique' : 'physiothérapeutique'
+export function intermediaireSystemPrompt(profession?: string): string {
+  const words = professionWords(profession)
+  return `Tu aides un ${words.role} à faire le point au milieu d'une prise en charge. Tu relis pour lui tout le suivi, tu dis où en est le patient et tu listes des pistes qu'il gardera ou non. Il connaît son métier et son patient : va droit à ce qui change la suite.
 
-  const tc  = (intermData.troncCommun      as Record<string, unknown>) ?? {}
-  const evn = (tc.evn                      as Record<string, unknown>) ?? {}
-  const sv  = (tc.suivi                    as Record<string, unknown>) ?? {}
-  const fl  = (tc.flags                    as Record<string, unknown>) ?? {}
-  const report = intermData.narrativeReport as { sections?: { titre: string; contenu: string }[] } | undefined
-  const dictatedSections = (report?.sections ?? []).filter(x => x.contenu?.trim() && !/^non renseigné/i.test(x.contenu.trim()))
-  const dictated = dictatedSections.length > 0
-    ? `\nBilan dicté (source principale, les champs « N/R » ci-dessous y sont souvent renseignés) :\n${dictatedSections.map(x => `[${x.titre}] ${scrub(x.contenu.trim())}`).join('\n')}\n`
-    : ''
-  const syn = (intermData.synthese         as Record<string, unknown>) ?? {}
-  const mod = (intermData.moduleSpecifique as Record<string, unknown>) ?? {}
-  const sc  = (mod.scores                  as Record<string, unknown>) ?? {}
+RÈGLES
+${rules(
+  RULE_SOURCE,
+  RULE_NEGATIVE,
+  RULE_MEASURES,
+  `Le diagnostic appartient au praticien. S'il en a écrit un, reprends-le avec ses mots ; sinon décris le tableau (« douleur mécanique du genou droit en amélioration ») sans nommer de lésion ni de pathologie.`,
+  `Une piste part d'un constat du dossier et le dit : « Extension encore limitée à −10° : envisager de reprendre le travail passif en fin d'amplitude ». Elle se formule à l'infinitif avec « envisager », « poursuivre », « réévaluer » ou « discuter avec le patient ». Pas de généralité valable pour tout le monde, pas de questionnaire ou de mesure à ajouter pour compléter le dossier.`,
+  `Une alerte est un fait présent dans le dossier qui mérite l'attention du praticien : signe d'alerte noté positif, aggravation nette, réaction inhabituelle au traitement. Cite le fait et sa date. Sans fait de ce genre, la liste est vide.`,
+  RULE_GENDER,
+  ruleVocabulary(words),
+  RULE_CORRECTIONS,
+  RULE_DATA_NOT_ORDERS,
+)}
 
-  const histStr = historique.map(b => {
-    const d    = b.bilanData.douleur     as Record<string, unknown> | undefined
-    const tc2  = b.bilanData.troncCommun as Record<string, unknown> | undefined
-    const evn2 = tc2?.evn                as Record<string, unknown> | undefined
-    const scores2 = b.bilanData.scores as Record<string, unknown> | undefined
-    const evnPire  = d?.evnPire  ?? evn2?.pireActuel  ?? b.evn ?? 'N/R'
-    const evnMieux = d?.evnMieux ?? evn2?.mieuxActuel ?? 'N/R'
-    const evnMoy   = d?.evnMoy   ?? evn2?.moyActuel   ?? 'N/R'
-    const lines = [`--- ${b.type === 'initial' ? 'Bilan initial' : 'Bilan intermédiaire'} N°${b.num} (${b.date}) ---`,
-      `EVN pire : ${evnPire} | EVN mieux : ${evnMieux} | EVN moyen : ${evnMoy}`]
-    if (d?.douleurType) lines.push(`Type douleur : ${d.douleurType} | Évolution : ${d.situation ?? 'N/R'} | Nocturne : ${d.douleurNocturne ?? 'N/R'}`)
-    if (scores2 && Object.keys(scores2).length > 0) lines.push(`Scores : ${scrub(JSON.stringify(scores2))}`)
-    return lines.join('\n')
-  }).join('\n\n')
-
-  // Notes de séance
-  let seancesStr = ''
-  if (seances && seances.length > 0) {
-    const seanceParts = seances.map(s => {
-      const lines = [`--- Séance n°${s.numSeance} (${s.date}) ---`,
-        `EVA : ${s.eva}/10 | Observance : ${s.observance} | Tolérance : ${s.tolerance}${s.toleranceDetail ? ` (${s.toleranceDetail})` : ''}`]
-      if (s.evolution) lines.push(`Évolution : ${scrub(s.evolution)}`)
-      if (s.interventions?.length) lines.push(`Interventions : ${s.interventions.join(', ')}`)
-      if (s.prochaineEtape?.length) lines.push(`Prochaines étapes : ${s.prochaineEtape.join(', ')}`)
-      if (formatMeasures(s.mesures)) lines.push(`Tests et mesures : ${scrub(formatMeasures(s.mesures))}`)
-      if (s.noteSubjective) lines.push(`Ressenti patient : ${scrub(s.noteSubjective)}`)
-      if (s.analyseIA?.resume) lines.push(`Analyse IA séance : ${scrub(s.analyseIA.resume)}`)
-      if (s.analyseIA?.focus) lines.push(`Focus IA : ${scrub(s.analyseIA.focus)}`)
-      if (s.analyseIA?.conseil) lines.push(`Conseil IA : ${scrub(s.analyseIA.conseil)}`)
-      return lines.join('\n')
-    })
-    seancesStr = `\n\nNOTES DE SÉANCE ENTRE LES BILANS (${seances.length}) :\n${seanceParts.join('\n\n')}`
-  }
-
-  // Fiches d'exercices prescrites
-  const allFiches = [
-    ...historique.filter(h => h.ficheExercice?.markdown).map(h => ({ date: h.date, md: h.ficheExercice!.markdown })),
-    ...(seances ?? []).filter(s => s.ficheExercice?.markdown).map(s => ({ date: s.date, md: s.ficheExercice!.markdown })),
-  ]
-  let fichesStr = ''
-  if (allFiches.length > 0) {
-    fichesStr = `\n\nFICHES D'EXERCICES PRESCRITES (${allFiches.length}) :\n` + allFiches.map(f => {
-      const md = f.md.length > 400 ? f.md.slice(0, 400) + '... [tronqué]' : f.md
-      return `--- Fiche du ${f.date} ---\n${md}`
-    }).join('\n\n')
-  }
-
-  const scoresStr = Object.keys(sc).length > 0 ? JSON.stringify(sc) : 'Non renseignés'
-
-  const antecedentsPEC = (closedAntecedents && closedAntecedents.length > 0)
-    ? `\nANTÉCÉDENTS DE PEC (autres zones, clôturées — contexte uniquement, NE PAS y puiser d'éléments cliniques pour cette zone) :\n${closedAntecedents.map(a => `- ${a}`).join('\n')}\n`
-    : ''
-
-  return `${sexeHeader}
-
-Tu es un ${roleTitle(therapistProfession)} expert en musculo-squelettique. Rédige une note diagnostique intermédiaire en tenant compte de l'historique COMPLET du patient pour cette zone : bilans, séances, analyses IA précédentes et exercices prescrits.
-
-PATIENT (anonymisé) : ${ageLine}${sexeLine}
-ZONE : ${zone} (type : ${bilanType})${antecedentsPEC}
-
-HISTORIQUE DES BILANS POUR CETTE ZONE :
-${histStr}${seancesStr}${fichesStr}
-
-BILAN INTERMÉDIAIRE ACTUEL :${dictated}
-- EVN actuelle — Pire : ${evn.pireActuel ?? 'N/R'} (Initial : ${evn.pireInitial ?? 'N/R'})
-- EVN actuelle — Mieux : ${evn.mieuxActuel ?? 'N/R'} (Initial : ${evn.mieuxInitial ?? 'N/R'})
-- EVN actuelle — Moy : ${evn.moyActuel ?? 'N/R'} (Initial : ${evn.moyInitial ?? 'N/R'})
-- Évolution globale déclarée : ${tc.evolutionGlobale ?? 'N/R'}
-- Localisation : ${tc.localisation ?? 'N/R'}
-- Tolérance traitement : ${sv.tolerance ?? 'N/R'} | Observance : ${sv.observance ?? 'N/R'}
-- Catastrophisme/peur-évitement : ${fl.catastrophisme ?? 'N/R'}
-- Synthèse thérapeute : ${scrub(String(syn.bilanEvolution ?? ''))}
-- Scores fonctionnels : ${scrub(scoresStr)}
-
-INSTRUCTIONS STRICTES :
-1. noteDiagnostique.titre : diagnostic ${metierAdj} court et précis, mis à jour selon l'évolution.
-2. noteDiagnostique.evolution : 1 phrase courte décrivant la tendance observée (amélioration / stagnation / régression) avec les données chiffrées EVN.
-3. noteDiagnostique.description : 2-3 phrases d'analyse clinique contextualisant l'évolution par rapport aux bilans antérieurs.
-4. priseEnChargeAjustee : 4 à 6 points SYNTHÉTIQUES et directement applicables, sans blabla. Chaque point = une action ou un ajustement concret THÉRAPEUTIQUE (technique, exercice, dose, conseil) — JAMAIS méthodologique (pas de "réaliser HOOS/Oxford/WOMAC/KOOS/DASH", "objectiver les amplitudes", "documenter systématiquement", "tracer l'observance").
-5. alertes : uniquement si red flag CLINIQUE critique ou évolution défavorable nécessitant réorientation. Sinon tableau vide. INTERDICTION ABSOLUE d'y mentionner une absence de mesure, un score manquant, ou la qualité de la documentation.
-6. AUCUNE STIGMATISATION DU CLINICIEN — Tu n'écris JAMAIS de phrase soulignant une lacune méthodologique. Quand une donnée manque dans les entrées, le champ correspondant ne la mentionne pas — pas de "Non documenté", "Non renseigné", "Aucune donnée", "Absence de scores objectifs". Le médecin destinataire constatera lui-même les zones non couvertes.
-7. ACCORD GRAMMATICAL SELON SEXE_PATIENT — Valeur en tête de prompt fait foi. Si \`feminin\` : "La patiente", "âgée", "Elle". Si \`masculin\` : "Le patient", "âgé", "Il". Si \`inconnu\` : masculin singulier par défaut. INTERDICTIONS ABSOLUES : \`(e)\`, \`·e\`, \`/\` inclusive, parenthèses féminines, circonlocutions. JAMAIS inférer le sexe depuis le prénom.
-8. ÉCHELLE DOULEUR COHÉRENTE — EVN pour les bilans, EVA pour les séances. Pas de mélange "EVN/EVA" dans une même phrase, pas de conversion.
-9. VOCABULAIRE PROFESSION — Tu rédiges en tant que ${titreRole}. Tu emploies EXCLUSIVEMENT « ${titreRole} », « ${metier} », « ${metierAdj} ». INTERDICTION ABSOLUE des termes « ${titreInterdit} », « ${metierInterdit} », « ${adjInterdit} », ainsi que des abréviations « kiné » et « physio ». Aucune exception, aucune occurrence dans la note ou le JSON, même dans une citation.
-10. Réponds UNIQUEMENT en JSON valide, sans markdown ni texte autour.
-
+FORMAT
+Uniquement cet objet JSON :
 {
   "noteDiagnostique": {
-    "titre": "Diagnostic mis à jour court et précis",
-    "evolution": "Tendance observée en 1 phrase avec données EVN chiffrées",
-    "description": "Analyse clinique de l'évolution par rapport aux bilans antérieurs (2-3 phrases)"
+    "titre": "la situation en moins de 12 mots",
+    "evolution": "une phrase : le sens de l'évolution, avec les deux valeurs comparées si elles existent",
+    "description": "2 à 4 phrases : ce qui a changé depuis le départ, ce qui résiste, ce qui semble compter pour la suite"
   },
-  "priseEnChargeAjustee": [
-    { "point": "Action ou ajustement concret N°1" },
-    { "point": "Action ou ajustement concret N°2" },
-    { "point": "Action ou ajustement concret N°3" },
-    { "point": "Action ou ajustement concret N°4" }
-  ],
+  "priseEnChargeAjustee": [{ "point": "une piste, 25 mots au plus" }],
   "alertes": []
-}`
+}
+De 2 à 5 pistes, la plus utile en premier.`
+}
+
+export interface IntermediaireContext {
+  patient: BilanContext['patient']
+  zone: string
+  intermData: Record<string, unknown>
+  notes?: string
+  historique: BilanIntermediaireEntry[]
+  seances?: SeanceHistoryEntry[]
+  closedAntecedents?: string[]
+  /** Note déjà produite et remarques du praticien : la note est alors reprise. */
+  revision?: { note: AnalyseIAIntermediaire; correction: string }
+}
+
+export function buildIntermediairePrompt(ctx: IntermediaireContext): string {
+  const { patient, zone, intermData, historique, seances = [], closedAntecedents = [], revision } = ctx
+  const { scrub } = anonymizePatientData(patient)
+  const steps: Step[] = [
+    ...historique.map(b => ({ label: b.type === 'initial' ? 'Bilan initial' : 'Bilan intermédiaire', date: b.date, session: false, body: evnLine(b.evn) + bilanText(b.bilanData) })),
+    ...seances.map(s => ({ label: `Séance n°${s.numSeance}`, date: s.date, session: true, body: sessionText(s) })),
+  ]
+  const fiches = historique.map(h => h.ficheExercice?.markdown).filter((m): m is string => !!m)
+  return [
+    sexeLine(sexeOf(patient)),
+    tag('patient', [patientLines(patient), `- Zone : ${zone}`].filter(Boolean).join('\n')),
+    tag('suivi_avant_ce_bilan', scrub(timelineText(steps)) || 'Aucun.'),
+    fiches.length > 0 ? tag('exercices_remis', scrub(fiches.map(f => (f.match(/^#### .+$/gm) ?? []).join('\n').replace(/^#### (\d+\. )?/gm, '- ')).join('\n'))) : '',
+    tag('bilan_du_jour', scrub([bilanText(intermData), ctx.notes?.trim()].filter(Boolean).join('\n'))),
+    closedAntecedents.length > 0 ? tag('autres_zones_terminees', scrub(closedAntecedents.map(a => `- ${a}`).join('\n'))) : '',
+    revision ? tag('note_precedente', JSON.stringify({ noteDiagnostique: revision.note.noteDiagnostique, priseEnChargeAjustee: revision.note.priseEnChargeAjustee, alertes: revision.note.alertes })) : '',
+    revision ? tag('corrections_du_praticien', scrub(revision.correction)) : '',
+    revision
+      ? `Réécris la note en appliquant toutes les corrections du praticien : il a examiné le patient, elles l'emportent sur le dossier. Ce qu'il ne conteste pas reste en l'état.`
+      : `Fais le point.`,
+  ].filter(Boolean).join('\n\n')
 }
 
 export function parseAnalyseIAIntermediaire(raw: string): AnalyseIAIntermediaire | null {
@@ -703,386 +449,4 @@ export function parseAnalyseIAIntermediaire(raw: string): AnalyseIAIntermediaire
   } catch {
     return null
   }
-}
-
-// ── PDF Report prompt ─────────────────────────────────────────────────────────
-
-export interface PDFReportContext {
-  patient: BilanContext['patient']
-  zone: string
-  bilanType: string
-  bilanData: Record<string, unknown>
-  notesLibres?: string
-  therapistProfession?: string
-}
-
-export function buildPDFReportPrompt(ctx: PDFReportContext): string {
-  const { patient, zone, bilanType, bilanData, notesLibres } = ctx
-  const { age, sexe, scrub } = anonymizePatientData(patient)
-  const isPhysio = /physio/i.test(ctx.therapistProfession ?? '')
-  const titreRole = isPhysio ? 'physiothérapeute' : 'kinésithérapeute'
-  const titreRoleFem = isPhysio ? 'physiothérapeute' : 'kinésithérapeute'
-  const titreInterdit = isPhysio ? 'kinésithérapeute' : 'physiothérapeute'
-  const metierInterdit = isPhysio ? 'kinésithérapie' : 'physiothérapie'
-  const adjInterdit = isPhysio ? 'kinésithérapique' : 'physiothérapique'
-
-  const defined = (v: unknown): string | null => {
-    if (v === null || v === undefined) return null
-    if (typeof v === 'object') return null
-    const s = String(v).trim()
-    return s !== '' && s !== 'N/R' && s !== 'undefined' ? s : null
-  }
-
-
-  // Render any object's filled fields as lines, with optional label map
-  const renderSection = (obj: Record<string, unknown> | undefined, labels?: Record<string, string>): string => {
-    if (!obj) return ''
-    const lines: string[] = []
-    for (const [k, v] of Object.entries(obj)) {
-      if (k.endsWith('_detail')) continue
-      if (typeof v === 'object' && v !== null && !Array.isArray(v)) {
-        // Sub-object (e.g. mobilite, force)
-        const subLabel = labels?.[k] ?? k.replace(/([A-Z])/g, ' $1').replace(/^./, s => s.toUpperCase())
-        const subLines = renderSection(v as Record<string, unknown>)
-        if (subLines) lines.push(`\n  ${subLabel} :`, ...subLines.split('\n').map(l => `  ${l}`))
-      } else {
-        const display = defined(v)
-        if (!display) continue
-        const label = labels?.[k] ?? k.replace(/([A-Z])/g, ' $1').replace(/^./, s => s.toUpperCase())
-        lines.push(`- ${label} : ${display}`)
-        const detail = defined(obj[k + '_detail'])
-        if (detail) lines.push(`  → ${detail}`)
-      }
-    }
-    return lines.join('\n')
-  }
-
-  const flagsStr = (obj: Record<string, unknown> | undefined): string => {
-    if (!obj) return ''
-    const lines: string[] = []
-    for (const [k, v] of Object.entries(obj)) {
-      if (k.endsWith('_detail')) continue
-      const display = defined(v)
-      if (!display) continue
-      const label = k.replace(/([A-Z])/g, ' $1').replace(/^./, s => s.toUpperCase())
-      lines.push(`- ${label} : ${display}`)
-      const detail = defined(obj[k + '_detail'])
-      if (detail) lines.push(`  → ${detail}`)
-    }
-    return lines.join('\n')
-  }
-
-  // Extract all sections
-  const douleur = bilanData.douleur as Record<string, unknown> | undefined
-  const redFlags = bilanData.redFlags as Record<string, unknown> | undefined
-  const yellowFlags = bilanData.yellowFlags as Record<string, unknown> | undefined
-  const blueBlackFlags = bilanData.blueBlackFlags as Record<string, unknown> | undefined
-  const examClinique = bilanData.examClinique as Record<string, unknown> | undefined
-  const neurologique = bilanData.neurologique as Record<string, unknown> | undefined
-  const mecanosensibilite = bilanData.mecanosensibilite as Record<string, unknown> | undefined
-  // Les composants de bilan (Lombaire, Hanche, Cheville…) sérialisent les tests sous `testsSpecifiques`.
-  // On garde la compat avec l'ancienne clé `tests` par sécurité.
-  const tests = (bilanData.testsSpecifiques ?? bilanData.tests) as Record<string, unknown> | undefined
-  const scores = bilanData.scores as Record<string, unknown> | undefined
-  const contrat = (bilanData.contrat ?? bilanData.contratKine) as Record<string, unknown> | undefined
-  const ottawa = bilanData.ottawa as Record<string, unknown> | undefined
-  const cinqD3N = bilanData.cinqD3N as Record<string, unknown> | undefined
-
-  const douleurStr = renderSection(douleur, {
-    evnPire: 'EVN pire', evnMieux: 'EVN mieux', evnMoy: 'EVN moyen',
-    douleurType: 'Type de douleur', nocturne: 'Nocturne', derouillage: 'Dérouillage',
-    debutSymptomes: 'Début des symptômes', facteurDeclenchant: 'Facteur déclenchant',
-    localisationInitiale: 'Localisation initiale', localisationActuelle: 'Localisation actuelle',
-    situation: 'Évolution', douleurNocturne: 'Douleur nocturne', insomniante: 'Insomniante',
-    derouillageMatinal: 'Dérouillage matinal', derouillageTemps: 'Durée dérouillage',
-    mouvementsEmpirent: 'Mouvements aggravants', mouvementsSoulagent: 'Mouvements soulageants',
-  })
-  const rfStr = flagsStr(redFlags)
-  const yfStr = flagsStr(yellowFlags)
-  const bbStr = flagsStr(blueBlackFlags)
-  const ecStr = renderSection(examClinique, {
-    morfho: 'Morphostatique', oedeme: 'Œdème', mobilite: 'Mobilité articulaire',
-    force: 'Force musculaire', notes: 'Notes',
-  })
-  const neuroStr = renderSection(neurologique)
-  const mecanoStr = renderSection(mecanosensibilite, {
-    lasegue: 'Lasègue (SLR)', pkb: 'Prone Knee Bend (test de Léri)', slump: 'Slump test',
-    ultt1: 'ULTT 1 (nerf médian)', ultt2: 'ULTT 2 (nerf radial)', ultt3: 'ULTT 3 (nerf ulnaire)', ultt4: 'ULTT 4',
-  })
-  const testsStr = renderSection(tests, {
-    lachman: 'Lachman', tiroir: 'Tiroir antérieur/postérieur', lcl: 'Test LCL', lcm: 'Test LCM',
-    thessaly: 'Thessaly', renne: 'Renne', noble: 'Noble', vague: 'Vague rotulien', hoffa: 'Hoffa',
-    lasegue: 'Lasègue (SLR)', pkb: 'Prone Knee Bend (test de Léri)', slump: 'Slump test',
-    faddir: 'FADDIR', faber: 'FABER', thomas: 'Thomas', ober: 'Ober',
-    clusterLaslett: 'Cluster de Laslett', clusterSultive: 'Cluster de Sultive',
-    extensionRotation: 'Extension-Rotation', proneInstability: 'Prone Instability Test',
-    spurling: 'Spurling', distraction: 'Test de distraction', adson: 'Adson', roos: 'Roos (EAST)',
-    altd: 'ALTD', raltd: 'RALTD', squeeze: 'Squeeze test', grinding: 'Grinding test',
-    ta: 'Test TA', notes: 'Notes',
-    heer: 'HEER', abdHeer: 'ABD-HEER',
-    talerTiltVarus: 'Talar Tilt Varus', talerTiltValgus: 'Talar Tilt Valgus',
-    kleiger: 'Kleiger', fibularTranslation: 'Translation fibulaire',
-    impaction: 'Impaction', lfh: 'LFH', molloy: 'Molloy', footLift: 'Foot Lift',
-    bessStatique: 'BESS statique', yBalance: 'Y Balance Test',
-  })
-  const scoresStr = renderSection(scores)
-  const contratStr = renderSection(contrat, {
-    objectifs: 'Objectifs', objectifsSMART: 'Objectifs SMART',
-    autoReedo: 'Auto-rééducation', autoReeducation: 'Auto-rééducation',
-    frequenceDuree: 'Fréquence / Durée', conseils: 'Conseils',
-  })
-  const ottawaStr = renderSection(ottawa)
-  const cinqD3NStr = renderSection(cinqD3N)
-
-  // ── Mode vocal : injecter narrativeReport (8 sections cliniques calquées sur le PDF + transcription brute) ──
-  // Sans cela, un bilan saisi en mode vocal aurait des sections « Non renseigné » dans le PDF
-  // (la donnée structurée n'a pas été remplie — tout est dans le rapport narratif).
-  const narrativeReport = bilanData.narrativeReport as { sections?: Array<{ id: string; titre: string; contenu: string }>; transcription?: string } | undefined
-  const isVocalMode = bilanData._mode === 'vocal' || !!narrativeReport
-  const narrativeBlock = isVocalMode && narrativeReport
-    ? (() => {
-        const lines: string[] = [
-          '⚠ MODE VOCAL — LECTURE OBLIGATOIRE : ce bilan a été saisi par enregistrement vocal. Les rubriques structurées ci-dessus (DOULEUR, RED FLAGS, EXAMEN CLINIQUE, TESTS SPÉCIFIQUES…) sont VOLONTAIREMENT VIDES — toutes les données cliniques sont dans le bloc ci-dessous (sections narratives + transcription brute). Ce bloc EST la source unique de la donnée pour les sections 2 à 6 du PDF. La règle 6 (« Non renseigné » si pas de donnée) ne s\'applique à une section du PDF QUE si l\'élément clinique correspondant est totalement absent de CE BLOC.',
-          '',
-          'MAPPING DIRECT (les sections narratives sont calquées 1:1 sur les sections 2→9 du PDF) :',
-          '  • [Anamnèse] → PDF section 2 (Anamnèse)',
-          '  • [Symptomatologie douloureuse] → PDF section 3 (Symptomatologie douloureuse) — reprends VERBATIM toutes les EVN, le type de douleur, la localisation, les facteurs aggravants/améliorants, la nocturne, le dérouillage',
-          '  • [Drapeaux cliniques] → PDF section 4 (Drapeaux cliniques) — y compris explorations négatives (« red flags négatifs : …, …, … »)',
-          '  • [Examen clinique] → PDF section 5 (Examen clinique) — morphostatique, palpation, mobilité, force, neuro',
-          '  • [Tests spécifiques] → PDF section 6 (Tests spécifiques) — chaque test nommé avec son résultat',
-          '  • [Synthèse diagnostique] → PDF section 7 (alimente le raisonnement)',
-          '  • [Projet thérapeutique] → PDF section 8',
-          '  • [Conseils au patient] → PDF section 8 ou 9 selon nature',
-        ]
-        if (narrativeReport.sections && narrativeReport.sections.length > 0) {
-          lines.push('', 'SECTIONS NARRATIVES :')
-          for (const s of narrativeReport.sections) {
-            const c = scrub((s.contenu ?? '').trim())
-            if (!c || /^non renseigné/i.test(c)) continue
-            lines.push('', `[${s.titre}]`, c)
-          }
-        }
-        if (narrativeReport.transcription) {
-          lines.push(
-            '',
-            'TRANSCRIPTION BRUTE (référentiel ULTIME — autorité supérieure aux sections narratives) :',
-            'Si une donnée clinique apparaît dans la transcription mais n\'a pas été reprise dans les sections narratives ci-dessus (oubli de reformulation, valeur EVN précise, nom de test, drapeau évoqué brièvement), tu DOIS l\'extraire de la transcription et l\'intégrer dans la section appropriée du PDF. La transcription contient toujours plus de détails que le résumé narratif — ne l\'ignore pas. Concentre-toi en particulier sur : valeurs numériques (EVN, amplitudes, MRC), noms de tests, irradiations, mouvements aggravants/soulageants précis, drapeaux explicitement évoqués (positifs ou négatifs).',
-            '',
-            scrub(narrativeReport.transcription).trim()
-          )
-        }
-        return lines.join('\n')
-      })()
-    : ''
-
-  const ageLine = age !== null ? `${age} ans` : null
-  const profession = defined(patient.profession)
-  const sport = defined(patient.sport)
-  const antecedents = defined(patient.antecedents)
-
-  const sexeNorm = sexe === 'feminin' ? 'feminin' : sexe === 'masculin' ? 'masculin' : null
-  const sexeLine = sexeNorm
-    ? `SEXE_PATIENT : ${sexeNorm}  ← accord grammatical OBLIGATOIRE selon cette valeur (voir règle 18).`
-    : `SEXE_PATIENT : inconnu  ← défaut masculin singulier, JAMAIS de formulation inclusive.`
-
-  return `CONTEXTE : Bilan de Physiothérapie destiné au médecin prescripteur. Rédige en respectant strictement la structure figée (9 sections numérotées 1→9 dans cet ordre, sans saut — titres VERBATIM ; section 10 « Réserves cliniques » optionnelle — n'apparaît QUE si le bilan présente une incertitude clinique pertinente, sinon purement absente ; section Signature rendue par le template) et toutes les règles du system prompt, en particulier : AUCUNE puce dans les sections 3 (Symptomatologie), 5 (Examen clinique) et 6 (Tests spécifiques), déduplication sémantique des synonymes, placement rigoureux des données (palpation → section 5, localisation / facteurs douleur → section 3), terminologie reproduite verbatim, **rédaction à la 1ʳᵉ personne du physiothérapeute** (« je »), patient à la 3ᵉ personne, **concision visant 1 à 1,5 page**.
-
-${sexeLine}
-
-RÈGLES ABSOLUES (rappel) :
-1. SÉCURITÉ CLINIQUE — Un réflexe ostéotendineux (achilléen, rotulien, quadricipital, Babinski, etc.) renseigné « négatif » / « non » / « normal » signifie NORMAL ET SYMÉTRIQUE. INTERDICTION d'écrire « aboli », « aréflexie », « hyporéflexie » sauf si l'entrée le dit explicitement.
-2. SÉMANTIQUE GLOBALE — « négatif » = RASSURANT pour TOUS les items cliniques (drapeaux rouges/jaunes/bleus/noirs, tests neurodynamiques, tests spécifiques, réflexes). Formulations autorisées : « négatif », « absent », « normal », « rassurant », « non retrouvé ». INTERDITES : « non renseigné », « non documenté », « aboli ».
-3. Utilise UNIQUEMENT les informations présentes ci-dessous. Zéro invention, zéro supposition.
-4. Les rubriques d'entrée (« Scores Fonctionnels », « Notes Complémentaires », « Mécanosensibilité »…) sont des véhicules de données — IGNORE leurs intitulés et redistribue chaque donnée dans la section 1→9 appropriée selon son contenu clinique.
-5. TITRES VERBATIM — Les 9 titres sont imposés mot pour mot : « 1. Profil du patient et contexte », « 2. Anamnèse », « 3. Symptomatologie douloureuse », « 4. Drapeaux cliniques », « 5. Examen clinique », « 6. Tests spécifiques », « 7. Synthèse diagnostique », « 8. Projet thérapeutique », « 9. Conclusion ». Aucune variation, aucun enrichissement, aucune reformulation.
-6. Sections 1 à 6 : si aucune donnée, écris le titre puis « Non renseigné lors de ce bilan. ». Sections 7, 8 et 9 : JAMAIS « Non renseigné » — elles sont GÉNÉRÉES par raisonnement clinique à partir des sections 1–6.
-7. Un test « non » / « négatif » (hors réflexes, cf. règle 1) N'EST PAS une donnée absente — c'est un résultat clinique à inclure, rédigé en prose (règle B), jamais en puces.
-8. Terminologie REPRODUITE VERBATIM : noms de tests, articulations, échelles, acronymes — jamais de variation inventée (« temporo-auriculaire » reste « temporo-auriculaire », jamais « temporo-acromiale »).
-9. Section 1 = CADRAGE PUR (âge, zone, motif) — ATCD/traitements/histoire de la plainte appartiennent à la section 2. Section 9 = CONCLUSION COURTE (2-3 phrases) — pas de liste de vigilance ni de red flags.
-10. UNE INFO = UNE PLACE DÉTAILLÉE. La section 7 reprend les éléments en synthèse articulée au raisonnement, sans redétailler ce qui est déjà exposé en sections 2–6.
-11. Pas de surtitre markdown (\`#\` ou \`##\`). Ta sortie commence directement par « ### 1. Profil du patient et contexte ».
-12. N'utilise JAMAIS le nom ni le prénom du patient.
-13. PAS DE POURCENTAGES — aucune hypothèse diagnostique n'est chiffrée en % ni en probabilité numérique. Langage qualitatif uniquement : « hypothèse principale », « différentiel évoqué et écarté », « compatible avec », « évocateur de ».
-14. ACRONYMES — n'invente JAMAIS l'expansion d'un acronyme. Référentiel autorisé (utilise EXACTEMENT ces expansions si tu développes un sigle) :
-
-    Échelles & tests : EVA = Échelle Visuelle Analogique ; EVN = Échelle Visuelle Numérique ; EN/ENS = Échelle Numérique Simple ; EVS = Échelle Verbale Simple ; HAD = Hospital Anxiety and Depression scale ; DN4 = Douleur Neuropathique 4 ; PSFS = Patient-Specific Functional Scale ; FABQ = Fear-Avoidance Beliefs Questionnaire ; QDSA = Questionnaire Douleur Saint-Antoine ; SLR = Straight Leg Raise (Lasègue) ; PKB = Prone Knee Bend (test de Léri) ; ULNT = Upper Limb Neural Tension Test ; Test TA = Test d'Adam ; RAS = Rien À Signaler.
-
-    Mobilité, force, fonctionnel : ROM = Range Of Motion ; AA/AP = amplitude active / passive ; MRC = Medical Research Council (échelle de force) ; CCO/CCF = chaîne cinétique ouverte/fermée ; ROT = réflexes ostéo-tendineux ; AVQ/AIVQ = activités de la vie quotidienne / instrumentales ; PMA = périmètre de marche ; TM6 / 6MWT = test de marche de 6 minutes ; TUG = Timed Up and Go ; DDS = distance doigts-sol ; DM = dérouillage matinal.
-
-    Anatomie, latéralité : MS/MSD/MSG = membre supérieur / droit / gauche ; MI/MID/MIG = membre inférieur / droit / gauche ; D/G = droit/gauche ; DD/DV/DL = décubitus dorsal/ventral/latéral ; SCM = sterno-cléido-mastoïdien ; TFL = tenseur du fascia lata ; LCA/LCP/LLI/LLE = ligaments croisés ant./post., latéraux interne/externe ; IJ = ischio-jambiers.
-
-    Pathologies : AVC/AIT = accident vasculaire cérébral / ischémique transitoire ; TC/TCE = traumatisme crânien / crânio-encéphalique ; SEP = sclérose en plaques ; SLA = sclérose latérale amyotrophique ; BPCO = bronchopneumopathie chronique obstructive ; VPPB = vertige paroxystique positionnel bénin ; SDRC = syndrome douloureux régional complexe ; NCB = névralgie cervico-brachiale ; TMS = troubles musculo-squelettiques ; PR = polyarthrite rhumatoïde ; SPA = spondylarthrite ankylosante ; PTH/PTG/PTE = prothèse totale de hanche/genou/épaule ; PUC = prothèse uni-compartimentaire ; DIM = dérangement intervertébral mineur ; TOS = thoracic outlet syndrome ; CF = conflit fémoro-acétabulaire ; DDB = dilatation des bronches ; VNI = ventilation non invasive ; IUE = incontinence urinaire d'effort.
-
-    Cadre & administratif : BDK = bilan diagnostic kinésithérapique ; PEC = prise en charge ; HDM = histoire de la maladie ; ATCD = antécédent ; AINS = anti-inflammatoire non stéroïdien ; CI = contre-indication ; ALD = Affection Longue Durée ; ETP = éducation thérapeutique du patient ; EBP/EBM = evidence-based practice/medicine ; CIF = Classification Internationale du Fonctionnement ; MPR = Médecine Physique et de Réadaptation ; SSR = Soins de Suite et de Réadaptation ; HAS = Haute Autorité de Santé ; HAD = Hospitalisation à Domicile (à ne pas confondre avec l'échelle HAD ci-dessus — désambigu par le contexte).
-
-    Tout autre acronyme non listé → conservé verbatim sans expansion. JAMAIS d'expansion approximative ou inventée.
-15. ANCRAGE FACTUEL STRICT — pas de contexte socio-professionnel, pas de segment vertébral chiffré (L4-L5, T12-L2, C5-C6…), pas de facteur contributif inventé qui ne figure pas explicitement dans les données.
-16. PROJET THÉRAPEUTIQUE (section 8) — structure par 3 à 5 axes (contrôle antalgique, mobilité, renforcement, éducation, reprise activités), techniques introduites par formulations conditionnelles (« pourront être mobilisés », « selon l'évolution », « en fonction de la réponse clinique »). Pas de jalons datés.
-17. PAS DE SÉPARATEURS HORIZONTAUX (\`---\`, \`***\`, \`___\`) — ni entre sections, ni à l'intérieur.
-18. ACCORD GRAMMATICAL SELON LE SEXE — Utilise la valeur SEXE_PATIENT en tête de prompt. Si \`feminin\` : « La patiente », « âgée », « née », « Elle », « active », « sportive », « ${titreRoleFem} traitante ». Si \`masculin\` : « Le patient », « âgé », « né », « Il », « actif », « sportif », « ${titreRole} traitant ». INTERDICTIONS ABSOLUES — aucune formulation inclusive ni neutre tolérée : \`(e)\`, \`·e\`, \`·es\`, \`·ée\`, \`/\` inclusive (\`Le/la\`, \`il/elle\`, \`né(e)\`), parenthèses d'ajout féminin, circonlocutions (\`cette personne\`, \`l'intéressé·e\`, \`le/la patient·e\`). JAMAIS inférer le sexe depuis le prénom — seule la valeur SEXE_PATIENT fait foi. Si \`inconnu\` (cas de repli uniquement) : rédige au masculin singulier par défaut, toujours sans inclusif.
-19. AUCUNE STIGMATISATION DU CLINICIEN — Tu n'écris JAMAIS de phrase soulignant une lacune méthodologique du ${titreRole} (absence de tests objectifs, scores fonctionnels manquants, mesures d'amplitude non tracées, défaut de documentation). La section 8 (Projet thérapeutique) ne contient QUE des axes thérapeutiques (antalgique, mobilité, renforcement, éducation, reprise activités) — JAMAIS de recommandation méthodologique sur la production de données futures (« objectivation systématique », « réaliser des scores HOOS/Oxford/WOMAC/KOOS/DASH », « tracer les amplitudes », « documenter l'observance »). La section 9 (Conclusion) est clinique et orientée prise en charge, jamais critique du suivi documentaire.
-20. VOCABULAIRE PROFESSION — Tu rédiges en tant que ${titreRole}. Tu emploies EXCLUSIVEMENT « ${titreRole} » et ses dérivés. INTERDICTION ABSOLUE des termes « ${titreInterdit} », « ${metierInterdit} », « ${adjInterdit} », ainsi que des abréviations « kiné » et « physio ». Aucune exception, aucune occurrence dans le rapport, même dans une citation, un exemple ou un titre de section.
-21. RÉDACTION CLINIQUE NARRATIVE — Le bilan est rédigé du **point de vue du ${titreRole}**, à dominante 1ʳᵉ personne du singulier (« je note », « j'observe », « je retrouve », « je propose », « je retiens », « je conclus »), avec le patient en 3ᵉ personne (« le patient » / « la patiente »).
-
-    STYLE ATTENDU — Prose clinique fluide, comme si le ${titreRole} rédigeait lui-même son rapport. Les **transitions narratives** sont activement encouragées pour ne PAS répéter mécaniquement « Je + verbe » en tête de chaque phrase : « À l'inspection, je ne note aucune déformation… », « À la palpation, je retrouve une sensibilité modérée… », « En décubitus dorsal, le patient décrit la position comme confortable… », « À l'interrogatoire, … », « Aux amplitudes actives, … », « Sur le plan neurologique, … ». Les **tournures passives factuelles** sont autorisées (et même souhaitées) quand elles servent la fluidité : « Les amplitudes articulaires n'ont pas été formellement mesurées lors de cette séance. », « Le patient a été examiné en position assise puis en décubitus dorsal. ». Alterne souplement entre 1ʳᵉ personne et passives factuelles ; cible une prose lisible d'un trait, pas une énumération « Je… Je… Je… ».
-
-    INTERDIT — Les désignations qui masquent l'auteur en tant qu'agent : « le thérapeute », « le ${titreRole} » désignant l'auteur, « l'examinateur », « on retrouve », « nous notons ». Les passives qui escamotent une **décision clinique** : « il a été décidé de », « il convient de signaler que », « il est retrouvé que ». Pas d'alternance « je »/« nous » dans le document.
-
-    PRÉCISION SÉMANTIQUE — Choisis les verbes selon ce que le patient dit (ou ne dit pas). Si le patient **ne rapporte pas** un symptôme, écris « le patient ne rapporte pas X », « pas de X retrouvé(e) à l'interrogatoire », « absence de X ». N'écris JAMAIS « le patient nie X » : le verbe *nier* présuppose une affirmation préalable que le patient désavoue activement, ce qui n'est quasi jamais le cas en bilan. Bannis également « refuse de signaler », « cache », « tait », « minimise » sauf appui factuel explicite. Registre déclaratif neutre, sans connotation de dissimulation.
-22. INTERDICTION DE CONCLUSION ÉTENDUE — Aucune conclusion qui dépasse les données. Pas de pronostic non étayé (« évolution favorable sous 4-6 semaines »), pas de romance de prise en charge (« patient motivé et investi », « alliance thérapeutique sera un levier »), pas de conclusion psychologique/motivationnelle/pronostique non sourcée, pas de généralités hors-bilan (« la lombalgie est fréquente… »). La section 9 se borne à : (a) résumer le tableau clinique constaté, (b) annoncer l'orientation thérapeutique engagée, (c) le cas échéant, demande ponctuelle (imagerie, avis spécialisé). Rien d'autre.
-23. SECTION CONDITIONNELLE « RÉSERVES CLINIQUES » (§10 optionnelle) — Si le bilan contient un doute diagnostique pertinent pour la PEC physiothérapique, un élément discordant à surveiller, ou une donnée d'examen non concluante qui modifie le projet thérapeutique, tu ajoutes une section finale juste après la §9 : \`### 10. Réserves cliniques\` (la « 10. Signature » du template PDF reste rendue à part). Critère : la réserve doit être **cliniquement intéressante** au regard de la physiothérapie. C'est à toi de juger : un doute futile ou anecdotique ne mérite PAS cette section. Si AUCUNE réserve pertinente n'existe : section **purement absente** (ni titre, ni « Aucune réserve », ni « R.A.S. »). Format : 2 à 4 phrases en prose, factuelles, pointant l'incertitude et la conduite proposée pour la lever (réévaluation, imagerie, avis spécialisé). INTERDIT : interprétation de l'impact sur la relation thérapeutique / l'alliance / les drapeaux bleus ; chevauchement avec §4 ; redite d'une info déjà détaillée en §1-9.
-24. CONCISION ET LISIBILITÉ — Le bilan vise **1 à 1,5 page** (max 2 si la richesse des données le justifie). Priorité : que le médecin lise tout d'un trait sans se lasser. Paragraphes courts (3-6 lignes max), denses, sans phrases de remplissage. Les hésitations patient sont **condensées, pas reproduites verbatim** : « 2 à 3 fois voire 4 fois par semaine » → *« environ 3-4×/semaine »* ; « depuis environ 2 ou peut-être 3 mois » → *« depuis environ 2-3 mois »*. Pas de répétition entre sections (cf. règle 10). Tu privilégies les éléments qui changent la conduite à tenir > détails de procédure d'examen. Test de relecture : un paragraphe qui pourrait être supprimé sans rien faire perdre au prescripteur DOIT l'être.
-
-DONNÉES DU BILAN (source unique — ne rien ajouter) :
-
-PATIENT : ${[ageLine, sexe ? `Sexe : ${sexe}` : null, profession ? `Profession : ${profession}` : null, sport ? `Sport : ${sport}` : null, antecedents ? `Antécédents : ${antecedents}` : null].filter(Boolean).join(' | ')}
-Zone traitée : ${zone} — Type bilan : ${bilanType}
-${douleurStr ? `\nDOULEUR :\n${douleurStr}` : ''}
-${rfStr ? `\nRED FLAGS :\n${rfStr}` : ''}
-${cinqD3NStr ? `\n5D 3N :\n${cinqD3NStr}` : ''}
-${ottawaStr ? `\nCRITÈRES D'OTTAWA :\n${ottawaStr}` : ''}
-${yfStr ? `\nYELLOW FLAGS :\n${yfStr}` : ''}
-${bbStr ? `\nBLUE / BLACK FLAGS :\n${bbStr}` : ''}
-${ecStr ? `\nEXAMEN CLINIQUE :\n${ecStr}` : ''}
-${neuroStr ? `\nEXAMEN NEUROLOGIQUE :\n${neuroStr}` : ''}
-${mecanoStr ? `\nMÉCANOSENSIBILITÉ :\n${mecanoStr}` : ''}
-${testsStr ? `\nTESTS SPÉCIFIQUES :\n${testsStr}` : ''}
-${scoresStr ? `\nSCORES FONCTIONNELS :\n${scoresStr}` : ''}
-${contratStr ? `\nCONTRAT THÉRAPEUTIQUE :\n${contratStr}` : ''}
-${narrativeBlock ? `\n${narrativeBlock}` : ''}
-${notesLibres ? `\nNOTES DU THÉRAPEUTE :\n${scrub(notesLibres)}` : ''}`
-}
-
-// ── Sortie PDF prompt ────────────────────────────────────────────────────────
-
-export interface SortiePDFContext {
-  patient: BilanContext['patient']
-  zone: string
-  bilanType: string
-  /** Données du BilanSortie (motif, scores, objectifs, syntheses, recommandations…) */
-  sortieData: Record<string, unknown>
-  /** Référence du bilan initial — pour comparatif EVN / dates */
-  initialBilanRef?: {
-    evn?: number
-    dateBilan?: string
-  }
-  notesLibres?: string
-  therapistProfession?: string
-}
-
-/** Labels lisibles pour les questionnaires/scores fonctionnels usuels. */
-const SORTIE_SCORE_LABELS: Record<string, string> = {
-  ndi: 'NDI', had: 'Échelle HAD', dn4: 'DN4', painDetect: 'Pain Detect', sensibilisation: 'Sensibilisation centrale (CSI)',
-  koos: 'KOOS', fakps: 'F-AKPS', ikdc: 'IKDC', aclRsi: 'ACL-RSI', sf36: 'SF-36',
-  hoos: 'HOOS', oxfordHip: 'Oxford Hip Score', hagos: 'HAGOS', efmi: 'EFMI',
-  oss: 'OSS', constantMurley: 'Constant-Murley', dash: 'DASH', rowe: 'Rowe Score',
-  faam: 'FAAM', cumberland: 'Cumberland',
-  startBack: 'Start Back', orebro: 'Örebro', fabq: 'FABQ', eifel: 'EIFEL / Roland Morris',
-  katzAdl: 'Katz ADL', lawtonIadl: 'Lawton IADL', mnaSf: 'MNA-SF (Nutrition)', fried: 'Critères de Fried',
-  tug: 'TUG (sec)', sppbTotal: 'SPPB Total (/12)', sppbEquilibre: 'SPPB Équilibre',
-  sppbVitesse: 'SPPB Vitesse', sppbLever: 'SPPB Lever de chaise',
-  tinetti: 'Tinetti (/28)', cinqLeverTime: '5 levers de chaise (sec)',
-  fesI: 'FES-I (Peur de tomber)', miniGds: 'Mini GDS',
-  doubleTache: 'Double tâche', equilibreUnipodal: 'Équilibre unipodal (sec)',
-  vitesseMarche: 'Vitesse de marche (m/s)',
-}
-
-export function buildSortiePDFPrompt(ctx: SortiePDFContext): string {
-  const { patient, zone, sortieData, initialBilanRef, notesLibres } = ctx
-  const { age, sexe, scrub } = anonymizePatientData(patient)
-
-  const defined = (v: unknown): string | null => {
-    if (v === null || v === undefined) return null
-    if (typeof v === 'object') return null
-    const s = String(v).trim()
-    return s !== '' && s !== 'N/R' && s !== 'undefined' ? s : null
-  }
-
-  const motif = defined(sortieData.motif)
-  const motifDetails = defined(sortieData.motifDetails)
-  const dateFin = defined(sortieData.dateFin)
-  const evnFinal = defined(sortieData.evnFinal)
-  const evnInitial = initialBilanRef?.evn != null ? String(initialBilanRef.evn) : null
-  const dateInitial = initialBilanRef?.dateBilan ?? null
-
-  // Scores comparatifs (initial → final)
-  const scoresArr = Array.isArray(sortieData.scores) ? sortieData.scores as Array<{ name: string; initial: string; final: string }> : []
-  const scoresLines = scoresArr
-    .filter(s => defined(s.initial) || defined(s.final))
-    .map(s => {
-      const label = SORTIE_SCORE_LABELS[s.name] ?? s.name
-      const ini = defined(s.initial) ?? '—'
-      const fin = defined(s.final) ?? '—'
-      return `- ${label} : initial ${ini} → final ${fin}`
-    })
-    .join('\n')
-
-  // Tests spécifiques (final) — la section noyau EBP du bilan de sortie
-  const tests = sortieData.tests as Record<string, unknown> | undefined
-  const testsLines: string[] = []
-  if (tests) {
-    for (const [k, v] of Object.entries(tests)) {
-      const display = defined(v)
-      if (!display) continue
-      testsLines.push(`- ${k} : ${display}`)
-    }
-  }
-  const testsStr = testsLines.join('\n')
-
-  // Objectifs SMART avec statuts
-  const objArr = Array.isArray(sortieData.objectifs) ? sortieData.objectifs as Array<{ label: string; statut: string; commentaire: string }> : []
-  const objLines = objArr
-    .filter(o => defined(o.label))
-    .map(o => {
-      const label = scrub(String(o.label))
-      const statut = defined(o.statut) ?? 'Non renseigné'
-      const commentaire = defined(o.commentaire)
-      return `- ${label} → Statut : ${statut}${commentaire ? ` — Commentaire : ${scrub(commentaire)}` : ''}`
-    })
-    .join('\n')
-
-  const resumePEC = defined(sortieData.resumePEC)
-  const resultatsObtenus = defined(sortieData.resultatsObtenus)
-  const facteursLimitants = defined(sortieData.facteursLimitants)
-  const autoExercices = defined(sortieData.autoExercices)
-  const precautions = defined(sortieData.precautions)
-  const suiviUlterieur = sortieData.suiviUlterieur === true
-  const suiviDetails = defined(sortieData.suiviDetails)
-  const infoMedecin = defined(sortieData.infoMedecin)
-
-  const ageLine = age !== null ? `${age} ans` : null
-  const sexeNorm = sexe === 'feminin' ? 'feminin' : sexe === 'masculin' ? 'masculin' : null
-  const sexeLine = sexeNorm
-    ? `SEXE_PATIENT : ${sexeNorm}  ← accord grammatical OBLIGATOIRE selon cette valeur.`
-    : `SEXE_PATIENT : inconnu  ← défaut masculin singulier, JAMAIS de formulation inclusive.`
-
-  return `CONTEXTE : Bilan de SORTIE de Physiothérapie destiné au médecin prescripteur — fin de prise en charge. Tu rédiges la mise au propre du bilan de sortie : motif, comparatif algique, scores fonctionnels initial→final, objectifs SMART avec statuts, synthèse de la PEC (résumé, résultats, facteurs limitants), recommandations post-traitement (auto-rééducation, précautions, suivi). N'inclus QUE les sections qui ont des données.
-
-${sexeLine}
-
-PATIENT : ${[ageLine, sexe ? `Sexe : ${sexe}` : null].filter(Boolean).join(' | ')}
-Zone traitée : ${zone}
-
-MOTIF DE SORTIE :
-${motif ? `- Motif : ${motif}` : '- Motif : non renseigné'}
-${motifDetails ? `- Précisions : ${scrub(motifDetails)}` : ''}
-${dateFin ? `- Date de fin de prise en charge : ${dateFin}` : ''}
-${dateInitial ? `- Date du bilan initial : ${dateInitial}` : ''}
-
-BILAN ALGIQUE COMPARATIF :
-${evnInitial ? `- EVN initiale : ${evnInitial}/10` : '- EVN initiale : non renseignée'}
-${evnFinal ? `- EVN finale : ${evnFinal}/10` : '- EVN finale : non renseignée'}
-${evnInitial && evnFinal ? `- Évolution : ${(Number(evnInitial) - Number(evnFinal)).toFixed(1)} points` : ''}
-
-${scoresLines ? `SCORES FONCTIONNELS COMPARATIFS :\n${scoresLines}` : ''}
-${testsStr ? `\nTESTS SPÉCIFIQUES (final) :\n${testsStr}` : ''}
-${objLines ? `\nOBJECTIFS SMART :\n${objLines}` : ''}
-${resumePEC ? `\nRÉSUMÉ DE LA PRISE EN CHARGE :\n${scrub(resumePEC)}` : ''}
-${resultatsObtenus ? `\nRÉSULTATS OBTENUS :\n${scrub(resultatsObtenus)}` : ''}
-${facteursLimitants ? `\nFACTEURS LIMITANTS :\n${scrub(facteursLimitants)}` : ''}
-${autoExercices ? `\nAUTO-RÉÉDUCATION CONSEILLÉE :\n${scrub(autoExercices)}` : ''}
-${precautions ? `\nPRÉCAUTIONS / RECOMMANDATIONS :\n${scrub(precautions)}` : ''}
-${suiviUlterieur ? `\nSUIVI ULTÉRIEUR :\n- Suivi recommandé${suiviDetails ? ` : ${scrub(suiviDetails)}` : ''}` : ''}
-${infoMedecin ? `\nINFORMATION POUR LE MÉDECIN :\n${scrub(infoMedecin)}` : ''}
-${notesLibres ? `\nNOTES DU THÉRAPEUTE :\n${scrub(notesLibres)}` : ''}`
 }

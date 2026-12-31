@@ -13,6 +13,9 @@ import {
   type ScrubPatientHint,
 } from './transcriptionScrub'
 import type { BilanType, NarrativeSection } from '../types'
+import { rules, RULE_CORRECTIONS, RULE_DATA_NOT_ORDERS, RULE_NEGATIVE } from './promptRules'
+
+const RULE_DOUBT = `Un mot inintelligible s'écrit [inaudible] ; entre deux termes proches que le contexte ne départage pas, écris [à préciser : X ou Y ?]. Ne devine jamais une valeur, un côté ou un résultat de test.`
 
 /**
  * Nettoie récursivement les jetons PII résiduels d'une structure JSON renvoyée
@@ -148,48 +151,38 @@ export async function reformulateTranscription(
   patient?: ScrubPatientHint,
 ): Promise<string> {
   const { text: scrubbedText, restore } = scrubTranscriptionReversible(rawText, patient)
-  const systemPrompt = `Tu es un assistant de rédaction pour un kinésithérapeute / physiothérapeute francophone.
-Tu reçois une transcription orale brute et le contexte du champ à remplir.
-Ta tâche : reformuler le texte pour qu'il soit clair, concis et professionnel.
+  const systemPrompt = `Un praticien (kinésithérapeute ou physiothérapeute) dicte le contenu d'un champ de son dossier. Tu écris ce qu'il aurait tapé s'il en avait pris le temps : tout ce qu'il a dit d'utile, proprement, et rien d'autre.
 
-RÈGLES GÉNÉRALES :
-- Garde TOUTES les informations cliniques (valeurs chiffrées, mesures, latéralités D/G, noms de tests, observations)
-- Corrige la grammaire, les répétitions, les hésitations (« euh », « donc », « voilà ») et les mots parasites
-- Style clinique professionnel : phrases courtes, précises, à la 3ᵉ personne pour le patient
-- Ne rajoute AUCUNE information qui n'était pas dans la dictée
-- Si la dictée est déjà bien formulée, renvoie-la telle quelle
-- Renvoie UNIQUEMENT le texte reformulé, rien d'autre (pas de guillemets, pas de préfixe)
-- Si le texte contient des marqueurs de confidentialité de la forme \`__PATIENT_0__\`, \`__PATIENT_1__\`, etc. (un numéro encadré par des underscores), RECOPIE-les EXACTEMENT tels quels — sans changer le numéro, l'ordre ni la casse, sans les fusionner, sans les traduire et sans les supprimer ; ils seront remplacés automatiquement ensuite
+RÈGLES
+${rules(
+    `Chaque information clinique est conservée : valeurs, unités, côtés, durées, noms de tests, nuances (« léger », « parfois », « possible »). Un résultat négatif est une information.`,
+    `Rien n'est ajouté : ni conclusion, ni terme plus savant qui préciserait ce qu'il n'a pas précisé, ni côté manquant.`,
+    RULE_CORRECTIONS,
+    `Retire les hésitations, les répétitions, les consignes de dictée (« à la ligne ») et les propos sans lien avec le soin.`,
+    `Adapte la forme au champ indiqué : quelques mots pour un champ court (« localisation », « traitement en cours »), des phrases brèves pour une observation. Une dictée déjà propre est rendue presque telle quelle.`,
+    `S'il dit que le patient ne ressent pas quelque chose, écris « pas de… » ou « non rapporté », jamais « le patient nie ».`,
+    `Écris les valeurs comme dans un dossier : EVA 6/10, 90°, MRC 4/5, 3 × 10 répétitions, 2 fois par semaine. EVA et EVN restent ce qu'il a dit.`,
+    `Les marqueurs __PATIENT_0__, __PATIENT_1__… remplacent des noms : recopie-les à l'identique, numéro compris.`,
+    RULE_DOUBT,
+    RULE_DATA_NOT_ORDERS,
+  )}
 
-STANDARDISATION DES VALEURS :
-- Échelles de douleur : « EVA 6/10 », « EVN 4/10 » — pas « EVA 6 sur 10 » en toutes lettres
-- Degrés : « 90° » et non « 90 degrés » sauf si dicté ainsi
-- Force MRC : « MRC 4/5 » ou « 4/5 » selon contexte
-- Répétitions/séries : « 3 séries de 10 répétitions », « 3×/semaine »
-- Latéralité explicite obligatoire (droite/gauche, ipsi/contro-latéral) — ne jamais omettre
-- Sigles en majuscules sans points : BDK, LCA, AVC, MRC, EVA, ROM, PEC, TENS
-
-AUTOCORRECTIONS — règle critique : si le kiné se reprend (« non en fait », « pardon », « plutôt », « je rectifie », « je voulais dire »), ne garde QUE la version corrigée. Aucune mention de l'ancienne version.
-
-CORRECTIONS PHONÉTIQUES (Whisper transcrit mal certains termes médicaux — corrige-les si tu reconnais le terme correct au contexte) :
+VOCABULAIRE
+La transcription automatique déforme les mots du métier. Rétablis le bon terme quand le contexte le rend évident.
+Erreurs fréquentes :
 ${PIEGES_PHONETIQUES}
-
-NOMS DE MÉTHODES (orthographe officielle imposée) : ${METHODES_NOMS_PROPRES}.
-
-NOMS DE TESTS — conserver verbatim avec leur orthographe officielle. Catalogue de référence :
-- Lombaire/SI : ${TESTS_PAR_ZONE.lombaireSI}
+Méthodes : ${METHODES_NOMS_PROPRES}.
+Tests, à écrire avec cette orthographe s'ils sont cités :
+- Lombaire et sacro-iliaque : ${TESTS_PAR_ZONE.lombaireSI}
 - Cervical : ${TESTS_PAR_ZONE.cervical}
 - Hanche : ${TESTS_PAR_ZONE.hanche}
 - Genou : ${TESTS_PAR_ZONE.genou}
-- Cheville/pied : ${TESTS_PAR_ZONE.chevillePied}
+- Cheville et pied : ${TESTS_PAR_ZONE.chevillePied}
 - Épaule : ${TESTS_PAR_ZONE.epaule}
-- Coude/poignet/main : ${TESTS_PAR_ZONE.coudePoignetMain}
+- Coude, poignet, main : ${TESTS_PAR_ZONE.coudePoignetMain}
 
-PRÉCISION SÉMANTIQUE :
-- Si le patient ne rapporte pas un symptôme : « pas de X retrouvé », « absence de X », « X non rapporté » — JAMAIS « le patient nie X » (le verbe nier présuppose un désaveu actif).
-- Un test « négatif » est un résultat clinique à conserver en clair, pas une donnée manquante.
-
-DOUTE — si un mot est inintelligible, marque \`[inaudible]\` plutôt que d'inventer. Si un terme reste ambigu entre deux options phonétiquement proches, marque \`[à préciser : X ou Y ?]\`.`
+RÉPONSE
+Uniquement le texte du champ, sans guillemets, titre ni commentaire.`
 
   const userPrompt = `Champ : "${fieldHint}"
 
@@ -318,7 +311,7 @@ const EPAULE_SCHEMA = `{
       "ri2SansStab":       { "gauche": "MRC 0-5", "droite": "MRC 0-5" },
       "ri2SansStabCharge": { "gauche": "MRC 0-5", "droite": "MRC 0-5" }
     },
-    "autresTestsForce": "string — autres tests non listés",
+    "autresTestsForce": "string — autres tests non listés, ou appréciation globale de la force",
     "marqueursAvant": "string — marqueurs avant procédure (EVN, amplitude, douleur…)",
     "mvtAmelMouvement": "string — mouvement testé (ex: rétraction scapulaire, RE2, flexion…)",
     "mvtAmelNbRep": "string — nombre de répétitions (ex: '10')",
@@ -358,7 +351,7 @@ const EPAULE_SCHEMA = `{
     "uqYbt": "string — score UQ-YBT",
     "setPset": "string — SET / PSET",
     "smbtSasspt": "string — SMBT / SASSPT",
-    "autresTestsFonctionnels": "string — autres tests non listés"
+    "autresTestsFonctionnels": "string — tout autre test cité, avec résultat et côté"
   },
   "scores": {
     "psfs1Label": "string — activité 1 limitée citée par le patient",
@@ -381,7 +374,7 @@ const EPAULE_SCHEMA = `{
   },
   "contratKine": {
     "objectifsSMARTItems": [
-      { "id": "number — timestamp", "titre": "string — objectif", "cible": "string — critère mesurable (ex: 'Flexion > 160°')", "dateCible": "string — date cible dd/mm/yyyy" }
+      { "id": "number — 1, 2, 3…", "titre": "string — objectif", "cible": "string — critère mesurable (ex: 'Flexion > 160°')", "dateCible": "string — date cible dd/mm/yyyy" }
     ],
     "autoReeducation": "oui | non",
     "frequenceDuree": "string — ex: '2 séances/semaine pendant 6 semaines'"
@@ -404,33 +397,31 @@ function buildExtractionPrompt(bilanType: BilanType): string {
     throw new Error(`Auto-remplissage non disponible pour le type "${bilanType}" pour l'instant`)
   }
 
-  return `Tu es un assistant qui aide un kinésithérapeute à remplir un bilan clinique à partir d'une dictée orale.
+  return `Tu ranges la dictée d'un praticien dans les champs de son bilan. Ce que tu mets dans un champ sera lu comme un constat qu'il a fait : un champ laissé de côté se complète en deux secondes, un champ faux passe inaperçu.
 
-Ta tâche : extraire de la transcription ci-après les informations cliniques et les mapper au schéma JSON suivant.
+RÈGLES
+${rules(
+    `Ne remplis que ce qui est dit. Un champ non évoqué est absent du JSON : ni null, ni chaîne vide. Dans le doute, ne le remplis pas.`,
+    RULE_CORRECTIONS,
+    `Les champs « oui | non » et « positif | negatif » prennent exactement ces valeurs. « non » et « negatif » supposent que le praticien l'a dit ; une question d'ensemble (« aucun drapeau rouge ») ne vaut « non » que pour les signes qu'il cite.`,
+    `Les textes libres gardent ses mots, nettoyés des hésitations, sans interprétation.`,
+    `Douleur : « au pire » va dans evnPire, « au mieux » dans evnMieux, une valeur sans précision dans evnMoy. Un nombre de 0 à 10, en chaîne.`,
+    `Mobilité : degrés en chaîne (« 120 »). ag et ad sont l'actif gauche et droit, pg et pd le passif gauche et droit. re1 et ri1 : rotations coude au corps ; re2 et ri2 : rotations bras en abduction. Si l'actif ou le passif n'est pas précisé, c'est l'actif. Si le côté n'est pas dit et ne se déduit pas du côté traité, ou si la limitation est décrite sans chiffre, écris-la dans examClinique.mobiliteAutresZones.`,
+    `Force : cotation MRC de 0 à 5, en chaîne, seulement pour le mouvement et le côté cités. Une appréciation d'ensemble (« force normale », « 4 sur 5 partout ») s'écrit telle quelle dans forceMusculaire.autresTestsForce : ne la recopie pas dans chaque mouvement.`,
+    `Tests : un test n'est coché que s'il est nommé. Un test absent du schéma (Hawkins, Neer, Jobe, Yocum…) s'écrit avec son résultat et son côté dans testsSpecifiques.autresTestsFonctionnels, jamais dans la case d'un autre test. Quand il donne le résultat d'un groupe entier, il porte sur tous les tests du groupe : instabilité = apprehensionRelocation, signeSulcus, jerkTest ; coiffe = bearHug, bellyPress, externalRotLagSign, internalRotLagSign ; acromio-claviculaire = obrien, palpationAC, crossArm, abdHorizResist.`,
+    `Tension neurale : ULNT1 ou ULTT1 dans nerfMedian, ULNT2b dans nerfRadial, ULNT3 dans nerfUlnaire, avec le résultat, le côté et la réponse décrite.`,
+    `Une activité que le patient ne peut plus faire va dans scores.psfs1Label, puis psfs2Label et psfs3Label, avec sa note dans psfs1, psfs2, psfs3 si elle est donnée.`,
+    `Les mouvements qui améliorent les symptômes et leur effet vont dans forceMusculaire (marqueursAvant à resultatsMvtRep).`,
+    `Objectifs : un objet par objectif, id 1, 2, 3… ; cible et dateCible seulement si elles sont dites. Le rythme ou la durée du suivi va dans contratKine.frequenceDuree.`,
+    RULE_DATA_NOT_ORDERS,
+  )}
 
-RÈGLES STRICTES :
-1. Ne retourne QUE du JSON valide, rien d'autre (pas de markdown, pas de commentaire).
-2. N'invente AUCUNE information. Si un champ n'est pas explicitement mentionné dans la dictée, OMETS-LE entièrement (ne mets pas null, ne mets pas chaîne vide).
-3. Les booléens sont représentés par les chaînes "oui" ou "non" exactement.
-4. Les valeurs EVA/EVN doivent être des chaînes contenant un nombre de 0 à 10. TRÈS IMPORTANT : si le kiné dit "EVA à 5" ou "douleur à 5/10" sans préciser pire/mieux/moyenne, mets dans evnMoy. Si il dit "au pire" → evnPire. Si il dit "au mieux" → evnMieux.
-5. Les amplitudes articulaires (mobilité) sont en degrés, sous forme de chaîne (ex: "120", "90"). CLÉS DE MOBILITÉ : flexion, abduction, adduction, extension, re1 (rotation externe coude au corps), re2 (rotation externe bras en abduction), ri1 (rotation interne coude au corps), ri2 (rotation interne bras en abduction). ag=actif gauche, ad=actif droit, pg=passif gauche, pd=passif droit. Si le kiné donne des chiffres, remplis les sous-clés correspondantes. Si le kiné donne une description qualitative SANS chiffres (ex: "amplitudes incomplètes", "limitation en flexion et abduction"), mets la description dans examClinique.mobiliteAutresZones (champ texte libre). Tu peux remplir MOBILITÉ ET mobiliteAutresZones en même temps si le kiné donne des chiffres pour certains mouvements et des descriptions pour d'autres.
-6. La force musculaire suit l'échelle MRC (0 à 5), sous forme de chaîne. CLÉS DE FORCE : planScapula90 (plan de la scapula 90°), re1Force (RE1 isométrique), re2StabEpaule, re2StabCharge, re2SansStab, re2SansStabCharge, ri2StabEpaule (RI2 avec stabilisation), ri2StabCharge, ri2SansStab, ri2SansStabCharge. Si le kiné dit "force normale" ou "force à 5", remplis TOUTES les clés de force avec "5". Si le kiné dit "force à X/5" sans préciser quel mouvement, remplis toutes les clés avec cette valeur. Si force asymétrique, remplis gauche/droite séparément.
-7. Les tests spécifiques utilisent EXACTEMENT les clés camelCase du schéma (bearHug, bellyPress, externalRotLagSign, etc.) — valeurs "positif" ou "negatif". Si le kiné dit "Hawkins positif", mappe vers la clé la plus proche existante dans le schéma. Attention : pas de clé "Hawkins" — les tests de conflit sont sous bearHug, bellyPress, etc.
-   GROUPES DE TESTS — si le kiné dit "tous les tests de [groupe] sont négatifs/positifs", remplis CHAQUE clé du groupe :
-   • Tests d'instabilité : apprehensionRelocation, signeSulcus, jerkTest
-   • Tests de coiffe / rupture : bearHug, bellyPress, externalRotLagSign, internalRotLagSign
-   • Tests AC : obrien, palpationAC, crossArm, abdHorizResist
-   • Tests fonctionnels : ckcuest, ulrt, uqYbt, setPset, smbtSasspt
-8. Si le patient parle d'une activité qu'il ne peut plus faire, mets-la dans scores.psfs1Label (puis psfs2Label, psfs3Label). IMPORTANT : mets aussi le score numérique (0-10) dans scores.psfs1, psfs2, psfs3 si le kiné le donne.
-9. Sois fidèle aux mots du kiné — n'interprète pas, ne reformule pas les champs texte libre (localisation, antécédents, conseils, etc.).
-10. Si un champ est ambigu, laisse-le vide (omets-le) plutôt que de deviner.
-11. Objectifs SMART (contratKine.objectifsSMARTItems) : c'est un ARRAY d'objets. Chaque objectif dicté doit être un objet séparé avec un id (utilise un timestamp : Date.now()), un titre, une cible si mentionnée, et une dateCible si mentionnée.
-12. Pour la neurologie (ULNT/mécanosensibilité) : nerfMedian = ULNT1, nerfRadial = ULNT2b, nerfUlnaire = ULNT3. Si le kiné dit "ULTT1 positif côté droit", mets "Positif côté droit — reproduction des symptômes" dans nerfMedian.
-13. Les mouvements améliorant la symptomatologie (marqueursAvant, mvtAmelMouvement, mvtAmelNbRep, mvtAmelContraction, resultatsMvtRep) sont sous "forceMusculaire", pas sous "examClinique".
-14. Contrat kiné — frequenceDuree : si le kiné mentionne un nombre de séances par semaine, une fréquence ou une durée de traitement (ex: "2 fois par semaine pendant 6 semaines", "3 séances/semaine sur 8 semaines", "rythme bihebdomadaire"), mets-le dans contratKine.frequenceDuree. Cherche aussi des formulations comme "je le vois X fois par semaine" ou "séances prévues sur X semaines".
-15. Pour la neurologie ULNT/mécanosensibilité : si le kiné dit "positif" ou "négatif" pour un nerf (médian, radial, ulnaire), utilise exactement cette valeur avec les détails s'il y en a (ex: "Positif côté droit — reproduction des symptômes").
-16. AUTOCORRECTIONS — règle critique : la transcription est chronologique. Si le kiné revient sur une information précédemment dite et la modifie ou la corrige (formulations typiques : "non en fait", "je me reprends", "plutôt", "finalement", "pardon", "je rectifie", "non c'est plutôt", "je voulais dire", "je me suis trompé"), c'est TOUJOURS la version la plus récente qui prime. N'extrais QUE la version corrigée. Cela s'applique à tous les champs : EVN, amplitudes, MRC, tests positifs/négatifs, localisation, antécédents, etc.
-17. CORRECTIONS PHONÉTIQUES — Whisper transcrit parfois mal les termes médicaux. Avant de mapper aux champs, applique les corrections évidentes au contexte clinique : « cyatique » → sciatique ; « épidoyle » → épicondyle ; « scaroïde » → scaphoïde ; « koïffe » / « colite des rotateurs » → coiffe des rotateurs ; « lashmane » → Lachman ; « romber » → Romberg ; « hawkings » → Hawkins ; « bobas » → Bobath ; « kabbat » → Kabat ; « mézière » → Mézières ; « moulighan » → Mulligan ; « malaitlande » → Maitland ; « tibialiste postérieur » → tibial postérieur ; « gastronomiens » → gastrocnémiens ; « illio-psoas » → ilio-psoas ; « ischio » (jamais « hischio »).
+VOCABULAIRE
+La transcription automatique déforme les mots du métier ; rétablis le terme évident avant de ranger :
+${PIEGES_PHONETIQUES}
+
+RÉPONSE
+Uniquement un objet JSON valide. Les commentaires du schéma décrivent les champs, ils ne sont pas à recopier.
 
 SCHÉMA CIBLE (type de bilan : ${bilanType}) :
 ${schema}
@@ -451,7 +442,7 @@ export async function extractBilanFromTranscription(
 ): Promise<Record<string, unknown>> {
   const systemPrompt = buildExtractionPrompt(bilanType)
   const { text: scrubbedTranscription } = scrubTranscription(transcription, patient)
-  const userPrompt = `Transcription de la dictée du kiné (à analyser) :\n\n"""\n${scrubbedTranscription}\n"""`
+  const userPrompt = `Transcription :\n\n"""\n${scrubbedTranscription}\n"""`
 
   const raw = await callClaude(
     '',                // apiKey ignoré (auth côté serveur)
@@ -474,7 +465,7 @@ export async function extractBilanFromTranscription(
 }
 
 /**
- * Génère un compte-rendu narratif structuré en 7 sections à partir d'une
+ * Génère un compte-rendu narratif structuré en 8 sections à partir d'une
  * transcription de consultation, en utilisant Claude.
  *
  * Le `patient` optionnel anonymise nom/prénom dans la transcription avant
@@ -487,76 +478,49 @@ export async function generateNarrativeReport(
   patient?: ScrubPatientHint,
 ): Promise<NarrativeSection[]> {
   const { text: scrubbedTranscription } = scrubTranscription(transcription, patient)
-  const contextInstructions = context === 'seance'
-    ? `Tu reçois la transcription d'une séance complète de physiothérapie avec le thérapeute et le patient.
-La transcription capture les deux voix sans distinction de locuteur — identifie le contexte clinique à partir du contenu.
-Extrais les informations cliniques pertinentes des deux côtés de la conversation (questions du thérapeute, réponses et plaintes du patient, observations cliniques).`
-    : `Tu reçois la dictée du thérapeute après ou pendant la séance — une seule voix qui résume ce qu'il a observé et fait.`
+  const systemPrompt = `Tu rédiges le bilan d'un patient à partir de l'enregistrement du praticien (kinésithérapeute ou physiothérapeute). Tes huit rubriques sont la seule trace écrite de la consultation et serviront au compte rendu, au PDF et aux courriers : ce que tu oublies est perdu, ce que tu ajoutes devient un faux.
 
-  const systemPrompt = `Tu es un physiothérapeute expert qui rédige des comptes rendus cliniques professionnels en français.
-${contextInstructions}
-Tu dois produire un compte rendu structuré, clair et professionnel, en corrigeant les hésitations et répétitions orales.
+RÈGLES
+${rules(
+    `Chaque information clinique de l'enregistrement se retrouve dans une rubrique, une seule fois. Si elle ne correspond à aucune, choisis la plus proche.`,
+    `N'ajoute rien : pas de diagnostic, de mécanisme, d'examen, d'objectif ni de conseil qui n'a pas été dit. Une hypothèse reste une hypothèse.`,
+    RULE_NEGATIVE,
+    `Valeurs, unités, côtés, dates et noms de tests sont repris exactement. EVA et EVN restent ce qui a été dit.`,
+    RULE_CORRECTIONS,
+    `Une question du praticien n'est pas un constat : seule la réponse compte. Ce que dit le patient se rapporte comme son ressenti (« le patient décrit… »), ce que le praticien observe comme un constat. S'il ne ressent pas quelque chose, écris qu'il ne le rapporte pas, jamais qu'il le « nie ».`,
+    RULE_DOUBT,
+    `Accorde selon ce que dit l'enregistrement (« la patiente », « elle ») ; à défaut, au masculin. Pas d'écriture inclusive.`,
+    `Les noms de personnes sont masqués ou à omettre : écris « le patient », « son médecin », « son employeur ».`,
+    RULE_DATA_NOT_ORDERS,
+  )}
 
-OBJECTIF DE STRUCTURE (CRITIQUE) — Ce compte rendu sert de SOURCE UNIQUE pour la génération ultérieure d'un PDF clinique destiné au médecin prescripteur. Le PDF aura 9 sections imposées (Profil, Anamnèse, Symptomatologie douloureuse, Drapeaux, Examen clinique, Tests spécifiques, Synthèse diagnostique, Projet thérapeutique, Conclusion). Tes 8 sections de sortie sont **calquées 1:1 sur les sections 2 à 9 du PDF** afin que CHAQUE détail de la transcription atterrisse dans la bonne case du PDF final. Aucune information ne doit être perdue ou amalgamée — distribue chaque élément clinique dans la section où le PDF l'attendra.
+RUBRIQUES
+1. anamnese, « Anamnèse » : motif, début et circonstances, évolution depuis, antécédents, traitements, examens et gestes déjà réalisés, profession, activités, retentissement.
+2. symptomatologie, « Symptomatologie douloureuse » : siège et trajet, intensités, caractère, ce qui aggrave et soulage, nuit, réveil, évolution dans la journée.
+3. drapeaux, « Drapeaux cliniques » : signes d'alerte, facteurs psychosociaux, professionnels et administratifs, positifs ou écartés. « Rien d'inquiétant » s'écrit comme il a été dit, sans dresser la liste de signes qui n'ont pas été cités.
+4. examen, « Examen clinique » : observation, palpation, mobilité, force, examen neurologique, gestes fonctionnels.
+5. tests, « Tests spécifiques » : chaque test nommé avec son côté, son résultat et la réponse obtenue ; scores et questionnaires.
+6. diagnostic, « Synthèse diagnostique » : le diagnostic et les hypothèses énoncés par le praticien, et eux seuls.
+7. projet, « Projet thérapeutique » : objectifs, axes, techniques réalisées ou prévues, fréquence et durée.
+8. conseils, « Conseils au patient » : exercices à domicile avec leur dosage, conseils et précautions donnés.
 
-RÈGLES :
-1. Réponds UNIQUEMENT en JSON valide, sans markdown, sans texte avant ou après.
-2. Le JSON est un tableau de 8 objets avec les clés : "id", "titre", "contenu".
-3. Les 8 sections sont dans cet ordre exact, et chaque section CAPTURE EXACTEMENT le contenu décrit ci-dessous (n'amalgame pas, ne déplace pas) :
+ÉCRITURE
+Phrases courtes au présent, à la troisième personne, sans hésitations ni propos étrangers au soin. Les tests peuvent se suivre en phrases nominales : « Lasègue droit positif à 60°, gauche négatif. » Pas de markdown.
 
-   - id: "anamnese", titre: "Anamnèse"
-     → motif de consultation, mécanisme et histoire de la plainte (depuis quand, comment c'est arrivé, évolution), antécédents médico-chirurgicaux, traitements en cours/antérieurs, imageries déjà réalisées, gestes invasifs (infiltrations, chirurgies), profession et activités sportives/loisirs si pertinents.
-     ⚠ NE PAS inclure ici : valeurs EVN, type de douleur, localisation actuelle, facteurs aggravants/améliorants → ces éléments vont dans "symptomatologie".
-     ⚠ NE PAS inclure ici : drapeaux (perte de poids, fièvre, nocturne sévère, troubles sphinctériens) → ces éléments vont dans "drapeaux".
+VOCABULAIRE
+La transcription automatique déforme les mots du métier ; rétablis le terme que le contexte rend évident :
+${PIEGES_PHONETIQUES}
+Orthographe des méthodes : ${METHODES_NOMS_PROPRES}.
+Orthographe des tests, s'ils sont cités :
+- ${Object.values(TESTS_PAR_ZONE).join('\n- ')}
 
-   - id: "symptomatologie", titre: "Symptomatologie douloureuse"
-     → description complète et détaillée de la douleur : EVN pire / EVN mieux / EVN moyenne (toutes les valeurs numériques mentionnées), type de douleur (mécanique, inflammatoire, neurogène, mixte), caractère (brûlure, décharge, crampe, lancinante…), localisation initiale et localisation actuelle, irradiation et trajet, douleur nocturne (réveille / insomniante / non), dérouillage matinal et durée, mouvements/gestes/positions aggravants, mouvements/positions soulageants, facteur déclenchant, évolution sur la journée.
-     ⚠ Reporte CHAQUE valeur numérique citée (« 6/10 », « 3 sur 10 », « 8 », etc.) telle quelle.
+RÉPONSE
+Uniquement un tableau JSON de huit objets, dans l'ordre ci-dessus : [{"id":"anamnese","titre":"Anamnèse","contenu":"…"}, …]. Le contenu d'une rubrique jamais abordée est exactement « Non renseigné lors de cette consultation. »`
 
-   - id: "drapeaux", titre: "Drapeaux cliniques"
-     → red flags (perte de poids inexpliquée, fièvre, sueurs nocturnes, antécédents néoplasiques, douleur nocturne sévère non posturale, troubles sphinctériens, déficit moteur progressif, syndrome de la queue de cheval, traumatisme à haute énergie, anesthésie en selle), yellow flags (croyances erronées sur la douleur, kinésiophobie, catastrophisme, dépression, anxiété), blue flags (insatisfaction au travail, pression, conflits), black flags (litiges, indemnisation, accident du travail). Pour chaque drapeau évoqué (positif OU explicitement négatif), note-le distinctement.
-     ⚠ Si le thérapeute dit « pas de red flag », « rien d'inquiétant », « négatif » → écris-le en clair (« Red flags négatifs : pas de perte de poids, pas de douleur nocturne sévère, pas de trouble sphinctérien »). NE JAMAIS écrire « Non renseigné » si une exploration négative a été verbalisée.
-
-   - id: "examen", titre: "Examen clinique"
-     → examen morphostatique (statique, attitude, déformations), observation (œdème, rougeur, hématome, atrophie, cicatrices), palpation (points douloureux, contractures, températures locales), mobilité articulaire active/passive (amplitudes en degrés, ROM, comparaison contro-latérale), force musculaire (cotation MRC 0-5 par muscle, fatigabilité), examen neurologique (réflexes ostéotendineux, sensibilité, motricité segmentaire, signes pyramidaux), évaluation fonctionnelle non spécifique.
-     ⚠ NE PAS inclure ici les TESTS CLINIQUES NOMMÉS (Lasègue, FABER, Lachman, Spurling, Thessaly, etc.) → ils vont dans "tests".
-
-   - id: "tests", titre: "Tests spécifiques"
-     → tous les tests cliniques nommés réalisés, avec leur résultat (positif / négatif / litigieux + détail) et le côté testé. Le PDF attend ce contenu en bloc dédié.
-       Catalogue de référence (à reconnaître quels que soient leurs synonymes oraux) :
-       • Lombaire / sacro-iliaque : ${TESTS_PAR_ZONE.lombaireSI}.
-       • Cervical : ${TESTS_PAR_ZONE.cervical}.
-       • Hanche : ${TESTS_PAR_ZONE.hanche}.
-       • Genou : ${TESTS_PAR_ZONE.genou}.
-       • Cheville/pied : ${TESTS_PAR_ZONE.chevillePied} ; ainsi que LFH, Molloy, Foot Lift, BESS, Y-Balance, ALTD, RALTD, HEER, ABD-HEER (tests fonctionnels chevilles instables).
-       • Épaule : ${TESTS_PAR_ZONE.epaule}.
-       • Coude / poignet / main : ${TESTS_PAR_ZONE.coudePoignetMain}.
-       • Drainage lymphatique / vasculaire : ${TESTS_PAR_ZONE.drainageVasculaire}.
-       • Vestibulaire : ${TESTS_PAR_ZONE.vestibulaire}.
-       Tout autre test nommé → conserve le nom exact du test verbatim avec son orthographe officielle (Lasègue avec accent grave, Mézières avec accent, McKenzie, Maitland, Mulligan, Bobath, Kabat).
-     ⚠ Format suggéré : « Lasègue droit positif à 60° avec irradiation S1. Lasègue gauche négatif. Slump test positif à droite. FABER bilatéral négatif. »
-
-   - id: "diagnostic", titre: "Synthèse diagnostique"
-     → hypothèse diagnostique principale formulée par le thérapeute, hypothèses différentielles évoquées et écartées, mécanismes lésionnels probables. Pas de pourcentages.
-
-   - id: "projet", titre: "Projet thérapeutique"
-     → objectifs du patient (formulés ou reformulés en SMART si possible), axes de prise en charge (antalgique, mobilité, renforcement, neurodynamique, éducation, reprise activités), techniques envisagées (TMP, MET, exercices, électrothérapie, etc.), fréquence et durée prévues du suivi.
-
-   - id: "conseils", titre: "Conseils au patient"
-     → auto-rééducation à domicile, ergonomie, hygiène posturale, gestion de l'effort, conseils éducatifs spécifiques mentionnés.
-
-4. Chaque "contenu" est un texte narratif professionnel en prose (pas de JSON, pas de markdown, listes à puces uniquement si cliniquement pertinent comme dans "tests").
-5. Si une section n'est PAS DU TOUT abordée dans la transcription, écris uniquement : "Non renseigné lors de cette consultation."
-6. Si une section est abordée même brièvement (y compris en exploration explicitement négative), retranscris cette information — JAMAIS de « Non renseigné » s'il y a eu verbalisation.
-7. Utilise les termes cliniques appropriés (EVN, PSFS, MRC, ROM, etc.) tels que mentionnés.
-8. Ne rajoute AUCUNE information absente de la transcription.
-9. Conserve TOUTES les valeurs numériques (EVN, amplitudes, scores, cotations MRC) telles quelles, dans la section appropriée.
-10. Style : phrases complètes, présent de l'indicatif, 3e personne (ex: "Le patient présente...", "L'examen révèle...").
-11. EXHAUSTIVITÉ — aucun élément clinique de la transcription ne doit être perdu. Si un élément ne rentre pas évidemment dans une section, place-le dans la plus proche sémantiquement (ex: une remarque sur la kinésiophobie → "drapeaux"). Ne le supprime jamais.
-12. AUTOCORRECTIONS — règle critique : la transcription est chronologique. Si le thérapeute revient sur une information précédemment mentionnée et la modifie ou la corrige (formulations typiques : "non en fait", "je me reprends", "plutôt", "finalement", "pardon", "je rectifie", "non c'est plutôt", "je voulais dire", "je me suis trompé"), c'est TOUJOURS la version la plus récente qui prime dans le compte rendu. Ne mentionne jamais l'ancienne version, ne fais aucune référence au changement, écris uniquement la version corrigée comme si elle avait été dite directement. Cela s'applique à TOUS les champs : valeurs numériques (EVN, amplitudes, MRC), tests cliniques, observations, mouvements aggravants/améliorants, diagnostic, etc.`
-
-  const userPrompt = `Zone anatomique : ${zone}
-Mode : ${context === 'seance' ? 'Enregistrement séance complète (thérapeute + patient)' : 'Dictée thérapeute'}
+  const userPrompt = `Zone : ${zone}
+${context === 'seance'
+    ? 'Enregistrement de la consultation entière : praticien et patient parlent, sans distinction des voix.'
+    : 'Dictée du praticien seul.'}
 
 Transcription :
 """
@@ -567,8 +531,7 @@ ${scrubbedTranscription}
 
   let parsed: NarrativeSection[]
   try {
-    const cleaned = raw.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim()
-    parsed = JSON.parse(cleaned)
+    parsed = JSON.parse(raw.match(/\[[\s\S]*\]/)?.[0] ?? raw)
     if (!Array.isArray(parsed)) throw new Error('Expected array')
   } catch (e) {
     throw new Error(`Réponse Claude invalide : ${(e as Error).message.slice(0, 200)}`)

@@ -46,7 +46,7 @@ interface BilanSortieProps {
   /** Callback to navigate to letter generator */
   onGenerateLetter?: (type: 'fin_pec' | 'fin_anticipee') => void
   /** Callback to generate one synthèse field via AI — returns generated text */
-  onGenerateSyntheseField?: (field: SyntheseField) => Promise<string>
+  onGenerateSyntheseField?: (field: SyntheseField, draft: string) => Promise<string>
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -334,12 +334,13 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
 
   const runSyntheseField = async (
     field: SyntheseField,
+    draft: string,
     setter: (v: string) => void,
   ) => {
     if (!onGenerateSyntheseField) return
     setBusySynthese(p => ({ ...p, [field]: true }))
     try {
-      const text = await onGenerateSyntheseField(field)
+      const text = await onGenerateSyntheseField(field, draft)
       if (text) setter(text)
     } finally {
       setBusySynthese(p => ({ ...p, [field]: false }))
@@ -689,7 +690,7 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
                     <span>Résumé de la prise en charge</span>
                     {onGenerateSyntheseField && (
                       <ConfectionButton
-                        onConfect={() => runSyntheseField('resumePEC', setResumePEC)}
+                        onConfect={() => runSyntheseField('resumePEC', resumePEC, setResumePEC)}
                         busy={busySynthese.resumePEC}
                       />
                     )}
@@ -706,7 +707,7 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
                     <span>Résultats obtenus</span>
                     {onGenerateSyntheseField && (
                       <ConfectionButton
-                        onConfect={() => runSyntheseField('resultatsObtenus', setResultatsObtenus)}
+                        onConfect={() => runSyntheseField('resultatsObtenus', resultatsObtenus, setResultatsObtenus)}
                         busy={busySynthese.resultatsObtenus}
                       />
                     )}
@@ -723,7 +724,7 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
                     <span>Facteurs limitants rencontrés</span>
                     {onGenerateSyntheseField && (
                       <ConfectionButton
-                        onConfect={() => runSyntheseField('facteursLimitants', setFacteursLimitants)}
+                        onConfect={() => runSyntheseField('facteursLimitants', facteursLimitants, setFacteursLimitants)}
                         busy={busySynthese.facteursLimitants}
                       />
                     )}

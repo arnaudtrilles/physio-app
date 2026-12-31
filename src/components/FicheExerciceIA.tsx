@@ -3,13 +3,13 @@ import { useState, useRef, useEffect } from 'react'
 import { jsPDF } from 'jspdf'
 import { DictableTextarea } from './VoiceMic'
 import type { FicheExercice, AICallAuditEntry } from '../types'
-import { buildFicheExercicePrompt, roleTitle } from '../utils/clinicalPrompt'
-import type { BilanContext } from '../utils/clinicalPrompt'
+import { buildFicheExercicePrompt, ficheExerciceSystemPrompt } from '../utils/clinicalPrompt'
 import { callClaudeSecure } from '../utils/claudeSecure'
 
 interface FicheExerciceIAProps {
   apiKey: string
-  context: BilanContext
+  patient: { nom: string; prenom: string }
+  zone: string
   patientKey: string
   profession?: string
   cached?: FicheExercice | null
@@ -89,7 +89,7 @@ function MarkdownFiche({ markdown }: { markdown: string }) {
   )
 }
 
-export function FicheExerciceIA({ apiKey, context, patientKey, profession, cached, onAudit, onResult, onBack, onGoToProfile }: FicheExerciceIAProps) {
+export function FicheExerciceIA({ apiKey, patient, zone, patientKey, profession, cached, onAudit, onResult, onBack, onGoToProfile }: FicheExerciceIAProps) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [fiche, setFiche] = useState<FicheExercice | null>(cached ?? null)
@@ -117,54 +117,13 @@ export function FicheExerciceIA({ apiKey, context, patientKey, profession, cache
     setLoading(true)
     setError(null)
     try {
-      const isPhysio = /physio/i.test(profession ?? '')
-      const role = roleTitle(profession)
-      const metier = isPhysio ? 'physiothérapie' : 'kinésithérapie'
-      const titreInterdit = isPhysio ? 'kinésithérapeute' : 'physiothérapeute'
-      const metierInterdit = isPhysio ? 'kinésithérapie' : 'physiothérapie'
-      // DM-pivot (2026-04-30) : assistant rédactionnel, pas expert clinique.
-      // L'IA décrit techniquement les exercices listés par le ${role}. Elle
-      // n'invente rien, ne recommande rien, ne juge rien, ne fait aucune
-      // référence au patient (pathologie, diagnostic, antécédents, âge).
-      const systemPrompt = `Tu es un assistant rédactionnel pour ${role}. Ton rôle est UNIQUEMENT de rédiger la description technique d'exercices que le ${role} a déjà choisis pour son patient. Tu ne crées AUCUN exercice, tu ne recommandes RIEN, tu ne juges RIEN.
-
-Tu vas recevoir dans la balise <exercices_a_decrire> la liste des exercices que le ${role} a sélectionnés. Pour CHACUN des exercices listés, tu rédiges la fiche technique selon la structure ci-dessous, dans l'ordre fourni.
-
-<regles_strictes>
-1. Tu décris UNIQUEMENT les exercices listés. Tu n'en ajoutes pas, tu n'en remplaces pas, tu n'en supprimes pas. Si la formulation d'un exercice est ambiguë, tu le décris selon l'interprétation la plus standard sans proposer d'alternative.
-2. Tu ne fais AUCUNE référence à : pathologie du patient, diagnostic, antécédents, âge, niveau, objectif thérapeutique individuel. Le ${role} a déjà fait ce raisonnement clinique en amont.
-3. Tu n'utilises JAMAIS les formulations « je recommande », « il est conseillé », « selon votre pathologie », « vu votre cas », « adapté à votre situation ». Tu décris l'exercice de façon neutre et générique.
-4. La rubrique « Objectif » décrit l'effet GÉNÉRIQUE du type d'exercice (ex : « renforcer la coiffe des rotateurs »), jamais une cible thérapeutique personnalisée pour le patient.
-5. Français courant mais professionnel. Évite le jargon inaccessible (dis « couché sur le dos » plutôt que « décubitus dorsal »).
-6. Adresse-toi directement au patient (utilise le « vous »). NE COMMENCE PAS par un mot d'encouragement, de félicitations ou de « bravo ». Va directement aux exercices.
-7. Sécurité : chaque exercice doit comporter une limite de douleur générique (ex : « Arrêtez si la douleur dépasse 3/10 »).
-8. VOCABULAIRE PROFESSION — Tu es ${role}. Tu emploies EXCLUSIVEMENT « ${role} » et « ${metier} ». INTERDICTION ABSOLUE des termes « ${titreInterdit} », « ${metierInterdit} », « kiné », « physio ». Aucune exception.
-</regles_strictes>
-
-Voici la structure EXACTE que ta réponse doit suivre en format Markdown :
-
-### Programme d'exercices à domicile
-
----
-
-#### 1. [Reprends le nom de l'exercice donné par le ${role}, formulé proprement]
-- **Objectif :** [Effet générique du type d'exercice, en 1 phrase neutre].
-- **Position de départ :** [Comment bien s'installer].
-- **Mouvement :**
-  > 1. [Étape 1]
-  > 2. [Étape 2]
-- **Dosage :** [Séries] x [Répétitions] — Repos [Temps]. Fréquence : [ex: 1x/jour].
-- **Limite de sécurité :** [Ex: Arrêtez si la douleur dépasse 3/10 ou si vous ressentez des fourmillements].
-
-[Répète la même structure pour chaque exercice listé par le ${role}, dans l'ordre fourni.]`
-
       const markdown = await callClaudeSecure({
         apiKey,
-        systemPrompt,
+        systemPrompt: ficheExerciceSystemPrompt(profession),
         userPrompt: buildFicheExercicePrompt(notesSeance),
         maxOutputTokens: 8192,
         jsonMode: false,
-        patient: { nom: context.patient.nom, prenom: context.patient.prenom, patientKey },
+        patient: { nom: patient.nom, prenom: patient.prenom, patientKey },
         category: 'fiche_exercice',
         onAudit,
       })
@@ -230,7 +189,7 @@ Voici la structure EXACTE que ta réponse doit suivre en format Markdown :
     doc.text(sanitize("FICHE D'EXERCICES A DOMICILE"), ML, 13)
     doc.setFontSize(9)
     doc.setFont('helvetica', 'normal')
-    doc.text(sanitize(`${context.patient.prenom} ${context.patient.nom}  ·  ${context.zone}`), ML, 22)
+    doc.text(sanitize(`${patient.prenom} ${patient.nom}  ·  ${zone}`), ML, 22)
     const dateStr = new Date(fiche!.generatedAt).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })
     doc.text(sanitize(dateStr), W - MR - doc.getTextWidth(sanitize(dateStr)), 22)
     doc.setTextColor(31, 41, 55)
@@ -336,9 +295,7 @@ Voici la structure EXACTE que ta réponse doit suivre en format Markdown :
     return doc
   }
 
-  // Helper : extrait nom/prénom même si context.patient est partiel/manquant
   const safePatientNames = () => {
-    const patient = context.patient ?? {}
     const nom = (patient.nom || 'Anonyme').replace(/\s+/g, '_')
     const prenom = (patient.prenom || '').replace(/\s+/g, '_')
     return { nom, prenom }
@@ -384,7 +341,7 @@ Voici la structure EXACTE que ta réponse doit suivre en format Markdown :
     // Try Web Share API with file (mobile)
     if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
       try {
-        await navigator.share({ title: `Exercices — ${context.zone}`, files: [pdfFile] })
+        await navigator.share({ title: `Exercices — ${zone}`, files: [pdfFile] })
         triggerSharedFeedback()
         return
       } catch { /* user cancelled or not supported */ }
@@ -403,7 +360,7 @@ Voici la structure EXACTE que ta réponse doit suivre en format Markdown :
 
   return (
     <div className="general-info-screen slide-in-left">
-      <ScreenHeader title="Fiche d’exercices" subtitle={`${context.patient.prenom} ${context.patient.nom}, ${context.zone}`} onBack={onBack} />
+      <ScreenHeader title="Fiche d’exercices" subtitle={`${patient.prenom} ${patient.nom}, ${zone}`} onBack={onBack} />
 
       <div className="scroll-area" style={{ paddingBottom: '5.5rem' }}>
 

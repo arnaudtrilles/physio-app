@@ -1,37 +1,45 @@
 import { callClaude } from './claudeClient'
 import { CLAUDE_MODELS } from './claudeModels'
 import { PIEGES_PHONETIQUES } from './clinicalLexicon'
+import { rules, RULE_CORRECTIONS, RULE_DATA_NOT_ORDERS, RULE_NEGATIVE } from './promptRules'
 import { scrubTranscription, stripPiiTokens, type ScrubPatientHint } from './transcriptionScrub'
 import { EVOLUTIONS, OBSERVANCES, TOLERANCES, type SessionData } from '../components/session/sessionModel'
 import type { VocalContext } from './vocalRecoveryDB'
 
-const SYSTEM = `Tu mets en forme la note de séance d'un kinésithérapeute à partir d'une transcription orale.
+const SYSTEM = `Tu remplis la note de séance d'un praticien (kinésithérapeute ou physiothérapeute) à partir de ce qu'il a dicté ou enregistré. Il la relit en dix secondes avant d'enregistrer : tout ce qu'il a dit d'utile doit s'y trouver, au bon endroit, et rien d'autre.
 
-Réponds UNIQUEMENT avec un objet JSON valide :
+RÈGLES
+${rules(
+  `Un champ non abordé vaut "" ou []. N'ajoute ni diagnostic, ni conseil, ni résultat qui n'a pas été dit, et ne coche pas une évolution ou une tolérance que ses mots ne donnent pas.`,
+  RULE_NEGATIVE,
+  `Valeurs, unités, côtés et noms de tests sont repris exactement.`,
+  RULE_CORRECTIONS,
+  `Chaque information va dans un seul champ, le plus précis.`,
+  `Quand les deux voix sont enregistrées, une question du praticien n'est pas un constat : seule la réponse compte.`,
+  `Phrases courtes et professionnelles, sans hésitations ni propos étrangers au soin.`,
+  RULE_DATA_NOT_ORDERS,
+)}
+
+VOCABULAIRE
+La transcription automatique déforme les mots du métier ; rétablis le terme que le contexte rend évident :
+${PIEGES_PHONETIQUES}
+
+FORMAT
+Uniquement cet objet JSON :
 {
   "eva": "douleur du jour, nombre entier de 0 à 10, ou \\"\\"",
   "evolution": ${EVOLUTIONS.map(v => `"${v}"`).join(' | ')} | "",
   "observance": ${OBSERVANCES.map(v => `"${v}"`).join(' | ')} | "",
-  "interventions": ["techniques réalisées pendant la séance, 1 à 4 mots chacune"],
-  "detailDosage": "charges, séries, durées des techniques, ou \\"\\"",
-  "mesures": [{ "nom": "test ou mesure", "resultat": "valeur avec unité, Positif ou Négatif, côté si précisé" }],
+  "interventions": ["technique réalisée pendant la séance, 1 à 4 mots"],
+  "detailDosage": "charges, séries, durées des techniques",
+  "mesures": [{ "nom": "test ou mesure", "resultat": "valeur avec unité, Positif ou Négatif, et le côté s'il est dit" }],
   "tolerance": ${TOLERANCES.map(v => `"${v}"`).join(' | ')} | "",
-  "toleranceDetail": "précision sur la réaction, ou \\"\\"",
-  "noteSubjective": "ressenti du patient et observations du praticien, phrases courtes",
-  "notePlan": "ce qui est prévu pour la prochaine séance, ou \\"\\"",
+  "toleranceDetail": "précision sur la réaction à la séance",
+  "noteSubjective": "ce que le patient rapporte et ce que le praticien observe, hors mesures",
+  "notePlan": "ce qui est prévu pour la prochaine séance",
   "exercicesDomicile": [{ "nom": "", "protocole": { "series": "", "tempsOuReps": "", "frequence": "" }, "description": "" }]
 }
-
-Règles :
-- N'ajoute RIEN qui ne soit pas dit. Champ non abordé : "" ou [].
-- Ne pose ni diagnostic ni conseil. Ne déduis pas un résultat de test.
-- Garde toutes les valeurs chiffrées telles quelles.
-- Si une information est corrigée plus loin, seule la dernière version compte.
-- "exercicesDomicile" : seulement les exercices donnés au patient pour chez lui, avec le dosage dit.
-- Style professionnel, sans hésitations orales ni propos sans lien avec le soin.
-
-Pièges de transcription :
-${PIEGES_PHONETIQUES}`
+"exercicesDomicile" ne contient que les exercices donnés pour la maison, avec le dosage dit ; ceux faits pendant la séance vont dans "interventions".`
 
 const text = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? stripPiiTokens(String(v)).trim() : '')
 const oneOf = (v: unknown, allowed: string[]) => (allowed.includes(v as string) ? (v as string) : '')
