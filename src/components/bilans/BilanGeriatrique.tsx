@@ -20,7 +20,7 @@ import {
   inputStyle, lblStyle, sectionTitleStyle, subTitleStyle,
   type ContratState, type PsfsItem,
 } from './bilanSections'
-import { voiceGuide } from '../voice/voiceGuide'
+import { voiceGuide } from '../voice/guideItems'
 import { useBilanLayout, type BilanSection } from './bilanLayout'
 import { SectionBody, SectionChooser } from './SectionLayout'
 

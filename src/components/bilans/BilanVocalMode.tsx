@@ -16,7 +16,7 @@ import {
 import type { NarrativeReport } from '../../types'
 import { DictableTextarea } from '../VoiceMic'
 import { VoiceGuide } from '../voice/VoiceGuide'
-import type { GuideItem } from '../voice/voiceGuide'
+import type { GuideItem } from '../voice/guideItems'
 import { IconAlertTriangle, IconChevronDown, IconMic, IconPause, IconPlay } from '../../design/icons'
 
 type VocalState =

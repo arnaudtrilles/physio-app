@@ -1,5 +1,5 @@
 import type { NarrativeReport } from '../../types'
-import { voiceGuide } from '../voice/voiceGuide'
+import { voiceGuide } from '../voice/guideItems'
 import { BilanVocalMode } from './BilanVocalMode'
 import { ModeTabs } from './shared'
 import { useState, useImperativeHandle, forwardRef, useMemo } from 'react'

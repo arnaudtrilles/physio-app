@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { heardItems, voiceGuide } from './voiceGuide'
+import { heardItems, voiceGuide } from './guideItems'
 
 describe('pense-bête vocal', () => {
   it('adapte les rappels à la zone et au moment', () => {

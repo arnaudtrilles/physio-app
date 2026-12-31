@@ -18,7 +18,7 @@ import {
   type DouleurState, type RedFlagsState, type YellowFlagsState, type BlueBlackState,
   type ContratState, type PsfsItem,
 } from './bilanSections'
-import { voiceGuide } from '../voice/voiceGuide'
+import { voiceGuide } from '../voice/guideItems'
 import { useBilanLayout, type BilanSection } from './bilanLayout'
 import { SectionBody, SectionChooser } from './SectionLayout'
 

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { IconCheck } from '../../design/icons'
-import { heardItems, type GuideItem } from './voiceGuide'
+import { heardItems, type GuideItem } from './guideItems'
 
 const KEY = 'physio_pense_bete'
 const readShown = () => { try { return localStorage.getItem(KEY) !== 'non' } catch { return true } }

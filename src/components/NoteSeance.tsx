@@ -9,7 +9,7 @@ import {
   BLOCKS, EMPTY_SESSION, EVOLUTIONS, OBSERVANCES, TOLERANCES, addUnique, clearBlock, isBlockFilled, loadBlocks,
   mergeDictation, saveBlocks, suggestTechniques, suggestTests, type BlockId, type SessionData,
 } from './session/sessionModel'
-import { voiceGuide } from './voice/voiceGuide'
+import { voiceGuide } from './voice/guideItems'
 import { structureSession } from '../utils/sessionDictation'
 import { patientKeyToScrubHint } from '../utils/transcriptionScrub'
 import { ConfirmDialog } from '../design/ui'

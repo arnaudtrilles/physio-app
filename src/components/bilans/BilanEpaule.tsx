@@ -9,7 +9,7 @@ import { useQuestionnaires } from './questionnaires/useQuestionnaires'
 import { TestInfoButton } from './testInfo/TestInfoButton'
 import { TestResultInput } from './testInputs'
 import { InfosGeneralesSection } from './InfosGeneralesSection'
-import { voiceGuide } from '../voice/voiceGuide'
+import { voiceGuide } from '../voice/guideItems'
 import { useBilanLayout, type BilanSection } from './bilanLayout'
 import { SectionBody, SectionChooser } from './SectionLayout'
 
