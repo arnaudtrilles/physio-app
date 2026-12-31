@@ -157,6 +157,13 @@ export function contentSections(data: Record<string, unknown> | undefined): Cont
   return general.length ? [{ title: 'Informations générales', fields: general }, ...sections] : sections
 }
 
+/** Drapeaux rouges et contre-indications auxquels le praticien a répondu « Oui », dans l'ordre du formulaire. */
+export function flagsAnsweredYes(data: Record<string, unknown> | undefined): string[] {
+  const common = isObj(data?.troncCommun) && isObj(data.troncCommun.flags) ? data.troncCommun.flags.redFlagItems : undefined
+  return [data?.redFlags, common, data?.contreIndications].filter(isObj)
+    .flatMap(o => visible(o)).filter(([, v]) => v === true || v === 'oui' || (isObj(v) && v.status === 'oui')).map(([k]) => labelOf(k))
+}
+
 export type BilanKind = 'initial' | 'intermediaire' | 'sortie'
 
 /** Un bilan, quel que soit son type, prêt à être mis en page. */

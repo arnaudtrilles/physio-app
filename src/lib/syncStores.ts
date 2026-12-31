@@ -118,7 +118,7 @@ const bilans: SyncStore<BilanRecord> = {
     bilan_type: b.bilanType || null,
     bilan_data: withMeta(
       b.sexe ? { ...(b.bilanData ?? {}), _patientSexe: b.sexe } : b.bilanData,
-      { createdAt: b.createdAt, diagnosticPhysio: b.diagnosticPhysio, compteRendu: b.compteRendu, archivedAt: b.archivedAt },
+      { createdAt: b.createdAt, diagnosticPhysio: b.diagnosticPhysio, compteRendu: b.compteRendu, archivedAt: b.archivedAt, lecture: b.lecture },
     ),
     notes: b.notes || null, silhouette_data: b.silhouetteData || null,
     documents: (b.documents ?? []).map(doc => ({
@@ -151,7 +151,7 @@ const intermediaires: SyncStore<BilanIntermediaireRecord> = {
   toRow: b => ({
     date_bilan: b.dateBilan || null, zone: b.zone || null,
     bilan_type: b.bilanType || null,
-    data: withMeta(b.data, { createdAt: b.createdAt, type: b.type }),
+    data: withMeta(b.data, { createdAt: b.createdAt, type: b.type, lecture: b.lecture }),
     status: b.status || 'complet', notes: b.notes || null,
     analyse_ia: b.analyseIA || null, fiche_exercice: b.ficheExercice || null,
   }),
@@ -169,7 +169,7 @@ const notes: SyncStore<NoteSeanceRecord> = {
   toRow: n => ({
     date_seance: n.dateSeance || null, num_seance: n.numSeance || null,
     zone: n.zone || null, bilan_type: n.bilanType || null,
-    data: withMeta(n.data as unknown as Row, { createdAt: n.createdAt }),
+    data: withMeta(n.data as unknown as Row, { createdAt: n.createdAt, lecture: n.lecture }),
     analyse_ia: n.analyseIA || null, fiche_exercice: n.ficheExercice || null,
   }),
   enrich: (cloud, local, legacy) => (legacy ? { ...cloud, createdAt: cloud.createdAt ?? local.createdAt } : cloud),

@@ -15,7 +15,10 @@ import { ScoreEvolutionChart } from '../ScoreEvolutionChart'
 import { TreatmentBodyChart } from '../TreatmentBodyChart'
 import { ZoneIcon } from '../shared/ZonePicker'
 import { useDatabaseContext, type TreatmentEpisode } from './DatabaseContext'
-import { useDossierActions } from './useDossierActions'
+import { LecturePanel } from './LecturePanel'
+import { useDossierActions, type LectureDoc } from './useDossierActions'
+import { flagsAnsweredYes } from '../../utils/bilanContent'
+import { measureTrends } from '../../utils/measureTrends'
 
 const RECENT_ENTRIES = 6
 
@@ -265,10 +268,31 @@ function QuietActions({ onEdit, onDelete, extra }: { onEdit?: () => void; onDele
   )
 }
 
+/** Lecture du dossier : le résultat, et la tuile qui la lance. */
+function useLecture(doc: LectureDoc) {
+  const { lectureSource, readDossier } = useDossierActions()
+  const [busy, setBusy] = useState(false)
+  const { lecture } = doc.record
+  const data = doc.kind === 'seance' ? undefined : doc.kind === 'bilan' ? doc.record.bilanData : doc.record.data
+  const source = lecture && lectureSource(doc)
+  return {
+    panel: lecture && source && (
+      <LecturePanel lecture={lecture} flags={flagsAnsweredYes(data)} outdated={source.hash !== lecture.sourceHash}
+        trends={doc.kind === 'suivi' ? measureTrends(data, source.baseline) : []} />
+    ),
+    tile: (
+      <Tile icon={<IconSparkles size={21} />} busy={busy} onClick={async () => { setBusy(true); await readDossier(doc); setBusy(false) }}>
+        {lecture ? 'Relire' : 'Lecture du dossier'}
+      </Tile>
+    ),
+  }
+}
+
 function BilanPanel({ record, num }: { record: BilanRecord; num: number }) {
   const { exportBilanFromRecord, exportingRecordId, setDb, setDeletingBilanId, setResumeBilan } = useDatabaseContext()
   const { editBilan, openReport, bilanExercises } = useDossierActions()
   const [title, setTitle] = useState<string | null>(null)
+  const lecture = useLecture({ kind: 'bilan', record })
   const remove = () => setDeletingBilanId(record.id)
 
   if (record.status === 'incomplet') {
@@ -287,7 +311,9 @@ function BilanPanel({ record, num }: { record: BilanRecord; num: number }) {
   }
   return (
     <>
+      {lecture.panel}
       <div className="tiles">
+        {lecture.tile}
         <Tile icon={<IconFileText size={21} />} onClick={() => openReport(record)}>Compte rendu</Tile>
         <Tile icon={<IconBookOpen size={21} />} onClick={() => setResumeBilan({ record, bilanNum: num })}>Résumé</Tile>
         <Tile icon={<IconDumbbell size={21} />} onClick={() => bilanExercises(record)}>Exercices</Tile>
@@ -310,8 +336,9 @@ function BilanPanel({ record, num }: { record: BilanRecord; num: number }) {
 }
 
 function IntermPanel({ rec }: { rec: BilanIntermediaireRecord }) {
-  const { exportingRecordId, openNoteIntermediaire, setDeletingIntermediaireId } = useDatabaseContext()
+  const { exportingRecordId, setDeletingIntermediaireId } = useDatabaseContext()
   const { editInterm, exportInterm, intermExercises } = useDossierActions()
+  const lecture = useLecture({ kind: rec.type === 'sortie' ? 'sortie' : 'suivi', record: rec })
   const remove = () => setDeletingIntermediaireId(rec.id)
 
   if (rec.status === 'incomplet') {
@@ -324,13 +351,10 @@ function IntermPanel({ rec }: { rec: BilanIntermediaireRecord }) {
   }
   return (
     <>
+      {lecture.panel}
       <div className="tiles">
-        {rec.type !== 'sortie' && (
-          <>
-            <Tile icon={<IconSparkles size={21} />} onClick={() => openNoteIntermediaire(rec)}>Note d’analyse</Tile>
-            <Tile icon={<IconDumbbell size={21} />} onClick={() => intermExercises(rec)}>Exercices</Tile>
-          </>
-        )}
+        {lecture.tile}
+        {rec.type !== 'sortie' && <Tile icon={<IconDumbbell size={21} />} onClick={() => intermExercises(rec)}>Exercices</Tile>}
         <Tile icon={<IconDownload size={21} />} busy={exportingRecordId === rec.id} onClick={() => exportInterm(rec)}>Bilan PDF</Tile>
       </div>
       <QuietActions onEdit={() => editInterm(rec)} onDelete={remove} />
@@ -340,10 +364,11 @@ function IntermPanel({ rec }: { rec: BilanIntermediaireRecord }) {
 
 function NotePanel({ note }: { note: NoteSeanceRecord }) {
   const { setDeletingNoteSeanceId } = useDatabaseContext()
-  const { analyseNote, editNote, noteExercises } = useDossierActions()
-  const [analysing, setAnalysing] = useState(false)
+  const { editNote, noteExercises } = useDossierActions()
+  const lecture = useLecture({ kind: 'seance', record: note })
   const d = note.data
-  const ai = note.analyseIA
+  // Analyse d'avant la lecture du dossier : affichée tant qu'elle n'est pas remplacée.
+  const ai = note.lecture ? undefined : note.analyseIA
   const lines: [string, string | undefined][] = [
     ['Évolution', d.evolution],
     ['Traitement', d.interventions?.join(', ')],
@@ -362,6 +387,7 @@ function NotePanel({ note }: { note: NoteSeanceRecord }) {
           <details className="ui-details"><summary>Transcription<IconChevronDown size={17} /></summary><p style={{ whiteSpace: 'pre-wrap' }}>{d.transcription}</p></details>
         )}
       </div>
+      {lecture.panel}
       {ai && (
         <div className="entry-detail entry-ai">
           <h5>Analyse de la séance</h5>
@@ -373,7 +399,7 @@ function NotePanel({ note }: { note: NoteSeanceRecord }) {
         </div>
       )}
       <div className="tiles">
-        <Tile icon={<IconSparkles size={21} />} busy={analysing} onClick={async () => { setAnalysing(true); await analyseNote(note); setAnalysing(false) }}>{ai ? 'Refaire l’analyse' : 'Analyser'}</Tile>
+        {lecture.tile}
         <Tile icon={<IconDumbbell size={21} />} onClick={() => noteExercises(note)}>Exercices</Tile>
       </div>
       <QuietActions onEdit={() => editNote(note)} onDelete={() => setDeletingNoteSeanceId(note.id)} />

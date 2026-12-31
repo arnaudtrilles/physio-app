@@ -264,6 +264,7 @@ export async function downloadAll(userId: string): Promise<CloudSnapshot> {
       diagnosticPhysio: meta.diagnosticPhysio as string | undefined,
       compteRendu: meta.compteRendu as BilanRecord['compteRendu'],
       archivedAt: meta.archivedAt as string | undefined,
+      lecture: meta.lecture as BilanRecord['lecture'],
     }
   })
 
@@ -284,6 +285,7 @@ export async function downloadAll(userId: string): Promise<CloudSnapshot> {
       ficheExercice: b.fiche_exercice as BilanIntermediaireRecord['ficheExercice'] | undefined,
       createdAt: meta.createdAt as string | undefined,
       type: meta.type as BilanIntermediaireRecord['type'],
+      lecture: meta.lecture as BilanIntermediaireRecord['lecture'],
     }
   })
 
@@ -306,6 +308,7 @@ export async function downloadAll(userId: string): Promise<CloudSnapshot> {
       analyseIA: n.analyse_ia as NoteSeanceRecord['analyseIA'] | undefined,
       ficheExercice: n.fiche_exercice as NoteSeanceRecord['ficheExercice'] | undefined,
       createdAt: meta.createdAt as string | undefined,
+      lecture: meta.lecture as NoteSeanceRecord['lecture'],
     }
   })
 

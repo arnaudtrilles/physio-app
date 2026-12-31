@@ -350,7 +350,7 @@ export function BilanEvolutionIA({ apiKey, context, patientKey, profession, onAu
                       <polyline points="20 6 9 17 4 12"/>
                     </svg>
                   </div>
-                  <h4 style={{ color: 'var(--success)' }}>Points forts</h4>
+                  <h4 style={{ color: 'var(--success)' }}>Ce qui a progressé</h4>
                 </div>
                 <div className="ai-section-body">
                   {evolution.pointsForts.map((p, i) => (
@@ -373,7 +373,7 @@ export function BilanEvolutionIA({ apiKey, context, patientKey, profession, onAu
                       <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
                     </svg>
                   </div>
-                  <h4 style={{ color: 'var(--interm)' }}>Points de vigilance</h4>
+                  <h4 style={{ color: 'var(--interm)' }}>Ce qui n’a pas progressé</h4>
                 </div>
                 <div className="ai-section-body">
                   {evolution.pointsVigilance.map((p, i) => (

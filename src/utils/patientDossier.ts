@@ -95,10 +95,11 @@ export function buildPatientDossier({ bilans, intermediaires, notes, closedAntec
     out.push(block(`Bilan initial du ${b.dateBilan}, ${b.customLabel || b.zone || 'zone non précisée'}`, [...head, bilanText(b.bilanData)].filter(Boolean).join('\n')))
   }
 
+  const baseline = byDate(bilans, r => r.dateBilan)[0]?.bilanData
   for (const r of byDate(intermediaires, i => i.dateBilan)) {
     const kind = r.type === 'sortie' ? 'Bilan de sortie' : 'Bilan intermédiaire'
     out.push(block(`${kind} du ${r.dateBilan}, ${r.zone || 'zone non précisée'}`, [
-      has(r.notes) ? `- Notes du praticien : ${r.notes.trim()}` : '', bilanText(r.data),
+      has(r.notes) ? `- Notes du praticien : ${r.notes.trim()}` : '', bilanText(r.data, BILAN_LIMIT, r.type === 'sortie' ? undefined : baseline),
     ].filter(Boolean).join('\n')))
   }
 

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { BilanRecord, LetterFormData, NoteSeanceRecord } from '../types'
 import { buildPDFReportPrompt, buildSortiePDFPrompt, numberSections, pdfBilanSystemPrompt } from '../lib/pdfReportPrompts'
-import { buildAnalyseSeancePrompt } from './analyseSeancePrompt'
+import { lectureSystemPrompt } from './lecture'
 import {
   anonymizePatientData, buildEvolutionPrompt, evolutionSystemPrompt, exercicesDicteesSystemPrompt,
-  ficheExerciceSystemPrompt, intermediaireSystemPrompt,
+  ficheExerciceSystemPrompt,
 } from './clinicalPrompt'
 import { buildLetterPrompt, tidyLetter } from './letterPrompts'
 import { buildPatientDossier, splitDictation } from './patientDossier'
@@ -28,8 +28,8 @@ const dossier = buildPatientDossier({ bilans: [bilan], intermediaires: [], notes
 describe('consignes communes', () => {
   const systems = (profession: string) => [
     pdfBilanSystemPrompt('initial', profession), pdfBilanSystemPrompt('intermediaire', profession), pdfBilanSystemPrompt('sortie', profession),
-    evolutionSystemPrompt(profession), intermediaireSystemPrompt(profession), ficheExerciceSystemPrompt(profession), exercicesDicteesSystemPrompt(profession),
-    buildAnalyseSeancePrompt({ note, dossier, zone: 'Épaule', sexe: 'masculin', profession }).system,
+    evolutionSystemPrompt(profession), ficheExerciceSystemPrompt(profession), exercicesDicteesSystemPrompt(profession),
+    ...(['bilan', 'suivi', 'sortie', 'seance'] as const).map(k => lectureSystemPrompt(k, profession)),
     buildSynthesePrompt('resumePEC', { dossier, current: '', sexe: 'masculin', profession }).system,
     buildLetterPrompt('fin_pec', { civilitePatient: 'Mme' } as unknown as LetterFormData, profession).system,
   ]

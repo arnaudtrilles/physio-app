@@ -61,15 +61,6 @@ export const bilanRecordSchema = z.object({
   }).optional(),
 })
 
-// ── Claude mini-analyse response ───────────────────────────────────────────
-export const analyseSeanceMiniSchema = z.object({
-  resume: z.string(),
-  evolution: z.string().optional().default(''),
-  vigilance: z.array(z.string()).optional().default([]),
-  focus: z.string().optional().default(''),
-  conseil: z.string().optional().default(''),
-})
-
 // ── Backup import validation ───────────────────────────────────────────────
 // Données de santé importées d'un fichier utilisateur → on valide AU MINIMUM
 // les champs d'identité par lesquels l'app indexe/dédoublonne (id, patientKey).

@@ -103,6 +103,7 @@ export interface BilanRecord {
   ficheExercice?: FicheExercice
   /** Diagnostic en physiothérapie/kinésithérapie saisi par le thérapeute (champ libre, optionnel). */
   diagnosticPhysio?: string
+  lecture?: Lecture
   /** Compte rendu rédactionnel auto-généré au save du bilan — reformulation des données saisies, sans inférence clinique. */
   compteRendu?: CompteRendu
   /** Erreur dernière tentative de génération du compte rendu (pour retry à la demande). */
@@ -252,7 +253,9 @@ export interface BilanIntermediaireRecord {
   data?: Record<string, unknown>
   status?: 'incomplet' | 'complet'
   notes?: string
+  /** Ancienne note, conservée mais plus produite. */
   analyseIA?: AnalyseIAIntermediaire
+  lecture?: Lecture
   ficheExercice?: FicheExercice
   /** 'sortie' = bilan de fin de PEC, sinon bilan intermédiaire classique */
   type?: 'intermediaire' | 'sortie'
@@ -260,6 +263,21 @@ export interface BilanIntermediaireRecord {
    *  (la synchro est un full-replace ; cf. treatmentEpisodes). La date clinique
    *  (dateBilan/dateSeance/datePrescription) reste le signal DURABLE d'épisode. */
   createdAt?: string
+}
+
+/** Relecture du dossier par l'IA : faits rapprochés et questions, sans conclusion clinique. */
+export interface LectureFact { texte: string; source: string }
+export interface Lecture {
+  generatedAt: string
+  /** Empreinte du dossier lu, pour signaler qu'il a changé depuis. */
+  sourceHash: string
+  essentiel: string
+  regards: { titre: string; faits: LectureFact[] }[]
+  ecarts: { faits: LectureFact[] }[]
+  suites: { fait: string; suite: string; source: string }[]
+  suspens: LectureFact[]
+  patient: LectureFact[]
+  questions: string[]
 }
 
 export interface AnalyseSeanceMini {
@@ -306,7 +324,9 @@ export interface NoteSeanceRecord {
     /** Texte intégral d'une séance dictée ou enregistrée. L'audio n'est pas conservé. */
     transcription?: string
   }
+  /** Ancienne analyse, conservée mais plus produite. */
   analyseIA?: AnalyseSeanceMini
+  lecture?: Lecture
   ficheExercice?: FicheExercice
   /** Indice de précision LOCAL (ISO, sub-jour) posé à la création — NON synchronisé
    *  (la synchro est un full-replace ; cf. treatmentEpisodes). La date clinique
@@ -503,11 +523,12 @@ export type AICallCategory =
   | 'bilan_analyse'           // synthèse d'un champ du compte rendu (App.onGenerateSyntheseField)
   | 'bilan_analyse_refine'    // legacy — ancien moteur d'analyse DM retiré, conservé pour l'historique d'audit
   | 'bilan_evolution'         // BilanEvolutionIA
-  | 'bilan_intermediaire'     // BilanNoteIntermediaire
+  | 'lecture'                 // Lecture du dossier (bilans et séances)
+  | 'bilan_intermediaire'     // ancienne note intermédiaire, pour l'historique d'audit
   | 'fiche_exercice'          // FicheExerciceIA
   | 'pdf_bilan'               // Export PDF avec mise au propre IA
   | 'pdf_analyse'             // Export PDF depuis la page Analyse
-  | 'note_seance_mini'        // Mini-analyse de note de séance
+  | 'note_seance_mini'        // ancienne analyse de séance, pour l'historique d'audit
   | 'api_key_test'            // Ping de test de clé API
   | 'compte_rendu'            // BilanCompteRendu — auto-généré au save (scribe rédactionnel)
   | 'bilan_chat'              // BilanChatBubble — Q&A thérapeute ↔ IA avec contexte bilan

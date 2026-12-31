@@ -1,13 +1,18 @@
 import type { BilanIntermediaireRecord, BilanRecord, BilanType, NoteSeanceRecord } from '../../types'
 import { pk } from '../../lib/syncEngine'
 import { DEFAULT_ZONE_FOR_BILAN, getBilanType } from '../../utils/bilanRouter'
-import { buildAnalyseSeancePrompt } from '../../utils/analyseSeancePrompt'
+import { LECTURE_VERSION, lectureSystemPrompt, lectureUserPrompt, parseLecture } from '../../utils/lecture'
+import { hashInputs } from '../../utils/pdfCache'
 import { buildPatientDossier } from '../../utils/patientDossier'
 import { parseFrDate } from '../../utils/parseFrDate'
 import { callClaudeSecure } from '../../utils/claudeSecure'
 import { ZONE_NAMES } from '../../utils/patientOverview'
-import { analyseSeanceMiniSchema } from '../../utils/validation'
 import { useDatabaseContext } from './DatabaseContext'
+
+export type LectureDoc =
+  | { kind: 'bilan'; record: BilanRecord }
+  | { kind: 'suivi' | 'sortie'; record: BilanIntermediaireRecord }
+  | { kind: 'seance'; record: NoteSeanceRecord }
 
 type Identity = { nom: string; prenom: string; dateNaissance: string }
 
@@ -15,7 +20,7 @@ type Identity = { nom: string; prenom: string; dateNaissance: string }
 export function useDossierActions() {
   const {
     apiKey, db, dbIntermediaires, dbNotes, getPatientSexe, profession,
-    exportBilanFromRecord, recordAIAudit, showToast, stripMd,
+    exportBilanFromRecord, recordAIAudit, showToast, setDb, setDbIntermediaires,
     setBilanDocuments, setBilanIntermediaireZone, setBilanNotes, setBilanZoneBackStep, setCurrentBilanDataOverride,
     setCurrentBilanId, setCurrentBilanIntermediaireData, setCurrentBilanIntermediaireId, setCurrentNoteSeanceData,
     setCurrentNoteSeanceId, setDbNotes, setDiagnosticPhysio, setEvolutionZoneType, setFicheBackStep,
@@ -31,6 +36,30 @@ export function useDossierActions() {
     setSelectedBodyZone(record.zone ?? null)
     setCurrentBilanId(record.id)
     setCurrentBilanDataOverride(record.bilanData ?? null)
+  }
+
+  const lectureSource = (doc: LectureDoc) => {
+    const { record } = doc
+    const zone = record.bilanType ?? getBilanType(record.zone ?? '')
+    const key = pk(record.nom || 'Anonyme', record.prenom || '')
+    const day = parseFrDate(doc.kind === 'seance' ? doc.record.dateSeance : doc.record.dateBilan)
+    const read = (r: { id: number; nom: string; prenom: string; bilanType?: BilanType; zone?: string }, date: string) => {
+      const gap = parseFrDate(date) - day
+      return pk(r.nom || 'Anonyme', r.prenom || '') === key && (r.bilanType ?? getBilanType(r.zone ?? '')) === zone
+        && (gap < 0 || (gap === 0 && r.id <= record.id))
+    }
+    const bilans = db.filter(r => read(r, r.dateBilan))
+    const user = lectureUserPrompt({
+      target: doc.kind === 'seance' ? `séance n°${doc.record.numSeance} du ${doc.record.dateSeance}`
+        : `${doc.kind === 'bilan' ? 'bilan initial' : doc.kind === 'sortie' ? 'bilan de sortie' : 'bilan intermédiaire'} du ${doc.record.dateBilan}`,
+      dossier: buildPatientDossier({
+        bilans, intermediaires: dbIntermediaires.filter(r => read(r, r.dateBilan)), notes: dbNotes.filter(n => read(n, n.dateSeance)),
+      }),
+      zone: ZONE_NAMES[zone] ?? zone,
+      sexe: getPatientSexe(key),
+    })
+    const baseline = [...bilans].sort((a, b) => parseFrDate(a.dateBilan) - parseFrDate(b.dateBilan) || a.id - b.id)[0]?.bilanData
+    return { user, hash: hashInputs([LECTURE_VERSION, user]), baseline }
   }
 
   return {
@@ -108,43 +137,30 @@ export function useDossierActions() {
       setFicheBackStep('database')
       setStep('fiche_exercice')
     },
-    analyseNote: async (note: NoteSeanceRecord) => {
-      const zt = note.bilanType ?? getBilanType(note.zone ?? '')
-      if (!apiKey) { showToast('L’analyse n’est pas disponible pour le moment.', 'error'); return }
-      showToast('Analyse en cours…', 'info')
+    /** Ce que la lecture reçoit : le dossier de la zone jusqu'au document lu, inclus. */
+    lectureSource,
+    readDossier: async (doc: LectureDoc) => {
+      if (!apiKey) { showToast('La lecture n’est pas disponible pour le moment.', 'error'); return }
+      showToast('Lecture du dossier en cours…', 'info')
+      const { record } = doc
       try {
-        const patKey = note.patientKey
-        const sameZone = (r: { bilanType?: BilanType; zone?: string }) => (r.bilanType ?? getBilanType(r.zone ?? '')) === zt
-        const before = (date: string, id: number) => {
-          const gap = parseFrDate(date) - parseFrDate(note.dateSeance)
-          return gap < 0 || (gap === 0 && id < note.id)
-        }
-        const { system, user } = buildAnalyseSeancePrompt({
-          note,
-          dossier: buildPatientDossier({
-            bilans: db.filter(r => pk(r.nom || '', r.prenom || '') === patKey && sameZone(r) && before(r.dateBilan, r.id)),
-            intermediaires: dbIntermediaires.filter(r => r.patientKey === patKey && sameZone(r) && before(r.dateBilan, r.id)),
-            notes: dbNotes.filter(n => n.patientKey === patKey && sameZone(n) && before(n.dateSeance, n.id)),
-          }),
-          zone: ZONE_NAMES[zt] ?? zt,
-          sexe: getPatientSexe(patKey),
-          profession,
-        })
+        const { user, hash } = lectureSource(doc)
         const raw = await callClaudeSecure({
-          apiKey,
-          systemPrompt: system,
-          userPrompt: user,
-          maxOutputTokens: 2048,
-          jsonMode: true,
-          patient: { nom: note.nom, prenom: note.prenom, patientKey: note.patientKey },
-          category: 'note_seance_mini',
-          onAudit: recordAIAudit,
+          apiKey, systemPrompt: lectureSystemPrompt(doc.kind, profession), userPrompt: user,
+          maxOutputTokens: 4096, jsonMode: true,
+          patient: { nom: record.nom, prenom: record.prenom, patientKey: pk(record.nom, record.prenom) },
+          category: 'lecture', onAudit: recordAIAudit,
         })
-        const parsed = analyseSeanceMiniSchema.parse(JSON.parse(raw.match(/\{[\s\S]*\}/)?.[0] ?? raw))
-        const mini = { generatedAt: new Date().toISOString(), resume: stripMd(parsed.resume), evolution: stripMd(parsed.evolution), vigilance: parsed.vigilance.map(stripMd), focus: stripMd(parsed.focus), conseil: stripMd(parsed.conseil ?? '') }
-        setDbNotes(prev => prev.map(n => n.id === note.id ? { ...n, analyseIA: mini } : n))
-        showToast('Analyse générée', 'success')
-      } catch { showToast('L’analyse a échoué. Réessayez dans un instant.', 'error') }
+        const lecture = parseLecture(raw, user, hash)
+        if (!lecture) throw new Error('lecture vide')
+        // Le nom a été masqué avant l'envoi : le prénom ne revient qu'ici, sur l'appareil.
+        const named = JSON.parse(JSON.stringify(lecture).replaceAll('[PATIENT]', JSON.stringify(record.prenom || 'le patient').slice(1, -1))) as typeof lecture
+        const save = <T extends { id: number }>(prev: T[]) => prev.map(r => (r.id === record.id ? { ...r, lecture: named } : r))
+        if (doc.kind === 'bilan') setDb(save)
+        else if (doc.kind === 'seance') setDbNotes(save)
+        else setDbIntermediaires(save)
+        showToast('Lecture prête', 'success')
+      } catch { showToast('La lecture a échoué. Réessayez dans un instant.', 'error') }
     },
   }
 }

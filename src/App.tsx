@@ -27,7 +27,6 @@ import type { BilanIntermediaireGeriatriqueHandle } from './components/bilans/Bi
 const BilanCompteRendu = lazy(() => import('./components/BilanCompteRendu').then(m => ({ default: m.BilanCompteRendu })))
 const BilanChatBubble = lazy(() => import('./components/BilanChatBubble').then(m => ({ default: m.BilanChatBubble })))
 import { generateCompteRendu, isCompteRenduStale } from './utils/compteRendu'
-const BilanNoteIntermediaire = lazy(() => import('./components/BilanNoteIntermediaire').then(m => ({ default: m.BilanNoteIntermediaire })))
 const BilanEvolutionIA = lazy(() => import('./components/BilanEvolutionIA').then(m => ({ default: m.BilanEvolutionIA })))
 const LetterGenerator = lazy(() => import('./components/letters/LetterGenerator').then(m => ({ default: m.LetterGenerator })))
 import { generatePDF } from './utils/pdfGenerator'
@@ -37,7 +36,6 @@ import { computeAge } from './utils/age'
 import { hashInputs, documentFingerprint, getCachedBilanPDF, setCachedBilanPDF, getCachedAnalysePDF, setCachedAnalysePDF } from './utils/pdfCache'
 import { buildVerbalConsentDoc } from './utils/pdfPersistence'
 import type { PatientDocumentSource } from './types'
-import type { BilanIntermediaireEntry } from './utils/clinicalPrompt'
 import type { BilanRecord, BilanIntermediaireRecord, NoteSeanceRecord, SmartObjectif, ExerciceBankEntry, ProfileData, FicheExercice, BilanDocument, PatientDocument, PatientPrescription, LetterRecord, LetterAuditEntry, AICallAuditEntry, ClosedTreatment, BilanType, PrescriptionDocument } from './types'
 import { callClaudeSecure, UnmaskedDocumentsError } from './utils/claudeSecure'
 import { parseExercicesFromMarkdown, addExercicesToBank } from './utils/parseExercices'
@@ -117,7 +115,7 @@ import './App.css'
 import './design/ui.css'
 import { phCapture, phIdentify, phReset, phOptIn, phOptOut, phIsOptedIn } from './lib/posthog'
 
-type Step = 'dashboard' | 'database' | 'profile' | 'settings' | 'pricing' | 'identity' | 'consent' | 'bilan_zone' | 'bilan_intermediaire' | 'note_intermediaire' | 'note_seance' | 'pdf_preview' | 'analyse_ia' | 'evolution_ia' | 'fiche_exercice' | 'letter' | 'bilan_sortie'
+type Step = 'dashboard' | 'database' | 'profile' | 'settings' | 'pricing' | 'identity' | 'consent' | 'bilan_zone' | 'bilan_intermediaire' | 'note_seance' | 'pdf_preview' | 'analyse_ia' | 'evolution_ia' | 'fiche_exercice' | 'letter' | 'bilan_sortie'
 
 
 class ErrorBoundary extends Component<{ children: ReactNode; onReset?: () => void }, { error: Error | null }> {
@@ -428,8 +426,6 @@ function App() {
   const [currentBilanIntermediaireData, setCurrentBilanIntermediaireData] = useState<Record<string, unknown> | null>(null)
   const [bilanIntermediaireZone, setBilanIntermediaireZone] = useState<string | null>(null)
   const [deletingIntermediaireId, setDeletingIntermediaireId] = useState<number | null>(null)
-  const [currentIntermediaireForNote, setCurrentIntermediaireForNote] = useState<BilanIntermediaireRecord | null>(null)
-  const [currentIntermediaireHistorique, setCurrentIntermediaireHistorique] = useState<BilanIntermediaireEntry[]>([])
   const [currentNoteSeanceId, setCurrentNoteSeanceId] = useState<number | null>(null)
   const [currentNoteSeanceData, setCurrentNoteSeanceData] = useState<NoteSeanceData | null>(null)
   const [noteSeanceZone, setNoteSeanceZone] = useState<string | null>(null)
@@ -860,27 +856,6 @@ function App() {
     setSelectedPatient(patKey)
     setStep('database')
     showToast('Séance enregistrée', 'success')
-  }
-
-  const openNoteIntermediaire = (rec: BilanIntermediaireRecord) => {
-    const patKey = rec.patientKey
-    const bilanType = rec.bilanType ?? getBilanType(rec.zone ?? '')
-    const initiaux = db
-      .filter(r => pk(r.nom || 'Anonyme', r.prenom || '') === patKey)
-      .filter(r => (r.bilanType ?? getBilanType(r.zone ?? '')) === bilanType)
-      .sort((a, b) => a.id - b.id)
-    const interms = dbIntermediaires
-      .filter(r => r.patientKey === patKey && (r.bilanType ?? getBilanType(r.zone ?? '')) === bilanType)
-      .filter(r => r.id !== rec.id)
-      .sort((a, b) => a.id - b.id)
-    const historique: BilanIntermediaireEntry[] = [
-      ...initiaux.map((r, i) => ({ type: 'initial' as const, num: i + 1, date: r.dateBilan, evn: r.evn ?? null, bilanData: r.bilanData ?? {}, ficheExercice: r.ficheExercice })),
-      ...interms.map((r, i) => ({ type: 'intermediaire' as const, num: i + 1, date: r.dateBilan, evn: null, bilanData: r.data ?? {}, ficheExercice: r.ficheExercice })),
-    ]
-    setFormData(prev => ({ ...prev, nom: rec.nom, prenom: rec.prenom, dateNaissance: rec.dateNaissance }))
-    setCurrentIntermediaireForNote(rec)
-    setCurrentIntermediaireHistorique(historique)
-    setStep('note_intermediaire')
   }
 
   const getPatientBilans = (key: string) =>
@@ -1901,6 +1876,7 @@ function App() {
           setCurrentNoteSeanceId,
           setDb,
           setDbNotes,
+          setDbIntermediaires,
           setDbObjectifs,
           setDbPatientDocs,
           setDbPrescriptions,
@@ -1948,7 +1924,6 @@ function App() {
           isPrescriptionCurrent,
           isTreatmentClosed,
           isZoneCollapsed,
-          openNoteIntermediaire,
           parseFrDate,
           recordAIAudit,
           reopenTreatment,
@@ -2685,18 +2660,12 @@ function App() {
               // pointsForts / pointsVigilance : vraies puces (pas de format hybride
               // "intro : item1 ; item2 ; item3." qui mélange prose et liste).
               if (evolution.pointsForts.length) {
-                const intro = evolution.pointsForts.length > 1
-                  ? 'Plusieurs éléments favorables sont à souligner :'
-                  : 'Un élément favorable est à souligner :'
-                md.push(intro)
+                md.push('Ce qui a progressé :')
                 evolution.pointsForts.forEach(pt => md.push(`- ${pt.replace(/\.$/, '')}.`))
                 md.push('')
               }
               if (evolution.pointsVigilance.length) {
-                const intro = evolution.pointsVigilance.length > 1
-                  ? 'Plusieurs points de vigilance sont à noter :'
-                  : 'Un point de vigilance est à noter :'
-                md.push(intro)
+                md.push('Ce qui n’a pas progressé :')
                 evolution.pointsVigilance.forEach(pt => md.push(`- ${pt.replace(/\.$/, '')}.`))
                 md.push('')
               }
@@ -2798,53 +2767,6 @@ function App() {
           </div>
         )
       })()}
-
-      {/* ── Note diagnostique intermédiaire step ─────────────────────────────── */}
-      {step === 'note_intermediaire' && currentIntermediaireForNote && (
-        <Suspense fallback={<LazyFallback />}>
-        <BilanNoteIntermediaire
-          apiKey={apiKey}
-          patient={{ nom: formData.nom, prenom: formData.prenom, dateNaissance: formData.dateNaissance, sexe: getPatientSexe(currentIntermediaireForNote.patientKey) }}
-          patientKey={currentIntermediaireForNote.patientKey}
-          profession={profile.profession}
-          onAudit={recordAIAudit}
-          zone={currentIntermediaireForNote.zone ?? ''}
-          bilanType={currentIntermediaireForNote.bilanType ?? getBilanType(currentIntermediaireForNote.zone ?? '')}
-          intermData={currentIntermediaireForNote.data ?? {}}
-          notes={currentIntermediaireForNote.notes}
-          historique={currentIntermediaireHistorique}
-          closedAntecedents={getClosedAntecedents(currentIntermediaireForNote.patientKey, currentIntermediaireForNote.bilanType ?? getBilanType(currentIntermediaireForNote.zone ?? ''))}
-          seances={(() => {
-            const patKey = currentIntermediaireForNote.patientKey
-            const bt = currentIntermediaireForNote.bilanType ?? getBilanType(currentIntermediaireForNote.zone ?? '')
-            return dbNotes
-              .filter(n => n.patientKey === patKey && (n.bilanType ?? getBilanType(n.zone ?? '')) === bt)
-              .sort((a, b) => a.id - b.id)
-              .map(n => ({
-                date: n.dateSeance, numSeance: n.numSeance, eva: n.data.eva, observance: n.data.observance,
-                evolution: n.data.evolution, interventions: n.data.interventions, detailDosage: n.data.detailDosage,
-                tolerance: n.data.tolerance, toleranceDetail: n.data.toleranceDetail, prochaineEtape: n.data.prochaineEtape,
-                notePlan: n.data.notePlan, noteSubjective: n.data.noteSubjective, mesures: n.data.mesures,
-              }))
-          })()}
-          cached={currentIntermediaireForNote.analyseIA ?? null}
-          onResult={(analyse) => {
-            setDbIntermediaires(prev => prev.map(r =>
-              r.id === currentIntermediaireForNote.id ? { ...r, analyseIA: analyse } : r
-            ))
-            setCurrentIntermediaireForNote(prev => prev ? { ...prev, analyseIA: analyse } : prev)
-            showToast('Point d’étape rédigé', 'success')
-          }}
-          onBack={() => setStep('database')}
-          onGoToProfile={() => setStep('profile')}
-          onFicheExercice={() => {
-            if (!requirePlan('fiche_exercices')) return
-            setFicheBackStep('database')
-            setStep('fiche_exercice')
-          }}
-        />
-        </Suspense>
-      )}
 
       {/* ── PDF Preview step ──────────────────────────────────────────────────── */}
       {step === 'pdf_preview' && (

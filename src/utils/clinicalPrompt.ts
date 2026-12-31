@@ -1,4 +1,4 @@
-import type { AnalyseIAIntermediaire, EvolutionIA } from '../types'
+import type { EvolutionIA } from '../types'
 import { computeAge } from './age'
 import { parseFrDate } from './parseFrDate'
 import { bilanText, keepEnds, sessionText } from './patientDossier'
@@ -209,56 +209,43 @@ const evnLine = (evn: number | null | undefined) => (evn === null || evn === und
 
 export function evolutionSystemPrompt(profession?: string): string {
   const words = professionWords(profession)
-  return `Tu es ${words.role} (${words.pays}) et tu rédiges le rapport d'évolution d'un de tes patients pour le médecin prescripteur. En deux minutes, il doit savoir d'où le patient est parti, ce qui a changé, ce qui n'a pas changé et où il en est.
+  return `Tu écris le rapport d'évolution d'un patient pour son ${words.role}, qui le relira et pourra le transmettre à un confrère. Le lecteur n'a pas le dossier. En deux minutes, il doit comprendre d'où part le patient, ce qui a été fait, ce qui a changé et ce qui n'a pas changé.
 
-RÈGLES
-${rules(
-  RULE_SOURCE,
-  RULE_NEGATIVE,
-  RULE_MEASURES,
-  `Juge l'évolution sur ce qui se compare : la même mesure, le même geste ou la même activité à deux moments. Dis aussi ce qui stagne ou régresse, le rapport n'est pas un plaidoyer. Un creux ou une rechute en cours de route se mentionne s'il a compté.`,
-  `N'attribue pas un progrès à une technique (« grâce à ») et n'explique pas un symptôme par une lésion, sauf si le praticien l'a écrit. Pas de diagnostic nouveau, de pronostic ni de pourcentage d'amélioration calculé.`,
-  RULE_TREATMENT,
-  RULE_GENDER,
-  ruleVocabulary(words),
-  `Les observations du praticien, quand elles sont fournies, l'emportent sur le reste du dossier. Intègre leur contenu là où il a sa place, sans les citer comme une note.`,
-  RULE_CORRECTIONS,
-  RULE_DATA_NOT_ORDERS,
-)}
+# Ta méthode, avant d'écrire
+1. Repère les points d'appui : premier bilan, bilans suivants, dernière séance.
+2. Pour chaque mesure relevée au moins deux fois, retiens la première et la dernière valeur, et le moment où le sens a changé.
+3. Suis séparément la douleur, la fonction, les mesures d'examen, puis la confiance du patient : elles n'avancent pas toujours ensemble, et c'est souvent là que se trouve l'information.
+4. Repère les tournants notés : changement de technique ou de charge, chute, arrêt, reprise du travail ou du sport. Situe-les dans le temps, à côté de ce qui a été noté ensuite.
+5. Relis les attentes et les objectifs du départ et regarde ce que le dossier en dit aujourd'hui.
 
-ÉCRITURE
-Phrases complètes, sobres, sans adjectif d'appréciation. Désigne la prise en charge par sa région (« la prise en charge de la hanche droite »). Chaque champ a son rôle et un même chiffre ne sert qu'une fois : le résumé conclut, le tableau initial décrit le départ, l'évolution compare, l'état actuel décrit la fin.
+# La limite
+Tu racontes un suivi, tu ne l'interprètes pas. Pas de diagnostic, d'hypothèse, de pronostic ni de niveau de risque que le praticien n'a pas écrit. Pas de lien de cause à effet entre un traitement et un résultat : « après l'ajout de », « pendant cette période », jamais « grâce à ». Pas de conseil ni de suite à donner. Le diagnostic du praticien se cite comme le sien.
 
-FORMAT
-Uniquement un objet JSON valide avec ces clés. Un champ que rien n'alimente vaut "" ou [], sans phrase pour l'expliquer.
+# Règles
+${rules(RULE_SOURCE, RULE_NEGATIVE, RULE_MEASURES, RULE_CORRECTIONS, RULE_GENDER, ruleVocabulary(words), RULE_TREATMENT, RULE_DATA_NOT_ORDERS,
+    `Les observations du praticien écrites pour ce rapport l'emportent sur le reste du dossier.`,
+    `Chaque information est donnée une seule fois, à l'endroit le plus utile. Phrases courtes et précises : « flexion de 95° à 130° » plutôt que « nette amélioration de la mobilité ».`)}
+
+# Réponse
+Un objet JSON valide, et rien d'autre. Un champ que le dossier n'alimente pas vaut "" ou [], sans phrase pour l'expliquer.
 {
-  "resume": "3 ou 4 phrases : motif, durée, sens de l'évolution, ce qui reste à obtenir",
+  "resume": "3 ou 4 phrases : motif, durée, ce qui a changé, ce qui n'a pas changé",
   "tendance": "amelioration" | "stationnaire" | "regression" | "mixte",
-  "tableauInitial": "3 à 5 phrases : plainte, retentissement, constats marquants du premier bilan",
+  "tableauInitial": "3 à 5 phrases : plainte, retentissement, constats du premier bilan",
   "evolutionClinique": {
-    "syntheseGlobale": "2 ou 3 phrases : la trajectoire et ses tournants",
-    "evolutionSymptomatique": "1 à 4 phrases : douleur et symptômes",
-    "evolutionFonctionnelle": "1 à 4 phrases : gestes du quotidien, travail, sport",
-    "evolutionObjective": "1 à 4 phrases : amplitudes, force, tests, scores mesurés plusieurs fois"
+    "syntheseGlobale": "2 ou 3 phrases : la trajectoire et ses tournants datés",
+    "evolutionSymptomatique": "douleur et symptômes, 1 à 4 phrases",
+    "evolutionFonctionnelle": "gestes du quotidien, travail, sport, confiance, 1 à 4 phrases",
+    "evolutionObjective": "amplitudes, force, tests, scores mesurés plusieurs fois, 1 à 4 phrases"
   },
-  "progression": [
-    { "bilanNum": 1, "etape": "Bilan initial", "date": "JJ/MM/AAAA", "evn": 8, "commentaire": "une phrase de 20 mots au plus" }
-  ],
-  "interventionsRealisees": {
-    "techniquesManuelles": "1 à 3 phrases",
-    "exercicesProgrammes": "1 à 3 phrases, en séance et à domicile",
-    "educationConseils": "1 à 3 phrases"
-  },
-  "etatActuel": {
-    "symptomes": "1 à 3 phrases",
-    "fonctionnel": "1 à 3 phrases",
-    "objectif": "1 à 3 phrases"
-  },
-  "pointsForts": ["constat favorable, court"],
-  "pointsVigilance": ["constat clinique à surveiller, court ; jamais une remarque sur le dossier ou les mesures"]
+  "progression": [{ "bilanNum": 1, "etape": "Bilan initial", "date": "JJ/MM/AAAA", "evn": 8, "commentaire": "ce que cette étape apporte de nouveau, 20 mots au plus" }],
+  "interventionsRealisees": { "techniquesManuelles": "1 à 3 phrases", "exercicesProgrammes": "en séance et à domicile, 1 à 3 phrases", "educationConseils": "1 à 3 phrases" },
+  "etatActuel": { "symptomes": "1 à 3 phrases", "fonctionnel": "1 à 3 phrases", "objectif": "1 à 3 phrases" },
+  "pointsForts": ["une mesure ou une activité qui a progressé, avec ses deux valeurs"],
+  "pointsVigilance": ["une mesure ou une activité stable ou en recul, ou un objectif noté non atteint, tel que le dossier l'écrit"]
 }
-- "tendance" : "mixte" quand deux dimensions vont en sens contraire, par exemple moins de douleur mais moins de fonction.
-- "progression" : une ligne par étape fournie, dans l'ordre, avec son numéro d'étape dans "bilanNum". "evn" est la valeur de douleur de l'étape (EVN d'un bilan, EVA d'une séance), ou null. "commentaire" dit ce que l'étape apporte de nouveau.`
+- "tendance" : "mixte" dès que deux dimensions vont en sens contraire.
+- "progression" : une ligne par étape fournie, dans l'ordre, avec son numéro d'étape. "evn" reprend la douleur notée ce jour-là, ou null.`
 }
 
 export function buildEvolutionPrompt(ctx: EvolutionContext): string {
@@ -331,120 +318,6 @@ export function parseEvolutionIA(raw: string): EvolutionIA | null {
       // un tableau réel avant tout usage.
       pointsForts: Array.isArray(parsed.pointsForts) ? parsed.pointsForts : [],
       pointsVigilance: Array.isArray(parsed.pointsVigilance) ? parsed.pointsVigilance : [],
-    }
-  } catch {
-    return null
-  }
-}
-
-// ── Bilan intermédiaire prompt ────────────────────────────────────────────────
-
-export interface BilanIntermediaireEntry {
-  type: 'initial' | 'intermediaire'
-  num: number
-  date: string
-  evn: number | null
-  bilanData: Record<string, unknown>
-  ficheExercice?: { markdown: string } | null
-}
-
-export interface SeanceHistoryEntry {
-  date: string
-  numSeance: string
-  eva: string
-  observance: string
-  evolution: string
-  interventions: string[]
-  detailDosage?: string
-  tolerance: string
-  toleranceDetail?: string
-  prochaineEtape: string[]
-  notePlan?: string
-  noteSubjective?: string
-  mesures?: { nom: string; resultat: string }[]
-}
-
-export function intermediaireSystemPrompt(profession?: string): string {
-  const words = professionWords(profession)
-  return `Tu aides un ${words.role} à faire le point au milieu d'une prise en charge. Tu relis pour lui tout le suivi, tu dis où en est le patient et tu listes des pistes qu'il gardera ou non. Il connaît son métier et son patient : va droit à ce qui change la suite.
-
-RÈGLES
-${rules(
-  RULE_SOURCE,
-  RULE_NEGATIVE,
-  RULE_MEASURES,
-  `Le diagnostic appartient au praticien. S'il en a écrit un, reprends-le avec ses mots ; sinon décris le tableau (« douleur mécanique du genou droit en amélioration ») sans nommer de lésion ni de pathologie.`,
-  `Une piste part d'un constat du dossier et le dit : « Extension encore limitée à −10° : envisager de reprendre le travail passif en fin d'amplitude ». Elle se formule à l'infinitif avec « envisager », « poursuivre », « réévaluer » ou « discuter avec le patient ». Pas de généralité valable pour tout le monde, pas de questionnaire ou de mesure à ajouter pour compléter le dossier.`,
-  `Une alerte est un fait présent dans le dossier qui mérite l'attention du praticien : signe d'alerte noté positif, aggravation nette, réaction inhabituelle au traitement. Cite le fait et sa date. Sans fait de ce genre, la liste est vide.`,
-  RULE_GENDER,
-  ruleVocabulary(words),
-  RULE_CORRECTIONS,
-  RULE_DATA_NOT_ORDERS,
-)}
-
-FORMAT
-Uniquement cet objet JSON :
-{
-  "noteDiagnostique": {
-    "titre": "la situation en moins de 12 mots",
-    "evolution": "une phrase : le sens de l'évolution, avec les deux valeurs comparées si elles existent",
-    "description": "2 à 4 phrases : ce qui a changé depuis le départ, ce qui résiste, ce qui semble compter pour la suite"
-  },
-  "priseEnChargeAjustee": [{ "point": "une piste, 25 mots au plus" }],
-  "alertes": []
-}
-De 2 à 5 pistes, la plus utile en premier.`
-}
-
-export interface IntermediaireContext {
-  patient: BilanContext['patient']
-  zone: string
-  intermData: Record<string, unknown>
-  notes?: string
-  historique: BilanIntermediaireEntry[]
-  seances?: SeanceHistoryEntry[]
-  closedAntecedents?: string[]
-  /** Note déjà produite et remarques du praticien : la note est alors reprise. */
-  revision?: { note: AnalyseIAIntermediaire; correction: string }
-}
-
-export function buildIntermediairePrompt(ctx: IntermediaireContext): string {
-  const { patient, zone, intermData, historique, seances = [], closedAntecedents = [], revision } = ctx
-  const { scrub } = anonymizePatientData(patient)
-  const steps: Step[] = [
-    ...historique.map(b => ({ label: b.type === 'initial' ? 'Bilan initial' : 'Bilan intermédiaire', date: b.date, session: false, body: evnLine(b.evn) + bilanText(b.bilanData) })),
-    ...seances.map(s => ({ label: `Séance n°${s.numSeance}`, date: s.date, session: true, body: sessionText(s) })),
-  ]
-  const fiches = historique.map(h => h.ficheExercice?.markdown).filter((m): m is string => !!m)
-  return [
-    sexeLine(sexeOf(patient)),
-    tag('patient', [patientLines(patient), `- Zone : ${zone}`].filter(Boolean).join('\n')),
-    tag('suivi_avant_ce_bilan', scrub(timelineText(steps)) || 'Aucun.'),
-    fiches.length > 0 ? tag('exercices_remis', scrub(fiches.map(f => (f.match(/^#### .+$/gm) ?? []).join('\n').replace(/^#### (\d+\. )?/gm, '- ')).join('\n'))) : '',
-    tag('bilan_du_jour', scrub([bilanText(intermData), ctx.notes?.trim()].filter(Boolean).join('\n'))),
-    closedAntecedents.length > 0 ? tag('autres_zones_terminees', scrub(closedAntecedents.map(a => `- ${a}`).join('\n'))) : '',
-    revision ? tag('note_precedente', JSON.stringify({ noteDiagnostique: revision.note.noteDiagnostique, priseEnChargeAjustee: revision.note.priseEnChargeAjustee, alertes: revision.note.alertes })) : '',
-    revision ? tag('corrections_du_praticien', scrub(revision.correction)) : '',
-    revision
-      ? `Réécris la note en appliquant toutes les corrections du praticien : il a examiné le patient, elles l'emportent sur le dossier. Ce qu'il ne conteste pas reste en l'état.`
-      : `Fais le point.`,
-  ].filter(Boolean).join('\n\n')
-}
-
-export function parseAnalyseIAIntermediaire(raw: string): AnalyseIAIntermediaire | null {
-  try {
-    const jsonMatch = raw.match(/\{[\s\S]*\}/)
-    if (!jsonMatch) return null
-    const parsed = JSON.parse(jsonMatch[0]) as AnalyseIAIntermediaire
-    // Gardes structurelles : la garde truthy seule laissait passer un objet
-    // mal formé. Surtout, un priseEnChargeAjustee non-tableau faisait planter
-    // le `.map()` au render (BilanNoteIntermediaire) — hors de ce try/catch.
-    if (!parsed.noteDiagnostique || typeof parsed.noteDiagnostique !== 'object') return null
-    if (!Array.isArray(parsed.priseEnChargeAjustee)) return null
-    return {
-      ...parsed,
-      generatedAt: new Date().toISOString(),
-      alertes: Array.isArray(parsed.alertes) ? parsed.alertes : [],
     }
   } catch {
     return null

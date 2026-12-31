@@ -26,7 +26,6 @@ export type Step =
   | 'identity'
   | 'bilan_zone'
   | 'bilan_intermediaire'
-  | 'note_intermediaire'
   | 'note_seance'
   | 'pdf_preview'
   | 'analyse_ia'
@@ -117,6 +116,7 @@ export interface DatabaseContextValue {
   setCurrentNoteSeanceData: Dispatch<SetStateAction<NoteSeanceData | null>>
   setCurrentNoteSeanceId: Dispatch<SetStateAction<number | null>>
   setDb: Dispatch<SetStateAction<BilanRecord[]>>
+  setDbIntermediaires: Dispatch<SetStateAction<BilanIntermediaireRecord[]>>
   setDbNotes: Dispatch<SetStateAction<NoteSeanceRecord[]>>
   setDbObjectifs: Dispatch<SetStateAction<SmartObjectif[]>>
   setDbPatientDocs: Dispatch<SetStateAction<PatientDocument[]>>
@@ -167,7 +167,6 @@ export interface DatabaseContextValue {
   isPrescriptionCurrent: (patientKey: string, pr: PrescriptionEntry) => boolean
   isTreatmentClosed: (patientKey: string, bilanType: BilanType) => boolean
   isZoneCollapsed: (patientKey: string, bilanType: BilanType) => boolean
-  openNoteIntermediaire: (rec: BilanIntermediaireRecord) => void
   parseFrDate: (raw: string | undefined) => number
   recordAIAudit: (entry: AICallAuditEntry) => void
   reopenTreatment: (_patientKey: string, _bilanType: BilanType, ep: TreatmentEpisode) => void
