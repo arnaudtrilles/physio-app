@@ -89,13 +89,16 @@ const parsed = (v: unknown): unknown => {
   } catch { return v }
 }
 
+/** « 2026-09-21 » (champ date du formulaire) devient « 21/09/2026 ». */
+export const readableDate = (s: string) => s.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1')
+
 const text = (v: unknown): string => {
   // Une case laissée vide n'est pas une réponse négative.
   if (typeof v === 'boolean') return v ? 'Oui' : ''
   if (typeof v === 'number') return String(v)
   if (typeof v !== 'string' || v.startsWith('data:')) return ''
   const s = v.trim()
-  return STATUS[s] ?? BILAN_VALUES[s] ?? s
+  return STATUS[s] ?? BILAN_VALUES[s] ?? readableDate(s)
 }
 
 const visible = (o: Obj): [string, unknown][] =>

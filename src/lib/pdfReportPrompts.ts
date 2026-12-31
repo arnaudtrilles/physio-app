@@ -5,6 +5,7 @@
  * dont le nombre dépend de ce qui a été rempli (numberSections).
  */
 
+import { readableDate } from '../utils/bilanContent'
 import { anonymizePatientData, patientLines, sexeOf, type BilanContext } from '../utils/clinicalPrompt'
 import { insertTrendTable, measureTrends, measureLabel, trendLine, type MeasureTrend } from '../utils/measureTrends'
 import { bilanText, splitDictation } from '../utils/patientDossier'
@@ -146,7 +147,7 @@ export function buildSortiePDFPrompt({ patient, zone, bilanData: data, initialBi
 
   const body = [
     block('Fin de prise en charge', [
-      line('Date du bilan initial', initialBilanRef?.dateBilan), line('Date de fin', data.dateFin),
+      line('Date du bilan initial', initialBilanRef?.dateBilan), line('Date de fin', readableDate(value(data.dateFin))),
       line('Motif', data.motif), line('Précisions', data.motifDetails),
     ]),
     block('Comparaison avec le bilan initial, calculée', sortieTrends(data, initialBilanRef?.evn).map(t => `- ${trendLine(t)}`)),
@@ -178,7 +179,7 @@ export function buildSortiePDFPrompt({ patient, zone, bilanData: data, initialBi
 export const finishDocument = (markdown: string, trends: MeasureTrend[] = []): string => numberSections(insertTrendTable(unfence(markdown), trends))
 
 /** À changer quand les consignes changent : les PDF gardés en mémoire sont alors régénérés. */
-export const PDF_PROMPT_VERSION = 4
+export const PDF_PROMPT_VERSION = 5
 
 const unfence = (markdown: string) => markdown.trim().replace(/^```(?:markdown)?\s*\n([\s\S]*?)\n```$/, '$1')
 

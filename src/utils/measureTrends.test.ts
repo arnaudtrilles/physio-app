@@ -50,6 +50,9 @@ describe('lecture des bilans', () => {
     expect(t).toContain('Attitude rachis : cyphose')
     expect(t).toContain('TUG (secondes) : 17')
   })
+  it('écrit les dates en clair', () => {
+    expect(bilanText({ contrat: { objectifs: [{ titre: 'Marcher', dateCible: '2026-02-18' }] } })).toContain('Échéance : 18/02/2026')
+  })
   it('garde les antécédents saisis dans le bilan', () => {
     const data = withGeneralInfo({ douleur: {} }, { chirurgie: 'Ménisque 2019', nom: 'FICTIF' })!
     expect(bilanText(data)).toContain('Antécédents chirurgicaux : Ménisque 2019')
