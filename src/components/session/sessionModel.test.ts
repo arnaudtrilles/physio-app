@@ -12,6 +12,7 @@ describe('propositions', () => {
   it("met en tête ce que le praticien utilise le plus, y compris ses propres techniques", () => {
     const history = [note(1, '01/01/2026', { interventions: ['Dry needling', 'Massage'] }), note(2, '02/01/2026', { interventions: ['Dry needling'] })]
     const list = suggestTechniques(history)
+    expect(suggestTechniques([], ['Mulligan'])[0]).toBe('Mulligan')
     expect(list.slice(0, 2)).toEqual(['Dry needling', 'Massage'])
     expect(list.filter(t => t === 'Massage')).toHaveLength(1)
   })

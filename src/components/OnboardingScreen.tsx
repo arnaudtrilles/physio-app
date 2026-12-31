@@ -1,6 +1,6 @@
 import { useState, useRef, type FormEvent } from 'react'
-import { colors, spacing, radius, typography, shadow, motion } from '../design/tokens'
-import { Button } from '../design/primitives'
+import { Avatar } from '../design/ui'
+import { EntryScreen } from './EntryScreen'
 import type { ProfileData } from '../types'
 
 interface OnboardingScreenProps {
@@ -21,7 +21,7 @@ export function OnboardingScreen({ initialProfile, onComplete }: OnboardingScree
   const setStep = (s: Step) => {
     setStepRaw(s)
     stepChangedAt.current = Date.now()
-    setTimeout(() => cardRef.current?.scrollTo({ top: 0, behavior: 'smooth' }), 0)
+    setTimeout(() => cardRef.current?.closest('.gate-screen')?.scrollTo({ top: 0 }), 0)
   }
   const [draft, setDraft] = useState<ProfileData>({
     ...initialProfile,
@@ -53,321 +53,93 @@ export function OnboardingScreen({ initialProfile, onComplete }: OnboardingScree
 
   const canNext = step === 1 ? !!(draft.nom?.trim()) : true
 
-  // ── Styles ──────────────────────────────────────────────────
-  const containerStyle = {
-    minHeight: '100dvh',
-    display: 'flex' as const,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    background: `linear-gradient(135deg, ${colors.surfaceMuted} 0%, ${colors.base} 100%)`,
-    padding: spacing.lg,
-  }
-
-  const cardStyle = {
-    width: '100%',
-    maxWidth: 520,
-    background: colors.surface,
-    borderRadius: radius['2xl'],
-    boxShadow: shadow.lg,
-    padding: spacing['3xl'],
-    display: 'flex' as const,
-    flexDirection: 'column' as const,
-    gap: spacing.xl,
-    maxHeight: '90dvh',
-    overflow: 'auto' as const,
-  }
-
-  const labelStyle = {
-    display: 'block' as const,
-    fontSize: typography.label,
-    fontWeight: typography.semibold as number,
-    color: colors.text,
-    marginBottom: spacing.xs,
-  }
-
-  const inputStyle = {
-    width: '100%',
-    padding: `${spacing.md}px ${spacing.lg}px`,
-    fontSize: typography.body,
-    color: colors.text,
-    background: colors.surfaceMuted,
-    border: `1px solid ${colors.borderSoft}`,
-    borderRadius: radius.lg,
-    outline: 'none',
-    transition: `border-color ${motion.fast}, box-shadow ${motion.fast}`,
-    boxSizing: 'border-box' as const,
-  }
-
-  const chipStyle = (active: boolean) => ({
-    padding: '0.45rem 0.75rem',
-    borderRadius: radius.full,
-    border: active ? `2px solid ${colors.primary}` : `1.5px solid ${colors.borderSoft}`,
-    background: active ? 'var(--info-soft)' : 'transparent',
-    color: active ? colors.primary : colors.textMuted,
-    fontWeight: active ? 600 : 400,
-    fontSize: '0.925rem',
-    cursor: 'pointer' as const,
-  })
-
-  const stepDotStyle = (s: number) => ({
-    width: 10,
-    height: 10,
-    borderRadius: '50%',
-    background: s <= step ? colors.primary : colors.borderSoft,
-    transition: `background ${motion.fast}`,
-  })
-
-  const sectionTitle = {
-    fontWeight: typography.bold as number,
-    color: colors.primary,
-    fontSize: '0.95rem',
-    marginBottom: 8,
-  }
-
-  // ── Steps ──────────────────────────────────────────────────
+  const set = (field: keyof ProfileData, value: string) => setDraft(p => ({ ...p, [field]: value }))
+  const choices = (title: string, field: 'specialites' | 'techniques' | 'equipements', items: string[]) => (
+    <div>
+      <span className="ui-label">{title}</span>
+      <div className="chip-wrap">
+        {items.map(item => (
+          <button key={item} type="button" className="ui-chip" aria-pressed={(draft[field] ?? []).includes(item)} onClick={() => toggleList(field, item)}>{item}</button>
+        ))}
+      </div>
+    </div>
+  )
 
   return (
-    <div style={containerStyle}>
-      <form ref={cardRef} onSubmit={handleSubmit} style={cardStyle}>
-        {/* Header */}
-        <div style={{ textAlign: 'center' }}>
-          <h1 style={{ margin: 0, fontSize: typography.hero, fontWeight: typography.extrabold as number, color: colors.primary, letterSpacing: '-0.03em' }}>
-            Bienvenue
-          </h1>
-          <p style={{ margin: 0, marginTop: spacing.xs, fontSize: typography.body, color: colors.textMuted }}>
-            {step === 1 && 'Commençons par votre profil'}
-            {step === 2 && 'Vos compétences & équipements'}
-            {step === 3 && 'Vos coordonnées professionnelles'}
-          </p>
-          <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: spacing.md }}>
-            <div style={stepDotStyle(1)} />
-            <div style={stepDotStyle(2)} />
-            <div style={stepDotStyle(3)} />
+    <EntryScreen wide
+      title={step === 1 ? 'Bienvenue' : step === 2 ? 'Votre pratique' : 'Votre cabinet'}
+      subtitle={step === 1 ? 'Deux minutes pour préparer vos bilans et vos courriers.' : step === 2 ? 'Ces choix sont proposés en premier dans vos séances.' : 'Ces informations figurent en en-tête de vos courriers.'}>
+      <form ref={cardRef} className="ui-form" onSubmit={handleSubmit}>
+        {step === 1 && <>
+          <div className="gate-photo">
+            <button type="button" onClick={() => photoRef.current?.click()} aria-label="Choisir une photo">
+              <Avatar name={`${draft.nom || '?'} ${draft.prenom ?? ''}`} photo={draft.photo} large />
+            </button>
+            <button type="button" className="gate-link" onClick={() => photoRef.current?.click()}>{draft.photo ? 'Changer la photo' : 'Ajouter une photo'}</button>
+            <input ref={photoRef} type="file" accept="image/*" hidden onChange={handlePhotoUpload} />
           </div>
+          <div className="ui-form-pair">
+          <label><span className="ui-label">Prénom</span>
+            <input className="input-luxe" autoComplete="given-name" value={draft.prenom ?? ''} onChange={e => set('prenom', e.target.value)} />
+          </label>
+          <label><span className="ui-label">Nom</span>
+            <input className="input-luxe" autoComplete="family-name" value={draft.nom ?? ''} onChange={e => set('nom', e.target.value)} />
+          </label>
+          </div>
+          <div>
+            <span className="ui-label">Profession</span>
+            <div className="ui-form-pair">
+              {(['Kinésithérapeute', 'Physiothérapeute'] as const).map(p => (
+                <button key={p} type="button" className="ui-chip" aria-pressed={draft.profession === p} onClick={() => set('profession', p)}>{p}</button>
+              ))}
+            </div>
+          </div>
+          <label><span className="ui-label">Spécialisations <em>(affichées sur vos courriers)</em></span>
+            <input className="input-luxe" placeholder="Thérapie manuelle, sport" value={draft.specialisationsLibelle ?? ''} onChange={e => set('specialisationsLibelle', e.target.value)} />
+          </label>
+        </>}
+
+        {step === 2 && <>
+          {choices('Spécialités', 'specialites', SPECIALITES)}
+          {choices('Techniques', 'techniques', TECHNIQUES)}
+          {choices('Équipements', 'equipements', EQUIPEMENTS)}
+          <label><span className="ui-label">Autres</span>
+            <input className="input-luxe" placeholder="Méthode Schroth, biofeedback" value={draft.autresCompetences ?? ''} onChange={e => set('autresCompetences', e.target.value)} />
+          </label>
+        </>}
+
+        {step === 3 && <>
+          <label><span className="ui-label">Adresse</span>
+            <input className="input-luxe" autoComplete="street-address" value={draft.adresse ?? ''} onChange={e => set('adresse', e.target.value)} />
+          </label>
+          <label><span className="ui-label">Complément <em>(bâtiment, étage)</em></span>
+            <input className="input-luxe" value={draft.adresseComplement ?? ''} onChange={e => set('adresseComplement', e.target.value)} />
+          </label>
+          <div className="ui-form-pair">
+          <label><span className="ui-label">Code postal</span>
+            <input className="input-luxe" inputMode="numeric" autoComplete="postal-code" value={draft.codePostal ?? ''} onChange={e => set('codePostal', e.target.value)} />
+          </label>
+          <label><span className="ui-label">Ville</span>
+            <input className="input-luxe" value={draft.ville ?? ''} onChange={e => set('ville', e.target.value)} />
+          </label>
+          </div>
+          <label><span className="ui-label">Téléphone</span>
+            <input className="input-luxe" type="tel" autoComplete="tel" value={draft.telephone ?? ''} onChange={e => set('telephone', e.target.value)} />
+          </label>
+          <label><span className="ui-label">E-mail professionnel</span>
+            <input className="input-luxe" type="email" autoComplete="email" value={draft.email ?? ''} onChange={e => set('email', e.target.value)} />
+          </label>
+        </>}
+
+        <div className="gate-nav">
+          {step > 1 && <button type="button" className="ui-btn" onClick={() => setStep((step - 1) as Step)}>Retour</button>}
+          {/* Clés distinctes : sinon un double appui sur « Continuer » valide aussi l'étape suivante. */}
+          {step < 3
+            ? <button key="next" type="button" className="ui-btn primary grow" disabled={!canNext} onClick={() => setStep((step + 1) as Step)}>Continuer</button>
+            : <button key="done" type="submit" className="ui-btn primary grow">Commencer</button>}
         </div>
-
-        {/* Step 1: Identity */}
-        {step === 1 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.lg }}>
-            {/* Photo */}
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: spacing.sm }}>
-              <div
-                onClick={() => photoRef.current?.click()}
-                style={{
-                  width: 90, height: 90, borderRadius: '50%', overflow: 'hidden',
-                  background: `linear-gradient(135deg, ${colors.primary}, var(--seance))`,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  cursor: 'pointer', position: 'relative',
-                }}
-              >
-                {draft.photo
-                  ? <img src={draft.photo} style={{ width: '100%', height: '100%', objectFit: 'cover' }} alt="Photo" />
-                  : <span style={{ fontSize: '2rem', fontWeight: 700, color: 'white' }}>{(draft.nom || '?')[0]}</span>}
-              </div>
-              <input ref={photoRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handlePhotoUpload} />
-              <span style={{ fontSize: '0.9rem', color: colors.textMuted }}>Appuyez pour ajouter une photo</span>
-            </div>
-
-            {/* Nom */}
-            <div>
-              <label style={labelStyle}>Nom affiché *</label>
-              <input
-                type="text"
-                value={draft.nom || ''}
-                onChange={e => setDraft(p => ({ ...p, nom: e.target.value }))}
-                placeholder="Ex : Dr. Dupont"
-                style={inputStyle}
-              />
-            </div>
-
-            {/* Prénom */}
-            <div>
-              <label style={labelStyle}>Prénom</label>
-              <input
-                type="text"
-                value={draft.prenom || ''}
-                onChange={e => setDraft(p => ({ ...p, prenom: e.target.value }))}
-                placeholder="Ex : Marie"
-                style={inputStyle}
-              />
-            </div>
-
-            {/* Profession */}
-            <div>
-              <label style={labelStyle}>Profession *</label>
-              <div style={{ display: 'flex', gap: 8 }}>
-                {(['Kinésithérapeute', 'Physiothérapeute'] as const).map(opt => (
-                  <button
-                    key={opt}
-                    type="button"
-                    onClick={() => setDraft(p => ({ ...p, profession: opt }))}
-                    style={{
-                      flex: 1,
-                      padding: '0.6rem 0.5rem',
-                      borderRadius: radius.md,
-                      border: draft.profession === opt ? `2px solid ${colors.primary}` : `1.5px solid ${colors.borderSoft}`,
-                      background: draft.profession === opt ? 'var(--info-soft)' : colors.surface,
-                      color: draft.profession === opt ? colors.primary : colors.text,
-                      fontWeight: draft.profession === opt ? 700 : 500,
-                      fontSize: '0.975rem',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {opt}
-                    <div style={{ fontSize: '0.875rem', color: colors.textMuted, fontWeight: 400, marginTop: 2 }}>
-                      {opt === 'Kinésithérapeute' ? 'France' : 'Suisse / Belgique'}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Spécialisations libellé */}
-            <div>
-              <label style={labelStyle}>Spécialisations (affichées sur les courriers)</label>
-              <input
-                type="text"
-                value={draft.specialisationsLibelle || ''}
-                onChange={e => setDraft(p => ({ ...p, specialisationsLibelle: e.target.value }))}
-                placeholder="Ex : Thérapie manuelle, Sport"
-                style={inputStyle}
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Step 2: Skills & Equipment */}
-        {step === 2 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.lg }}>
-            <p style={{ fontSize: '0.9rem', color: colors.textMuted, margin: 0, lineHeight: 1.5 }}>
-              Les propositions de prise en charge seront adaptées en fonction de vos compétences et équipements.
-            </p>
-
-            <div>
-              <div style={sectionTitle}>Spécialités</div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {SPECIALITES.map(s => (
-                  <button key={s} type="button" style={chipStyle((draft.specialites ?? []).includes(s))}
-                    onClick={() => toggleList('specialites', s)}>{s}</button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <div style={sectionTitle}>Techniques maîtrisées</div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {TECHNIQUES.map(t => (
-                  <button key={t} type="button" style={chipStyle((draft.techniques ?? []).includes(t))}
-                    onClick={() => toggleList('techniques', t)}>{t}</button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <div style={sectionTitle}>Équipements au cabinet</div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {EQUIPEMENTS.map(eq => (
-                  <button key={eq} type="button" style={chipStyle((draft.equipements ?? []).includes(eq))}
-                    onClick={() => toggleList('equipements', eq)}>{eq}</button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label style={labelStyle}>Autres (non listés ci-dessus)</label>
-              <textarea
-                value={draft.autresCompetences ?? ''}
-                onChange={e => setDraft(p => ({ ...p, autresCompetences: e.target.value }))}
-                placeholder="Ex : méthode Schroth, posturologie, biofeedback..."
-                rows={2}
-                style={{ ...inputStyle, resize: 'vertical' as const }}
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Step 3: Contact & Address */}
-        {step === 3 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.md }}>
-            <p style={{ fontSize: '0.9rem', color: colors.textMuted, margin: 0, lineHeight: 1.5 }}>
-              Ces informations apparaîtront en en-tête de vos courriers PDF.
-            </p>
-
-            <div>
-              <label style={labelStyle}>Adresse</label>
-              <input type="text" value={draft.adresse ?? ''} onChange={e => setDraft(p => ({ ...p, adresse: e.target.value }))}
-                placeholder="Ex : 12 rue des Lilas" style={inputStyle} />
-            </div>
-
-            <div>
-              <label style={labelStyle}>Complément (bâtiment, étage)</label>
-              <input type="text" value={draft.adresseComplement ?? ''} onChange={e => setDraft(p => ({ ...p, adresseComplement: e.target.value }))}
-                placeholder="Ex : Cabinet 2B" style={inputStyle} />
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr', gap: 10 }}>
-              <div>
-                <label style={labelStyle}>CP</label>
-                <input type="text" value={draft.codePostal ?? ''} onChange={e => setDraft(p => ({ ...p, codePostal: e.target.value }))}
-                  placeholder="75001" style={inputStyle} />
-              </div>
-              <div>
-                <label style={labelStyle}>Ville</label>
-                <input type="text" value={draft.ville ?? ''} onChange={e => setDraft(p => ({ ...p, ville: e.target.value }))}
-                  placeholder="Paris" style={inputStyle} />
-              </div>
-            </div>
-
-            <div>
-              <label style={labelStyle}>Téléphone</label>
-              <input type="text" value={draft.telephone ?? ''} onChange={e => setDraft(p => ({ ...p, telephone: e.target.value }))}
-                placeholder="01 23 45 67 89" style={inputStyle} />
-            </div>
-
-            <div>
-              <label style={labelStyle}>Email professionnel</label>
-              <input type="email" value={draft.email ?? ''} onChange={e => setDraft(p => ({ ...p, email: e.target.value }))}
-                placeholder="contact@cabinet.fr" style={inputStyle} />
-            </div>
-          </div>
-        )}
-
-        {/* Navigation */}
-        <div style={{ display: 'flex', gap: spacing.md }}>
-          {step > 1 && (
-            <Button type="button" variant="secondary" fullWidth onClick={() => setStep((step - 1) as Step)}>
-              Retour
-            </Button>
-          )}
-          {step < 3 ? (
-            <Button type="button" variant="primary" size="lg" fullWidth disabled={!canNext}
-              onClick={() => setStep((step + 1) as Step)}>
-              Suivant
-            </Button>
-          ) : (
-            <Button type="submit" variant="primary" size="lg" fullWidth>
-              Commencer
-            </Button>
-          )}
-        </div>
-
-        {step === 2 && (
-          <button type="button" onClick={() => setStep(3)}
-            style={{ background: 'none', border: 'none', color: colors.textMuted, fontSize: '0.925rem', cursor: 'pointer', textDecoration: 'underline' }}>
-            Passer cette étape
-          </button>
-        )}
-        {step === 3 && (
-          <button type="button" onClick={() => {
-              // Guard against ghost clicks from the step 2 "Passer" button at the same position
-              if (Date.now() - stepChangedAt.current < 400) return
-              onComplete(draft)
-            }}
-            style={{ background: 'none', border: 'none', color: colors.textMuted, fontSize: '0.925rem', cursor: 'pointer', textDecoration: 'underline' }}>
-            Remplir plus tard
-          </button>
-        )}
+        {step > 1 && <p className="gate-switch">Vous pourrez compléter plus tard dans votre profil.</p>}
       </form>
-    </div>
+    </EntryScreen>
   )
 }

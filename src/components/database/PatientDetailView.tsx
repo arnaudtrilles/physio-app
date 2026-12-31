@@ -124,7 +124,6 @@ function Dossier({ patientKey }: { patientKey: string }) {
           {tab === 'documents' && (
             <div style={{ marginTop: 14 }}>
               <DossierDocuments
-                patientKey={patientKey}
                 bilans={bilans}
                 standaloneDocs={standaloneDocs}
                 onRename={(target, newName) => {

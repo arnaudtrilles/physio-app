@@ -108,7 +108,7 @@ export function BilanCompteRendu({
         {/* Hero — bandeau introductif style Niveau 1 */}
         <div className="ai-hero">
           <div className="ai-hero-text">
-            <p>Reformulation et structuration des données saisies. Aucune inférence clinique — le diagnostic et les décisions restent à votre charge.</p>
+            <p>Vos données saisies, remises en forme. Le diagnostic et les décisions vous reviennent.</p>
           </div>
         </div>
 

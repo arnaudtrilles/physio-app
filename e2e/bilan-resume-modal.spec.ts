@@ -56,7 +56,7 @@ test('Résumé d\'un bilan avec objectifs en Array ne crash pas (page blanche)',
   await resumeBtn.click()
   await page.waitForTimeout(500)
 
-  await expect(page.getByText(/Résumé · Bilan N°1/i)).toBeVisible()
+  await expect(page.getByText(/Résumé du bilan n°1/i)).toBeVisible()
   // Les objectifs ne figurent plus dans le résumé ; l'hypothèse du praticien, si.
   await expect(page.getByText(/Syndrome rotulien droit/i).last()).toBeVisible()
 

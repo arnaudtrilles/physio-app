@@ -31,6 +31,8 @@ interface NoteSeanceProps {
   patientKey: string
   /** Toutes les séances du praticien : ses habitudes ordonnent les propositions. */
   history: NoteSeanceRecord[]
+  /** Techniques choisies dans le profil. */
+  ownTechniques?: string[]
   /** Vrai sur l'onglet Vocal : la note n'est pas encore prête à être enregistrée. */
   onVocalChange: (vocal: boolean) => void
   /** Séances précédentes de ce patient pour cette zone, la plus récente d'abord. */
@@ -42,7 +44,7 @@ interface NoteSeanceProps {
 const clean = (d: SessionData): SessionData => ({ ...d, mesures: (d.mesures ?? []).filter(m => m.resultat.trim()) })
 
 export const NoteSeance = forwardRef<NoteSeanceHandle, NoteSeanceProps>(function NoteSeance(
-  { initialData, zoneLabel, zone, patientKey, history, previous, onVocalChange, onGenerateExercices, onExportExercicesPDF }, ref,
+  { initialData, zoneLabel, zone, patientKey, history, ownTechniques, previous, onVocalChange, onGenerateExercices, onExportExercicesPDF }, ref,
 ) {
   const last = previous[0]
   const [initial] = useState<SessionData>(() => ({
@@ -59,7 +61,7 @@ export const NoteSeance = forwardRef<NoteSeanceHandle, NoteSeanceProps>(function
   const [blocks, setBlocks] = useState<BlockId[]>(loadBlocks)
   const [removing, setRemoving] = useState<BlockId | null>(null)
   const [other, setOther] = useState<string | null>(null)
-  const techniques = useMemo(() => suggestTechniques(history), [history])
+  const techniques = useMemo(() => suggestTechniques(history, ownTechniques), [history, ownTechniques])
   const tests = useMemo(() => suggestTests(history, zone), [history, zone])
 
   const patch = (p: Partial<SessionData>) => setData(d => ({ ...d, ...p }))

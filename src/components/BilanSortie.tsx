@@ -26,7 +26,6 @@ interface SmartObj { titre: string; status: 'en_cours' | 'atteint' | 'non_attein
 
 interface BilanSortieProps {
   initialData?: Record<string, unknown>
-  patientName: string
   zone: string
   initialBilanData?: {
     evn?: number
@@ -148,7 +147,7 @@ const lblStyle: React.CSSProperties = {
 
 export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(function BilanSortie(props, ref) {
   const {
-    initialData, patientName, zone, initialBilanData, currentEvn,
+    initialData, zone, initialBilanData, currentEvn,
     noteCount, bilanCount, prescribedSessions, notes, smartObjectifs, lastIntermediaire,
     onGenerateLetter, onGenerateSyntheseField,
   } = props
@@ -402,32 +401,13 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
 
   return (
     <div>
-      {/* Header summary */}
-      <div style={{
-        background: 'var(--primary)',
-        borderRadius: 'var(--radius-lg)', padding: '0.85rem 1rem', marginBottom: 12, color: 'white',
-      }}>
-        <div style={{ fontSize: '0.925rem', opacity: 0.85, marginBottom: 2 }}>Bilan de sortie</div>
-        <div style={{ fontSize: '1.05rem', fontWeight: 700 }}>{patientName}</div>
-        <div style={{ display: 'flex', gap: 12, marginTop: 8, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '0.9rem', background: 'rgba(255,255,255,0.2)', borderRadius: 6, padding: '2px 8px' }}>
-            {zone}
-          </span>
-          <span style={{ fontSize: '0.9rem', background: 'rgba(255,255,255,0.2)', borderRadius: 6, padding: '2px 8px' }}>
-            {noteCount + (bilanCount ?? 0)} séance{(noteCount + (bilanCount ?? 0)) > 1 ? 's' : ''}
-          </span>
-          {prescribedSessions != null && (
-            <span style={{ fontSize: '0.9rem', background: 'rgba(255,255,255,0.2)', borderRadius: 6, padding: '2px 8px' }}>
-              {prescribedSessions} prescrites
-            </span>
-          )}
-          {initialBilanData?.dateBilan && (
-            <span style={{ fontSize: '0.9rem', background: 'rgba(255,255,255,0.2)', borderRadius: 6, padding: '2px 8px' }}>
-              Depuis le {initialBilanData.dateBilan}
-            </span>
-          )}
-        </div>
-      </div>
+      <p className="sortie-facts">
+        {[
+          zone,
+          `${noteCount + (bilanCount ?? 0)} rendez-vous${prescribedSessions != null ? ` sur ${prescribedSessions} prescrits` : ''}`,
+          initialBilanData?.dateBilan && `depuis le ${initialBilanData.dateBilan}`,
+        ].filter(Boolean).join(' · ')}
+      </p>
 
       {/* ── Collapsible sections ──────────────────────────────────────────── */}
       {sections.map(sec => (

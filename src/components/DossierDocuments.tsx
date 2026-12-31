@@ -1,4 +1,9 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { ActionSheet } from '../design/sheets'
+import { ConfirmDialog } from '../design/ui'
+import { IconClose, IconDownload, IconEdit, IconExternal, IconFile, IconFileText, IconImage, IconLock, IconMoreH, IconTrash } from '../design/icons'
+import { DocumentSourceButton } from './DocumentSourceButton'
+import { memo, useEffect, useMemo, useState } from 'react'
 import type { BilanRecord, PatientDocument, PatientDocumentSource } from '../types'
 import { sourceBadgeLabel } from '../utils/pdfPersistence'
 import { useCloudFile } from '../hooks/useCloudFile'
@@ -39,7 +44,6 @@ interface UnifiedDoc {
 }
 
 interface DossierDocumentsProps {
-  patientKey: string
   bilans: BilanRecord[]
   standaloneDocs: PatientDocument[]
   onRename: (target: RenameTarget, newName: string) => void
@@ -62,15 +66,12 @@ interface DossierDocumentsProps {
 // Helpers
 // ---------------------------------------------------------------------------
 
-function formatSize(b64: string | undefined, mimeType: string): string {
-  if (!b64) return '—'
-  // base64 size → approximate binary size (bytes)
-  const header = `data:${mimeType};base64,`
+function formatSize(b64: string | undefined): string {
+  if (!b64) return ''
   const raw = b64.startsWith('data:') ? b64.slice(b64.indexOf(',') + 1) : b64
   const bytes = Math.round((raw.length * 3) / 4)
   if (bytes < 1024) return `${bytes} o`
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} Ko`
-  void header
   return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`
 }
 
@@ -150,195 +151,35 @@ function DocViewer({ doc, onClose, onHydrated }: {
   }, [blobUrl])
 
   const url = isPdf ? blobUrl : ensureDataUrl(effectiveData, doc.mimeType)
-  if (!url) {
-    const showHydrating = hydrating
-    const isOrphan = !hydrating && (!doc.storagePath || hydrateError)
-    return (
-      <div
-        onClick={onClose}
-        style={{
-          position: 'fixed', inset: 0, zIndex: 10000,
-          background: 'rgba(0, 0, 0, 0.85)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          padding: 16, boxSizing: 'border-box',
-        }}
-      >
-        <div
-          onClick={e => e.stopPropagation()}
-          style={{
-            background: 'var(--surface)', borderRadius: 12, padding: '1.5rem 1.75rem',
-            maxWidth: 360, textAlign: 'center', boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
-          }}
-        >
-          <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-main)', marginBottom: 6 }}>
-            {showHydrating ? 'Téléchargement…' : 'Document indisponible'}
-          </div>
-          <div style={{ fontSize: 15, color: 'var(--text-muted)', marginBottom: 14 }}>
-            {showHydrating
-              ? `Récupération de « ${doc.name} » depuis le cloud.`
-              : isOrphan
-              ? `Le contenu de « ${doc.name} » est introuvable${hydrateError ? ` (${hydrateError})` : ''}. Tu peux le supprimer pour nettoyer le dossier.`
-              : `Le contenu de « ${doc.name} » est manquant.`}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            style={{
-              padding: '0.55rem 1rem', borderRadius: 8, border: 'none',
-              background: 'var(--text-main)', color: 'white', fontWeight: 600, fontSize: 15, cursor: 'pointer',
-            }}
-          >
-            Fermer
-          </button>
+  return createPortal(
+    <div className="doc-viewer" role="dialog" aria-modal="true" aria-label={doc.name}>
+      <header>
+        <strong>{doc.name}</strong>
+        {/* Sur iPhone et iPad, l'aperçu intégré peut se limiter à la première page. */}
+        {isPdf && url && <a className="ui-btn small" href={url} target="_blank" rel="noopener noreferrer"><IconExternal size={16} />Toutes les pages</a>}
+        <button type="button" className="ui-icon-btn" onClick={onClose} aria-label="Fermer"><IconClose size={20} /></button>
+      </header>
+      {!url ? (
+        <div className="ui-empty">
+          <strong>{hydrating ? 'Téléchargement en cours' : 'Document indisponible'}</strong>
+          <p>{hydrating
+            ? 'Le document arrive depuis votre espace en ligne.'
+            : hydrateError
+              ? 'Le téléchargement a échoué. Vérifiez votre connexion, puis rouvrez le document.'
+              : 'Son contenu est introuvable sur cet appareil et en ligne. Vous pouvez le supprimer du dossier.'}</p>
         </div>
-      </div>
-    )
-  }
-  return (
-    <div
-      onClick={onClose}
-      style={{
-        position: 'fixed', inset: 0, zIndex: 10000,
-        background: 'rgba(0, 0, 0, 0.85)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        padding: 16, boxSizing: 'border-box',
-      }}
-    >
-      {/* Card wrapping header + content — sizes to content */}
-      <div
-        onClick={e => e.stopPropagation()}
-        style={{
-          display: 'flex', flexDirection: 'column',
-          maxWidth: '100%', maxHeight: '100%',
-          borderRadius: 10, overflow: 'hidden',
-          boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
-          background: isImg ? 'transparent' : 'white',
-        }}
-      >
-        {/* Header */}
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: 12,
-          padding: '10px 14px',
-          background: 'rgba(0, 0, 0, 0.75)',
-          flexShrink: 0,
-        }}>
-          <div style={{ flex: 1, minWidth: 0, color: 'white', fontSize: 15, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {doc.name}
-          </div>
-          {isPdf && url && (
-            <a
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Ouvrir dans un nouvel onglet (toutes les pages)"
-              aria-label="Ouvrir dans un nouvel onglet"
-              style={{
-                width: 32, height: 32, borderRadius: 8, border: 'none',
-                background: 'rgba(255,255,255,0.15)', color: 'white',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                textDecoration: 'none', flexShrink: 0,
-              }}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>
-              </svg>
-            </a>
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Fermer"
-            style={{
-              width: 32, height: 32, borderRadius: 8, border: 'none',
-              background: 'rgba(255,255,255,0.15)', color: 'white',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              cursor: 'pointer', flexShrink: 0,
-            }}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-            </svg>
-          </button>
-        </div>
-
-        {/* Content */}
-        {isImg ? (
-          <img
-            src={url}
-            alt={doc.name}
-            style={{
-              display: 'block', maxWidth: '100%', maxHeight: '100%',
-              objectFit: 'contain', minHeight: 0,
-            }}
-          />
-        ) : (
-          <iframe
-            src={url}
-            title={doc.name}
-            style={{
-              border: 'none', background: 'var(--surface)',
-              width: 'min(1000px, 92vw)', height: '85vh', minHeight: 0,
-            }}
-          />
-        )}
-      </div>
-    </div>
+      ) : isImg ? <img src={url} alt={doc.name} /> : <iframe src={url} title={doc.name} />}
+    </div>,
+    document.body,
   )
 }
 
-// ---------------------------------------------------------------------------
-// Sub-components
-// ---------------------------------------------------------------------------
-
-function FileIcon({ mimeType }: { mimeType: string }) {
-  const isPdf = mimeType === 'application/pdf'
-  const isImg = mimeType.startsWith('image/')
-  const bg = isPdf ? 'var(--danger-bg)' : isImg ? 'var(--info-bg)' : 'var(--surface-muted)'
-  const fg = isPdf ? 'var(--danger)' : isImg ? 'var(--primary)' : 'var(--text-muted)'
-  return (
-    <div style={{
-      width: 34, height: 34, borderRadius: 8, background: bg, color: fg,
-      display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-      fontSize: 13, fontWeight: 800,
-    }}>
-      {isPdf ? 'PDF' : isImg ? 'IMG' : 'DOC'}
-    </div>
-  )
-}
-
-function IconBtn({ onClick, title, children, danger }: { onClick: () => void; title: string; children: React.ReactNode; danger?: boolean }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={title}
-      aria-label={title}
-      style={{
-        width: 28, height: 28, borderRadius: 6, border: '1px solid var(--border-color)',
-        background: 'var(--surface)', color: danger ? 'var(--danger)' : 'var(--text-muted)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
-        flexShrink: 0,
-      }}
-    >
-      {children}
-    </button>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// Main component
-// ---------------------------------------------------------------------------
-
-export const DossierDocuments = memo(function DossierDocuments({ patientKey, bilans, standaloneDocs, onRename, onDelete, onAddRaw, onRemask, onHydrateBinary }: DossierDocumentsProps) {
-  void patientKey
-  const [renamingKey, setRenamingKey] = useState<string | null>(null)
+export const DossierDocuments = memo(function DossierDocuments({ bilans, standaloneDocs, onRename, onDelete, onAddRaw, onRemask, onHydrateBinary }: DossierDocumentsProps) {
+  const [menuDoc, setMenuDoc] = useState<UnifiedDoc | null>(null)
+  const [renaming, setRenaming] = useState<UnifiedDoc | null>(null)
   const [renameValue, setRenameValue] = useState('')
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState<UnifiedDoc | null>(null)
   const [viewingDoc, setViewingDoc] = useState<UnifiedDoc | null>(null)
-  const [showSourceMenu, setShowSourceMenu] = useState(false)
-  const cameraInputRef = useRef<HTMLInputElement>(null)
-  const galleryInputRef = useRef<HTMLInputElement>(null)
-  const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Build unified list
   const unified: UnifiedDoc[] = []
@@ -380,241 +221,79 @@ export const DossierDocuments = memo(function DossierDocuments({ patientKey, bil
   }
   unified.sort((a, b) => (a.addedAt < b.addedAt ? 1 : -1))
 
-  const startRename = (doc: UnifiedDoc) => {
-    setRenamingKey(doc.key)
-    setRenameValue(doc.name)
+  const target = (doc: UnifiedDoc): DeleteTarget | null =>
+    doc.kind === 'bilan' && doc.bilanId != null && doc.docIndex != null ? { kind: 'bilan', bilanId: doc.bilanId, docIndex: doc.docIndex }
+      : doc.kind === 'standalone' && doc.docId ? { kind: 'standalone', docId: doc.docId }
+        : null
+
+  const commitRename = () => {
+    const name = renameValue.trim()
+    const t = renaming && target(renaming)
+    if (t && name && name !== renaming.name) onRename(t, name)
+    setRenaming(null)
   }
 
-  const commitRename = (doc: UnifiedDoc) => {
-    const trimmed = renameValue.trim()
-    if (!trimmed || trimmed === doc.name) { setRenamingKey(null); return }
-    if (doc.kind === 'bilan' && doc.bilanId != null && doc.docIndex != null) {
-      onRename({ kind: 'bilan', bilanId: doc.bilanId, docIndex: doc.docIndex }, trimmed)
-    } else if (doc.kind === 'standalone' && doc.docId) {
-      onRename({ kind: 'standalone', docId: doc.docId }, trimmed)
-    }
-    setRenamingKey(null)
-  }
-
-  const handleFiles = async (files: FileList | null, inputRef?: React.RefObject<HTMLInputElement | null>) => {
-    if (!files) return
-    for (const file of Array.from(files)) {
-      const mimeType = file.type || 'application/octet-stream'
-      if (!mimeType.startsWith('image/') && mimeType !== 'application/pdf') continue
+  const handleFiles = async (files: File[]) => {
+    for (const file of files) {
+      if (!file.type.startsWith('image/') && file.type !== 'application/pdf') continue
       const dataUrl = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader()
         reader.onload = () => resolve(reader.result as string)
         reader.onerror = () => reject(reader.error)
         reader.readAsDataURL(file)
       })
-      onAddRaw(dataUrl, file.name, mimeType)
+      onAddRaw(dataUrl, file.name, file.type)
     }
-    const ref = inputRef ?? fileInputRef
-    if (ref.current) ref.current.value = ''
   }
 
+  const origin = (doc: UnifiedDoc) => doc.kind === 'bilan'
+    ? `${doc.bilanZone ?? 'Bilan'} du ${doc.bilanDate}`
+    : doc.generated ? sourceBadgeLabel(doc.patientDocSource, doc.mimeType) ?? 'Créé par l’application' : 'Ajouté au dossier'
+
   return (
-    <div style={{ marginTop: '0.5rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.2rem 0.5rem', marginBottom: '0.5rem' }}>
-        <div style={{ flex: 1, height: 1, background: 'var(--border-color)' }} />
-        <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)', fontWeight: 700 }}>
-          DOCUMENTS {unified.length > 0 && `· ${unified.length}`}
-        </span>
-        <div style={{ flex: 1, height: 1, background: 'var(--border-color)' }} />
-      </div>
-
-      {/* Hidden file inputs */}
-      <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={e => handleFiles(e.target.files, cameraInputRef)} />
-      <input ref={galleryInputRef} type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={e => handleFiles(e.target.files, galleryInputRef)} />
-      <input ref={fileInputRef} type="file" accept="application/pdf,image/*" multiple style={{ display: 'none' }} onChange={e => handleFiles(e.target.files)} />
-
-      {/* Add button with source menu */}
-      <div style={{ position: 'relative', marginBottom: '0.6rem' }}>
-        <button
-          type="button"
-          onClick={() => setShowSourceMenu(prev => !prev)}
-          style={{
-            width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            gap: '0.35rem', padding: '0.6rem 0.5rem',
-            borderRadius: 'var(--radius-lg)', border: '2px dashed var(--border-color)',
-            background: 'transparent', color: 'var(--primary)', fontWeight: 600, fontSize: '0.925rem', cursor: 'pointer',
-          }}
-        >
-          <span style={{ fontSize: '1rem', lineHeight: 1 }}>+</span> Ajouter un document
-        </button>
-        {showSourceMenu && (
-          <>
-          <div onClick={() => setShowSourceMenu(false)} style={{ position: 'fixed', inset: 0, zIndex: 19 }} />
-          <div style={{ position: 'absolute', left: 0, right: 0, top: '100%', marginTop: 4, background: 'var(--surface)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-lg)', boxShadow: '0 4px 16px rgba(0,0,0,0.12)', zIndex: 20, overflow: 'hidden' }}>
-            {[
-              { ref: cameraInputRef, label: 'Prendre une photo', icon: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg> },
-              { ref: galleryInputRef, label: 'Galerie photo', icon: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg> },
-              { ref: fileInputRef, label: 'Fichiers', icon: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> },
-            ].map((opt, i) => (
-              <button key={i} type="button"
-                onClick={() => { setShowSourceMenu(false); opt.ref.current?.click() }}
-                style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '0.7rem 1rem', background: 'none', border: 'none', borderBottom: '1px solid var(--border-color)', cursor: 'pointer', fontSize: '0.975rem', color: 'var(--text-main)', fontWeight: 500 }}>
-                <span style={{ color: 'var(--primary)', display: 'flex' }}>{opt.icon}</span>
-                {opt.label}
-              </button>
-            ))}
-          </div>
-          </>
-        )}
-      </div>
-
+    <div className="docs">
       {unified.length === 0 ? (
-        <div style={{ padding: '12px 4px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 14 }}>
-          Aucun document.
+        <div className="ui-empty">
+          <IconFile size={30} />
+          <strong>Aucun document</strong>
+          <p>Ordonnances, radios, comptes rendus : tout se range ici.</p>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {unified.map(doc => {
-            const isRenaming = renamingKey === doc.key
-            const isConfirmingDelete = confirmDeleteId === doc.key
-            return (
-              <div
-                key={doc.key}
-                style={{
-                  background: 'var(--surface)', border: '1px solid var(--border-color)',
-                  borderRadius: 'var(--radius-lg)', padding: '8px 10px',
-                  display: 'flex', alignItems: 'center', gap: 10,
-                }}
-              >
-                <FileIcon mimeType={doc.mimeType} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  {isRenaming ? (
-                    <input
-                      autoFocus
-                      value={renameValue}
-                      onChange={e => setRenameValue(e.target.value)}
-                      onBlur={() => commitRename(doc)}
-                      onKeyDown={e => {
-                        if (e.key === 'Enter') commitRename(doc)
-                        if (e.key === 'Escape') setRenamingKey(null)
-                      }}
-                      style={{
-                        width: '100%', fontSize: 15, fontWeight: 600, color: 'var(--text-main)',
-                        padding: '2px 6px', border: '1.5px solid var(--primary)',
-                        borderRadius: 6, outline: 'none', boxSizing: 'border-box',
-                      }}
-                    />
-                  ) : (
-                    <div
-                      onDoubleClick={() => startRename(doc)}
-                      title="Double-cliquez pour renommer"
-                      style={{
-                        fontSize: 15, fontWeight: 600, color: 'var(--text-main)',
-                        overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                        cursor: 'text',
-                      }}
-                    >
-                      {doc.name}
-                    </div>
-                  )}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2, flexWrap: 'wrap' }}>
-                    {doc.kind === 'bilan' ? (
-                      <span style={{
-                        display: 'inline-block', padding: '0 6px', borderRadius: 4,
-                        fontSize: 13, fontWeight: 600, background: 'var(--info-bg)', color: 'var(--primary)', lineHeight: '16px',
-                      }}>
-                        {doc.bilanZone ?? 'Bilan'} · {doc.bilanDate}
-                      </span>
-                    ) : doc.generated ? (
-                      <span style={{
-                        display: 'inline-block', padding: '0 6px', borderRadius: 4,
-                        fontSize: 13, fontWeight: 600, background: 'var(--warning-bg)', color: 'var(--warning)', lineHeight: '16px',
-                      }}>
-                        {sourceBadgeLabel(doc.patientDocSource, doc.mimeType) ?? 'Auto-généré'}
-                      </span>
-                    ) : (
-                      <span style={{
-                        display: 'inline-block', padding: '0 6px', borderRadius: 4,
-                        fontSize: 13, fontWeight: 600, background: 'var(--success-soft)', color: 'var(--success)', lineHeight: '16px',
-                      }}>
-                        Dossier
-                      </span>
-                    )}
-                    {doc.originalData && doc.masked && (
-                      <span style={{
-                        display: 'inline-block', padding: '0 6px', borderRadius: 4,
-                        fontSize: 13, fontWeight: 600, background: 'var(--seance-soft)', color: 'var(--seance)', lineHeight: '16px',
-                      }}>
-                        Anonymisé
-                      </span>
-                    )}
-                    {doc.originalData && !doc.masked && (
-                      <span
-                        onClick={e => { e.stopPropagation(); if (doc.kind === 'standalone' && doc.docId && onRemask) onRemask(doc.docId) }}
-                        style={{
-                          display: 'inline-flex', alignItems: 'center', gap: 3, padding: '0 6px', borderRadius: 4,
-                          fontSize: 13, fontWeight: 600, background: 'var(--danger-soft)', color: 'var(--danger)', lineHeight: '16px',
-                          cursor: onRemask && doc.kind === 'standalone' ? 'pointer' : 'default',
-                        }}
-                        title={onRemask && doc.kind === 'standalone' ? 'Cliquez pour anonymiser' : undefined}
-                      >
-                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                        Non anonymisé
-                      </span>
-                    )}
-                    <span style={{ fontSize: 13.5, color: 'var(--text-muted)' }}>
-                      {formatSize(getDisplayData(doc), doc.mimeType)} · {formatDate(doc.addedAt)}
-                    </span>
-                  </div>
-                </div>
-                <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-                  <IconBtn onClick={() => setViewingDoc(doc)} title="Visualiser">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
-                    </svg>
-                  </IconBtn>
-                  <IconBtn onClick={() => triggerDownload(doc)} title="Télécharger">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
-                    </svg>
-                  </IconBtn>
-                  <IconBtn onClick={() => startRename(doc)} title="Renommer">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                    </svg>
-                  </IconBtn>
-                  {isConfirmingDelete ? (
-                    <>
-                      <IconBtn
-                        onClick={() => {
-                          if (doc.kind === 'standalone' && doc.docId) {
-                            onDelete({ kind: 'standalone', docId: doc.docId })
-                          } else if (doc.kind === 'bilan' && typeof doc.bilanId === 'number' && typeof doc.docIndex === 'number') {
-                            onDelete({ kind: 'bilan', bilanId: doc.bilanId, docIndex: doc.docIndex })
-                          }
-                          setConfirmDeleteId(null)
-                        }}
-                        title="Confirmer"
-                        danger
-                      >
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                          <polyline points="20 6 9 17 4 12"/>
-                        </svg>
-                      </IconBtn>
-                      <IconBtn onClick={() => setConfirmDeleteId(null)} title="Annuler">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-                        </svg>
-                      </IconBtn>
-                    </>
-                  ) : (
-                    <IconBtn onClick={() => setConfirmDeleteId(doc.key)} title="Supprimer" danger>
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-                      </svg>
-                    </IconBtn>
-                  )}
-                </div>
-              </div>
-            )
-          })}
-        </div>
+        <ul className="ui-card docs-list">
+          {unified.map(doc => (
+            <li key={doc.key}>
+              <button type="button" className="docs-open" onClick={() => setViewingDoc(doc)}>
+                <span className="docs-icon">{doc.mimeType.startsWith('image/') ? <IconImage size={20} /> : <IconFileText size={20} />}</span>
+                <span>
+                  <strong>{doc.name}</strong>
+                  <small>{[origin(doc), formatDate(doc.addedAt), formatSize(getDisplayData(doc))].filter(Boolean).join(' · ')}</small>
+                  {doc.originalData && <span className={`ui-badge ${doc.masked ? 'tone-success' : 'tone-warning'}`}>{doc.masked ? 'Anonymisé pour l’IA' : 'Non anonymisé'}</span>}
+                </span>
+              </button>
+              <button type="button" className="ui-icon-btn" aria-label={`Actions pour ${doc.name}`} onClick={() => setMenuDoc(doc)}><IconMoreH size={20} /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <DocumentSourceButton onFiles={handleFiles} />
+
+      <ActionSheet open={!!menuDoc} onClose={() => setMenuDoc(null)} title={menuDoc?.name} actions={menuDoc ? [
+        { label: 'Télécharger', icon: <IconDownload />, disabled: !getDisplayData(menuDoc), onClick: () => triggerDownload(menuDoc) },
+        { label: 'Renommer', icon: <IconEdit />, onClick: () => { setRenameValue(menuDoc.name); setRenaming(menuDoc) } },
+        ...(menuDoc.originalData && !menuDoc.masked && menuDoc.docId && onRemask
+          ? [{ label: 'Anonymiser', icon: <IconLock />, onClick: () => onRemask(menuDoc.docId!) }] : []),
+        { label: 'Supprimer', icon: <IconTrash />, tone: 'danger' as const, onClick: () => setDeleting(menuDoc) },
+      ] : []} />
+
+      {renaming && (
+        <ConfirmDialog title="Renommer le document" confirmLabel="Renommer" onConfirm={commitRename} onCancel={() => setRenaming(null)}>
+          <input className="input-luxe" aria-label="Nom du document" autoFocus value={renameValue} onChange={e => setRenameValue(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') commitRename() }} />
+        </ConfirmDialog>
+      )}
+      {deleting && (
+        <ConfirmDialog title="Supprimer ce document ?" confirmLabel="Supprimer" danger onCancel={() => setDeleting(null)} onConfirm={() => { const t = target(deleting); if (t) onDelete(t); setDeleting(null) }}>
+          « {deleting.name} » sera retiré du dossier.
+        </ConfirmDialog>
       )}
 
       {viewingDoc && (

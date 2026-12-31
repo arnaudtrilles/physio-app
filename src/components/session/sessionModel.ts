@@ -96,9 +96,9 @@ function byUse(values: string[], defaults: string[], max: number): string[] {
   return [...used, ...defaults].reduce(addUnique, [] as string[]).slice(0, max)
 }
 
-/** Les techniques que ce praticien note le plus souvent d'abord, complétées par une base courante. */
-export function suggestTechniques(history: NoteSeanceRecord[]): string[] {
-  return byUse(history.flatMap(n => n.data.interventions ?? []), TECHNIQUES, 10)
+/** Les techniques que ce praticien note le plus souvent, puis celles de son profil, puis une base courante. */
+export function suggestTechniques(history: NoteSeanceRecord[], own: string[] = []): string[] {
+  return byUse(history.flatMap(n => n.data.interventions ?? []), [...own, ...TECHNIQUES], 12)
 }
 
 export function suggestTests(history: NoteSeanceRecord[], zone: BilanType): string[] {

@@ -69,7 +69,7 @@ export function DashboardPage({ profile, patients, visits, onOpenPatient, onOpen
         <button type="button" className="ui-btn primary" disabled={patients.length === 0} onClick={() => setPicking(true)}>
           <IconActivity size={20} />Nouvelle séance
         </button>
-        <button type="button" className="ui-btn" data-tutorial="new-patient-btn" onClick={onNewPatient}>
+        <button type="button" className="ui-btn" onClick={onNewPatient}>
           <IconPlus size={20} />Nouveau patient
         </button>
       </div>

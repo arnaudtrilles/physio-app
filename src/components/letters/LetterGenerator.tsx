@@ -1,4 +1,5 @@
 import { ScreenHeader } from '../../design/ui'
+import { IconLock } from '../../design/icons'
 import { useMemo, useState } from 'react'
 import type { LetterType, LetterFormData, LetterRecord, ProfileData, BilanRecord, BilanIntermediaireRecord, NoteSeanceRecord, LetterAuditEntry } from '../../types'
 import { LETTER_TYPES, buildLetterPrompt, letterTitleFor, getLetterTypeMeta, buildPatientPrefill } from '../../utils/letterPrompts'
@@ -491,11 +492,11 @@ export function LetterGenerator(props: LetterGeneratorProps) {
         {phase === 'select' && (missingApiKey || missingPraticien) && (
           <div style={{ background: 'var(--warning-bg)', border: '1px solid var(--warning)', borderRadius: 'var(--radius-lg)', padding: '0.85rem 1rem', marginBottom: '1rem' }}>
             <p style={{ margin: 0, fontSize: '0.975rem', color: 'var(--warning)', fontWeight: 600 }}>
-              ⚠ Configuration incomplète
+              À compléter
             </p>
             <p style={{ margin: '4px 0 0', fontSize: '0.925rem', color: 'var(--warning)', lineHeight: 1.5 }}>
-              {missingApiKey && <>• Service IA indisponible — vérifiez votre connexion.<br/></>}
-              {missingPraticien && <>• Vos informations praticien (nom, ville) sont incomplètes. Renseignez-les dans votre profil pour un en-tête correct.</>}
+              {missingApiKey && <>Service IA indisponible, vérifiez votre connexion.<br/></>}
+              {missingPraticien && <>Ajoutez votre nom et votre ville dans votre profil pour l’en-tête du courrier.</>}
             </p>
           </div>
         )}
@@ -503,23 +504,7 @@ export function LetterGenerator(props: LetterGeneratorProps) {
         {/* ── PHASE 1 : SÉLECTION DU TYPE ─── */}
         {phase === 'select' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <p style={{ fontSize: '1rem', color: 'var(--text-muted)', margin: '0 0 8px' }}>
-              Choisissez le type de courrier à rédiger. Les champs seront pré-remplis à partir des données patient.
-            </p>
-            {/* ── Bandeau confidentialité ─── */}
-            <div style={{
-              display: 'flex', gap: 10, alignItems: 'flex-start',
-              background: 'var(--success-soft)', border: '1px solid var(--success-border)',
-              borderRadius: 'var(--radius-lg)', padding: '0.8rem 0.95rem',
-              marginBottom: 4,
-            }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--success)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 2 }}>
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-              </svg>
-              <div style={{ fontSize: '0.925rem', color: 'var(--success)', lineHeight: 1.45 }}>
-                <strong>Confidentialité patient préservée.</strong> Le nom, prénom et date de naissance du patient, ainsi que le nom du médecin destinataire, sont <strong>pseudonymisés localement</strong> avant l'envoi à l'IA. L'IA reçoit uniquement l'âge, la pathologie et les données cliniques — aucune donnée identifiante ne quitte votre appareil.
-              </div>
-            </div>
+            <p className="privacy-line"><IconLock size={16} />Le nom et la date de naissance du patient, ainsi que le nom du médecin, sont remplacés sur votre appareil avant l’envoi à l’IA.</p>
             {LETTER_TYPES.map(t => (
               <button
                 key={t.id}

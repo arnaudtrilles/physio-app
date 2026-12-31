@@ -1,4 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
+import { ConfirmDialog } from '../design/ui'
+import { IconClose } from '../design/icons'
 
 interface DocumentMaskerProps {
   imageDataUrl: string
@@ -161,26 +164,16 @@ export function DocumentMasker({ imageDataUrl, fileName, onConfirm, onCancel }: 
     onConfirm(maskedDataUrl, rects.length)
   }
 
-  return (
-    <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.85)', display: 'flex', flexDirection: 'column', zIndex: 3000 }}>
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0.6rem 0.75rem', background: 'var(--surface)', borderBottom: '1px solid var(--border-color)' }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 700, fontSize: '0.975rem', color: 'var(--primary-dark)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Masquer les infos patient</div>
-          <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{fileName}</div>
+  return createPortal(
+    <div className="doc-viewer masker" role="dialog" aria-modal="true" aria-label="Masquer les informations du patient">
+      <header>
+        <div>
+          <strong>Masquer l’identité du patient</strong>
+          <small>Tracez un rectangle sur chaque information à cacher.</small>
         </div>
-        <button onClick={onCancel} style={{ flexShrink: 0, width: 30, height: 30, borderRadius: 8, background: 'var(--secondary)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-      </div>
-
-      {/* Instructions */}
-      <div style={{ padding: '0.4rem 0.75rem', background: '#fffbeb', borderBottom: '1px solid #fde68a', fontSize: '0.875rem', color: '#92400e', lineHeight: 1.35 }}>
-        Tracez un rectangle sur les infos sensibles (nom, date de naissance, n° sécu).
-      </div>
-
-      {/* Canvas */}
-      <div ref={containerRef} style={{ flex: 1, overflow: 'hidden', display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 0 }}>
+        <button type="button" className="ui-icon-btn" onClick={onCancel} aria-label="Fermer"><IconClose size={20} /></button>
+      </header>
+      <div ref={containerRef} className="masker-canvas" aria-label={fileName}>
         <canvas
           ref={canvasRef}
           onMouseDown={handleStart}
@@ -190,70 +183,24 @@ export function DocumentMasker({ imageDataUrl, fileName, onConfirm, onCancel }: 
           onTouchStart={handleStart}
           onTouchMove={handleMove}
           onTouchEnd={handleEnd}
-          style={{ cursor: 'crosshair', background: 'var(--surface)', boxShadow: '0 4px 12px rgba(0,0,0,0.3)', borderRadius: 4, touchAction: 'none' }}
+          
         />
       </div>
-
-      {/* Actions */}
-      <div style={{ padding: '0.6rem 0.75rem', background: 'var(--surface)', borderTop: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div style={{ display: 'flex', gap: 6 }}>
-          <button onClick={maskHeader}
-            style={{ flex: 1, minWidth: 0, padding: '0.35rem 0.2rem', borderRadius: 6, background: '#fffbeb', border: '1.5px solid #fde68a', color: '#92400e', fontWeight: 600, fontSize: '0.875rem', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, whiteSpace: 'nowrap' }}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="6" rx="1" fill="currentColor"/><rect x="3" y="11" width="18" height="10" rx="1"/></svg>
-            En-tête
-          </button>
-          <button onClick={undoLast} disabled={rects.length === 0}
-            style={{ flex: 1, minWidth: 0, padding: '0.35rem 0.2rem', borderRadius: 6, background: 'var(--secondary)', border: '1.5px solid var(--border-color)', color: rects.length === 0 ? 'var(--text-muted)' : 'var(--text-main)', fontWeight: 600, fontSize: '0.875rem', cursor: rects.length === 0 ? 'not-allowed' : 'pointer', opacity: rects.length === 0 ? 0.5 : 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, whiteSpace: 'nowrap' }}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>
-            Annuler
-          </button>
-          <button onClick={clearAll} disabled={rects.length === 0}
-            style={{ flex: 1, minWidth: 0, padding: '0.35rem 0.2rem', borderRadius: 6, background: 'var(--secondary)', border: '1.5px solid var(--border-color)', color: rects.length === 0 ? 'var(--text-muted)' : '#dc2626', fontWeight: 600, fontSize: '0.875rem', cursor: rects.length === 0 ? 'not-allowed' : 'pointer', opacity: rects.length === 0 ? 0.5 : 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, whiteSpace: 'nowrap' }}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
-            Effacer
-          </button>
+      <footer>
+        <div className="masker-tools">
+          <button type="button" className="ui-btn small" onClick={maskHeader}>Masquer l’en-tête</button>
+          <button type="button" className="ui-btn small" onClick={undoLast} disabled={rects.length === 0}>Annuler le dernier</button>
+          <button type="button" className="ui-btn small" onClick={clearAll} disabled={rects.length === 0}>Tout effacer</button>
         </div>
-        {showNoMaskWarning ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div style={{ padding: '8px 10px', background: '#fffbeb', border: '1.5px solid #fde68a', borderRadius: 8, fontSize: '0.9rem', color: '#92400e', lineHeight: 1.45 }}>
-              <div style={{ fontWeight: 700, marginBottom: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#d97706" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                Vérification avant validation
-              </div>
-              Avez-vous bien masqué toutes les zones sensibles ?
-              <div style={{ marginTop: 4, paddingLeft: 4 }}>
-                • Nom et prénom du patient{'\n'}
-                • Date de naissance{'\n'}
-                • N° de sécurité sociale / assurance maladie{'\n'}
-                • Adresse du patient{'\n'}
-                • En-tête et signature du médecin{'\n'}
-                • Tout autre identifiant personnel
-              </div>
-            </div>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <button onClick={() => setShowNoMaskWarning(false)}
-                style={{ flex: 1, minWidth: 0, padding: '0.55rem 0.4rem', borderRadius: 8, background: 'var(--secondary)', border: '1.5px solid var(--border-color)', color: 'var(--text-main)', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                Retour
-              </button>
-              <button onClick={handleConfirm}
-                style={{ flex: 2, minWidth: 0, padding: '0.55rem 0.4rem', borderRadius: 8, background: 'linear-gradient(135deg, #1e3a8a, #2563eb)', border: 'none', color: 'white', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                J'ai vérifié, valider{rects.length > 0 ? ` (${rects.length})` : ''}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', gap: 6 }}>
-            <button onClick={onCancel}
-              style={{ flex: 1, minWidth: 0, padding: '0.55rem 0.4rem', borderRadius: 8, background: 'var(--secondary)', border: '1.5px solid var(--border-color)', color: 'var(--text-main)', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-              Annuler
-            </button>
-            <button onClick={() => setShowNoMaskWarning(true)}
-              style={{ flex: 2, minWidth: 0, padding: '0.55rem 0.4rem', borderRadius: 8, background: 'linear-gradient(135deg, #1e3a8a, #2563eb)', border: 'none', color: 'white', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              Valider{rects.length > 0 ? ` (${rects.length})` : ''}
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
+        <button type="button" className="ui-btn primary grow" onClick={() => setShowNoMaskWarning(true)}>Valider</button>
+      </footer>
+      {showNoMaskWarning && (
+        <ConfirmDialog title="Tout est bien masqué ?" confirmLabel="Oui, valider" onConfirm={handleConfirm} onCancel={() => setShowNoMaskWarning(false)}>
+          {rects.length === 0 && <><strong>Aucune zone n’est masquée.</strong><br /></>}
+          Vérifiez le nom, la date de naissance, le numéro d’assurance, l’adresse, ainsi que l’en-tête et la signature du médecin.
+        </ConfirmDialog>
+      )}
+    </div>,
+    document.body,
   )
 }

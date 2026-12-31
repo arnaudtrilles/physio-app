@@ -1,3 +1,4 @@
+import { BottomSheet } from '../design/sheets'
 import { memo } from 'react'
 import type { BilanRecord } from '../types'
 
@@ -65,115 +66,13 @@ export const BilanResumeModal = memo(function BilanResumeModal({ record, bilanNu
   const hasContent = !!(r.hypothese || r.plan.length > 0 || r.conseils.length > 0)
 
   return (
-    <div
-      onClick={onClose}
-      style={{
-        position: 'fixed', inset: 0, zIndex: 10000,
-        background: 'rgba(15, 23, 42, 0.55)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        padding: 16, boxSizing: 'border-box',
-      }}
-    >
-      <div
-        onClick={e => e.stopPropagation()}
-        style={{
-          width: '100%', maxWidth: 380, maxHeight: '85vh', overflowY: 'auto',
-          background: 'var(--surface)', borderRadius: 14, boxShadow: '0 20px 50px rgba(0,0,0,0.3)',
-        }}
-      >
-        {/* Header */}
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: 10,
-          padding: '12px 14px', borderBottom: '1px solid var(--surface-muted)',
-          position: 'sticky', top: 0, background: 'var(--surface)', zIndex: 1,
-        }}>
-          <div style={{
-            width: 30, height: 30, borderRadius: 8, background: 'var(--info-soft)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-          }}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-              <polyline points="14 2 14 8 20 8"/>
-              <line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
-            </svg>
-          </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              Résumé · Bilan N°{bilanNum}
-              {record.customLabel ? ` — ${record.customLabel}` : ''}
-            </div>
-            <div style={{ fontSize: 13.5, color: 'var(--text-muted)', marginTop: 1 }}>
-              {record.dateBilan}{record.zone ? ` · ${record.zone}` : ''}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Fermer"
-            style={{
-              width: 30, height: 30, borderRadius: 8, border: 'none',
-              background: 'var(--secondary)', color: 'var(--text-muted)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              cursor: 'pointer', flexShrink: 0,
-            }}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-            </svg>
-          </button>
-        </div>
-
-        {/* Body */}
-        <div style={{ padding: '12px 14px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {!hasContent && (
-            <div style={{ padding: '24px 8px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 14, lineHeight: 1.5 }}>
-              Rien n'a été renseigné dans le bilan pour ces sections (hypothèse, plan, conseils).
-            </div>
-          )}
-
-          {r.hypothese && (
-            <Section title="Hypothèse">
-              <p style={{ margin: 0 }}>{r.hypothese}</p>
-            </Section>
-          )}
-          {r.plan.length > 0 && (
-            <Section title="Plan de prise en charge">
-              <BulletList items={r.plan} />
-            </Section>
-          )}
-          {r.conseils.length > 0 && (
-            <Section title="Conseils donnés">
-              <BulletList items={r.conseils} />
-            </Section>
-          )}
-        </div>
+    <BottomSheet open onClose={onClose} title={`Résumé du bilan n°${bilanNum}`} subtitle={[record.customLabel, record.zone, record.dateBilan].filter(Boolean).join(', ')}>
+      <div className="resume">
+        {!hasContent && <p>Rien n’a été renseigné dans l’hypothèse, le plan ou les conseils de ce bilan.</p>}
+        {r.hypothese && <section><h3>Hypothèse</h3><p>{r.hypothese}</p></section>}
+        {r.plan.length > 0 && <section><h3>Plan de prise en charge</h3><ul>{r.plan.map((t, i) => <li key={i}>{t}</li>)}</ul></section>}
+        {r.conseils.length > 0 && <section><h3>Conseils donnés</h3><ul>{r.conseils.map((t, i) => <li key={i}>{t}</li>)}</ul></section>}
       </div>
-    </div>
+    </BottomSheet>
   )
 })
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <div style={{
-        fontSize: 13, fontWeight: 700, color: 'var(--primary)',
-        marginBottom: 3,
-      }}>
-        {title}
-      </div>
-      <div style={{ fontSize: 15, color: 'var(--text-main)', lineHeight: 1.4 }}>
-        {children}
-      </div>
-    </div>
-  )
-}
-
-function BulletList({ items }: { items: string[] }) {
-  return (
-    <ul style={{ margin: 0, paddingLeft: 16, display: 'flex', flexDirection: 'column', gap: 3 }}>
-      {items.map((t, i) => (
-        <li key={i} style={{ lineHeight: 1.4 }}>{t}</li>
-      ))}
-    </ul>
-  )
-}

@@ -84,10 +84,10 @@ import { AuthScreen } from './components/AuthScreen'
 import { OnboardingScreen } from './components/OnboardingScreen'
 import { LockScreen } from './components/LockScreen'
 import { enrollAppLock, disableAppLock } from './lib/appLock'
-import { Tutorial, type TutorialStep } from './components/Tutorial'
-import { SplashScreen } from './components/SplashScreen'
+import { Tutorial } from './components/Tutorial'
+import { LoadingScreen, SplashScreen } from './components/SplashScreen'
+import { EntryScreen } from './components/EntryScreen'
 // ── Design system + patient command center ────────────────────────────────
-import { colors as c } from './design/tokens'
 import { ProfilePage } from './components/profile/ProfilePage'
 import { PricingPage } from './components/pricing/PricingPage'
 import { SettingsPage } from './components/settings/SettingsPage'
@@ -159,14 +159,6 @@ const INITIAL_DB = supabaseConfigured ? [] : DEMO_DB
 
 const DEFAULT_PROFILE: ProfileData = { nom: '', prenom: '', profession: 'Kinésithérapeute', photo: null }
 
-const TUTORIAL_STEPS: TutorialStep[] = [
-  { id: 'welcome', emoji: '🏥', title: 'Créons votre premier bilan', description: 'Je vous guide pas à pas dans la création d\'un dossier patient complet. Ça prend 2 minutes !', selector: null, tooltip: 'center' },
-  { id: 'new-patient', emoji: '➕', title: 'Nouveau patient', description: 'Appuyez sur ce bouton pour créer votre premier dossier et démarrer le bilan initial.', selector: '[data-tutorial="new-patient-btn"]', tooltip: 'top', padding: 10 },
-  { id: 'identity', emoji: '👤', title: 'Identité', description: 'À cette étape, renseignez les informations d\'identité de votre patient.', selector: null, tooltip: 'center' },
-  { id: 'bilan', emoji: '🔍', title: 'Bilan clinique', description: 'Ici, votre bilan clinique optimisé pour la zone concernée — infos générales, douleur, examen et conseils. Enregistrez à la fin.', selector: null, tooltip: 'center' },
-  { id: 'done', emoji: '🎉', title: 'Bilan créé avec succès !', description: 'Excellent travail. Que souhaitez-vous faire avec ce bilan ?', selector: null, tooltip: 'center', isActionStep: true },
-]
-
 async function eraseDeviceAndReload(): Promise<void> {
   await purgeLocalPHI()
   window.location.assign('/')
@@ -202,7 +194,6 @@ function App() {
     return !last || Date.now() - parseInt(last) > 60000
   })
   const [tutorialActive, setTutorialActive] = useState(() => localStorage.getItem('physio_tutorial_done') !== 'true')
-  const [tutorialIdx, setTutorialIdx] = useState(0)
 
   const [step, setStep] = useState<Step>('dashboard')
   const [initialLetterType, setInitialLetterType] = useState<string | null>(null)
@@ -298,8 +289,13 @@ function App() {
   useEffect(() => {
     if (!onboarded && syncStatus === 'done' && profile.nom && profile.nom.trim() !== '') {
       setOnboarded(true)
+      localStorage.setItem('physio_tutorial_done', 'true')
+      setTutorialActive(false)
     }
   }, [onboarded, syncStatus, profile.nom, setOnboarded])
+  // Tant que le cloud n'a pas répondu une première fois, un profil vide ne veut pas dire « nouveau compte ».
+  const [cloudRead, setCloudRead] = useState(false)
+  if (syncStatus === 'done' && !cloudRead) setCloudRead(true)
 
   // Vérifie l'accès à une feature Pro — affiche un toast cliquable si non autorisé.
   // L'email pour le bypass admin vient de l'auth Supabase (`user.email`), pas du
@@ -1694,42 +1690,6 @@ Règles :
     setTutorialActive(false)
   }
 
-  const handleTutorialNext = () => {
-    const next = tutorialIdx + 1
-    if (next >= TUTORIAL_STEPS.length) { handleTutorialDone(); return }
-    if (tutorialIdx === 0) setStep('dashboard')
-    else if (tutorialIdx === 1) {
-      resetForm()
-      setFormData({ nom: 'DUPONT', prenom: 'Jean', dateNaissance: '15/06/1985', sexe: 'masculin', profession: 'Employé de bureau', sport: 'Tennis (2x/semaine)', famille: 'Pas d\'antécédents familiaux connus', chirurgie: 'Appendicectomie (2015)', notes: 'Patient motivé, douleur depuis 3 semaines suite à un effort au sport' })
-      setSelectedBodyZone('Épaule')
-      setCurrentBilanDataOverride({ douleur: { debutSymptomes: 'Il y a 3 semaines, lors d\'un match de tennis', localisationActuelle: 'Face antérieure de l\'épaule droite avec irradiation vers le cou', evnPire: '7', evnMieux: '2', evnMoy: '4', douleurType: 'Mécanique, sharp lors des mouvements', mouvementsEmpirent: 'Élévation du bras au-dessus de la tête, rotation interne', mouvementsSoulagent: 'Repos, antalgiques, application de froid', douleurNocturne: 'oui', douleurNocturneType: 'Douleur en décubitus latéral', insomniante: 'non' } })
-      setPatientMode('new')
-      setStep('identity')
-    }
-    else if (tutorialIdx === 2) { setBilanZoneBackStep('identity'); setStep('bilan_zone') }
-    else if (tutorialIdx === 3) setStep('database')
-    setTutorialIdx(next)
-  }
-
-  const handleTutorialIA = () => {
-    const patBilans = selectedPatient ? db.filter(r => pk(r.nom || '', r.prenom || '') === selectedPatient) : []
-    const last = patBilans[patBilans.length - 1]
-    if (last) { setCurrentBilanId(last.id); setStep('analyse_ia') }
-    handleTutorialDone()
-  }
-
-  const handleTutorialExercices = () => {
-    if (!requirePlan('fiche_exercices')) return
-    setFicheBackStep('database')
-    setStep('fiche_exercice')
-    handleTutorialDone()
-  }
-
-  const handleTutorialPDF = () => {
-    setStep('database')
-    handleTutorialDone()
-  }
-
   // ── Render ────────────────────────────────────────────────────────────────────
 
   // Patients archivés : données conservées, masquées dans l'UI
@@ -1770,13 +1730,7 @@ Règles :
   }
 
   // Auth gate: loading → login → app
-  if (authLoading) {
-    return (
-      <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: c.surfaceMuted }}>
-        <div className="spinner" style={{ width: 32, height: 32 }} />
-      </div>
-    )
-  }
+  if (authLoading) return <LoadingScreen />
 
   if (supabaseConfigured && !user) {
     return <AuthScreen />
@@ -1785,18 +1739,23 @@ Règles :
   if (supabaseConfigured && dataOwner === 'other') {
     return <ForeignDataScreen onSignOut={() => signOut(true)} onErase={eraseDeviceAndReload} />
   }
-  if (supabaseConfigured && dataOwner === 'checking') {
-    return (
-      <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: c.surfaceMuted }}>
-        <div className="spinner" style={{ width: 32, height: 32 }} />
-      </div>
-    )
-  }
+  if (supabaseConfigured && (dataOwner === 'checking' || !allDataLoaded)) return <LoadingScreen />
 
-  if (supabaseConfigured && !onboarded && allDataLoaded) {
+  if (supabaseConfigured && !onboarded && !profile.nom?.trim()) {
+    if (!cloudRead) return syncStatus === 'error' || !isOnline
+      ? (
+        <EntryScreen title="Vos dossiers n’ont pas pu être récupérés" subtitle="Vérifiez votre connexion internet. Vos données en ligne ne sont pas touchées.">
+          <div className="ui-form">
+            <button type="button" className="ui-btn primary grow" onClick={() => window.location.reload()}>Réessayer</button>
+            <button type="button" className="gate-link" onClick={() => { void handleSignOut() }}>Se déconnecter</button>
+          </div>
+        </EntryScreen>
+      )
+      : <LoadingScreen label="Nous récupérons vos dossiers" />
+    const meta = user?.user_metadata as { nom?: string; prenom?: string } | undefined
     return (
       <OnboardingScreen
-        initialProfile={profile}
+        initialProfile={{ ...profile, nom: meta?.nom ?? '', prenom: profile.prenom || (meta?.prenom ?? '') }}
         onComplete={(completed) => {
           setProfile(completed)
           setOnboarded(true)
@@ -1829,17 +1788,7 @@ Règles :
     <div className={`app-container${navTab ? ' with-nav' : ''}${step === 'database' && selectedPatient ? ' detail-open' : ''}`} ref={appContainerRef}>
       {showSplash && <SplashScreen onDone={() => { sessionStorage.setItem('splash_ts', Date.now().toString()); setShowSplash(false) }} />}
       {tutorialActive && !showSplash && (
-        <Tutorial
-          steps={TUTORIAL_STEPS}
-          currentIdx={tutorialIdx}
-          containerEl={appContainerRef.current}
-          onNext={handleTutorialNext}
-          onSkip={handleTutorialDone}
-          onDone={handleTutorialDone}
-          onActionIA={handleTutorialIA}
-          onActionExercices={handleTutorialExercices}
-          onActionPDF={handleTutorialPDF}
-        />
+        <Tutorial onDone={handleTutorialDone} />
       )}
       <ToastContainer toasts={toasts} onRemove={removeToast} />
       {navTab && <AppNav current={navTab} onSelect={goToTab} />}
@@ -2084,7 +2033,7 @@ Règles :
           onDeleteLostDocuments={deleteLostDocuments}
           onProfile={() => setStep('profile')}
           onPricing={() => setStep('pricing')}
-          onRelaunchTutorial={() => { setTutorialIdx(0); setTutorialActive(true); localStorage.removeItem('physio_tutorial_done'); setStep('dashboard') }}
+          onRelaunchTutorial={() => { setTutorialActive(true); localStorage.removeItem('physio_tutorial_done'); setStep('dashboard') }}
           onSignOut={() => { void handleSignOut() }}
           analyticsEnabled={analyticsEnabled}
           onToggleAnalytics={(v) => {
@@ -2726,7 +2675,7 @@ Règles :
             />
             <div className="scroll-area" style={{ paddingBottom: 24 }}>
               <NoteSeance key={currentNoteSeanceId ?? `new-note-${noteSeanceZone}`} ref={noteSeanceRef} initialData={currentNoteSeanceData ?? undefined} zone={bilanType} zoneLabel={ZONE_NAMES[bilanType]} patientKey={patKey}
-                history={dbNotes} previous={previousSessions(dbNotes, patKey, bilanType, n => n.bilanType ?? getBilanType(n.zone ?? ''), existing)} onVocalChange={setNoteVocal} onGenerateExercices={handleGenerateExercices} onExportExercicesPDF={handleExportExercicesPDF} />
+                history={dbNotes} ownTechniques={profile.techniques} previous={previousSessions(dbNotes, patKey, bilanType, n => n.bilanType ?? getBilanType(n.zone ?? ''), existing)} onVocalChange={setNoteVocal} onGenerateExercices={handleGenerateExercices} onExportExercicesPDF={handleExportExercicesPDF} />
             </div>
             {!noteVocal && (
               <div className="ui-action-bar">
@@ -3100,7 +3049,6 @@ Règles :
                   if (handle) (window as unknown as Record<string, unknown>).__bilanSortieRef = handle
                 }}
                 initialData={currentBilanIntermediaireData ?? undefined}
-                patientName={`${formData.nom} ${formData.prenom}`}
                 zone={selectedBodyZone ?? lastBilan?.zone ?? ''}
                 initialBilanData={firstBilan ? {
                   evn: firstBilan.evn ?? (() => {
