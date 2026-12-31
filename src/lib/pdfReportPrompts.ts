@@ -6,6 +6,7 @@
  */
 
 import { anonymizePatientData, patientLines, sexeOf, type BilanContext } from '../utils/clinicalPrompt'
+import { insertTrendTable, measureTrends, measureLabel, trendLine, type MeasureTrend } from '../utils/measureTrends'
 import { bilanText, splitDictation } from '../utils/patientDossier'
 import {
   professionWords, rules, ruleVocabulary, sexeLine, tag,
@@ -26,20 +27,20 @@ const SECTIONS: Record<PdfBilanMode, string[]> = {
     `Projet thérapeutique : objectifs, axes de traitement, exercices, fréquence et conseils que le praticien a prévus, et eux seuls.`,
   ],
   intermediaire: [
-    `Patient et motif : âge, motif et zone, et le fait qu'il s'agit d'un bilan d'étape. Une ou deux phrases.`,
-    `Évolution depuis le bilan initial : ce que le praticien et le patient en disent, ce qui a changé et ce qui persiste, valeurs initiale et actuelle à l'appui quand les deux sont fournies.`,
-    `Douleur : siège, intensité actuelle, caractère, ce qui l'aggrave et la soulage.`,
-    `Drapeaux cliniques : les signes positifs d'abord ; les négatifs ensuite, réunis en une phrase.`,
-    `Examen clinique : mobilité, force, examen neurologique. Un sous-titre en gras par domaine si l'examen est fourni.`,
-    `Tests et scores : tests positifs, tests négatifs regroupés, puis scores fonctionnels.`,
-    `Synthèse : la conclusion du praticien, avec ses mots, et les constats qui s'y rapportent. S'il n'a rien écrit, réunis en deux ou trois phrases les constats marquants.`,
+    `Patient et motif : âge, motif et zone, date et numéro de séance s'ils sont connus. Une ou deux phrases.`,
+    `Évolution depuis le bilan initial : en mots, ce qui a progressé, ce qui stagne et ce qui a reculé ; ensuite les gestes et activités retrouvés, ce qui reste difficile, et les événements survenus.`,
+    `Douleur : siège, caractère, ce qui l'aggrave et la soulage, retentissement. Omise si la saisie ne donne que des intensités.`,
+    `Drapeaux cliniques : les signes d'alerte et facteurs psychosociaux recherchés pendant ce bilan, positifs d'abord.`,
+    `Examen clinique : ce que montre l'examen du jour (équilibre, marche, mobilité, force, examen neurologique). Un sous-titre en gras par domaine s'il y en a au moins deux.`,
+    `Tests et scores : seulement les résultats sans valeur de départ, qui ne figurent donc pas dans le tableau.`,
+    `Synthèse : la conclusion du praticien, avec ses mots. S'il n'a rien écrit, deux ou trois phrases qui pèsent les progrès et les reculs.`,
     `Suite de la prise en charge : objectifs et ajustements que le praticien a prévus, et eux seuls.`,
   ],
   sortie: [
     `Patient et motif : âge, motif et zone, dates du bilan initial et de la fin, raison de la fin de prise en charge.`,
     `Résumé de la prise en charge : le déroulement et le traitement, par grands axes.`,
-    `Évolution de la douleur : valeur initiale et valeur finale en une phrase.`,
-    `Scores et tests : un tableau markdown à trois colonnes (Score, Initial, Final) si des scores sont fournis, puis les tests de fin de prise en charge.`,
+    `Évolution depuis le bilan initial : en mots, ce qui a progressé, ce qui stagne et ce qui a reculé.`,
+    `Tests de fin de prise en charge : les tests réalisés, et les scores qui n'ont pas de valeur de départ.`,
     `Objectifs : une puce par objectif, « - **Objectif :** statut », avec le commentaire du praticien.`,
     `Résultats et limites : les résultats obtenus, puis ce qui a freiné la progression si le praticien l'indique.`,
     `Conseils au patient : auto-exercices et précautions.`,
@@ -64,7 +65,11 @@ ${rules(
   `Tout ce que le praticien a relevé a sa place dans le document, y compris les résultats normaux, regroupés. Un fait n'est écrit que dans une rubrique, même si la saisie le répète.`,
   RULE_MEASURES,
   `Le raisonnement appartient au praticien. Tu n'ajoutes ni diagnostic, ni lésion ou étage vertébral supposé, ni lien de cause à effet, ni pronostic, ni durée de traitement, ni probabilité. Une hypothèse qu'il a formulée comme telle reste une hypothèse.`,
-  ...(mode === 'initial' ? [] : [RULE_TREATMENT]),
+  ...(mode === 'initial' ? [] : [
+    RULE_TREATMENT,
+    `L'application ajoute elle-même, après la rubrique « Évolution », un tableau « Mesures comparées » avec les valeurs de départ et actuelles. N'écris pas ce tableau et ne recopie pas ses valeurs dans le texte : dis en mots ce qui s'améliore, ce qui est stable et ce qui se dégrade.`,
+    `Un même fait (une chute, une aide technique, une crainte) n'apparaît que dans une rubrique, celle où il compte le plus. La synthèse peut y faire allusion en quelques mots.`,
+  ]),
   `Les abréviations courantes du métier restent telles quelles ; ne développe un sigle que si tu en es certain. Les noms de tests et de structures anatomiques ne sont pas remplacés par un synonyme.`,
   `Un document joint (imagerie, compte rendu, ordonnance) sert de source au même titre que la saisie. Cite sa nature et sa date avec l'information que tu en tires (« l'IRM du 12/03/2026 conclut à… ») et n'interprète pas une image toi-même.`,
   RULE_CORRECTIONS,
@@ -92,9 +97,11 @@ export interface PdfBilanContext {
   bilanData: Record<string, unknown>
   notesLibres?: string
   diagnostic?: string
+  /** Données du bilan initial, pour comparer les mesures. */
+  baseline?: Record<string, unknown>
 }
 
-export function buildPDFReportPrompt({ patient, zone, dateBilan, bilanData, notesLibres, diagnostic }: PdfBilanContext): string {
+export function buildPDFReportPrompt({ patient, zone, dateBilan, bilanData, notesLibres, diagnostic, baseline }: PdfBilanContext): string {
   const { scrub } = anonymizePatientData(patient)
   const { data, dictation } = splitDictation(bilanData)
   return [
@@ -102,7 +109,7 @@ export function buildPDFReportPrompt({ patient, zone, dateBilan, bilanData, note
     tag('patient', [
       patientLines(patient), `- Zone : ${zone}`, dateBilan ? `- Date du bilan : ${dateBilan}` : '',
     ].filter(Boolean).join('\n')),
-    tag('bilan', scrub(bilanText(data, 24000)) || 'Aucune saisie détaillée.'),
+    tag('bilan', scrub(bilanText(data, 24000, baseline)) || 'Aucune saisie détaillée.'),
     dictation ? tag('dictee_brute', scrub(dictation)) : '',
     notesLibres?.trim() ? tag('notes_du_praticien', scrub(notesLibres)) : '',
     diagnostic?.trim() ? tag('diagnostic_du_praticien', scrub(diagnostic)) : '',
@@ -110,26 +117,14 @@ export function buildPDFReportPrompt({ patient, zone, dateBilan, bilanData, note
   ].filter(Boolean).join('\n\n')
 }
 
-/** Questionnaires et scores dans le bilan de sortie, par clé de saisie. */
-const SORTIE_SCORE_LABELS: Record<string, string> = {
-  ndi: 'NDI', had: 'Échelle HAD', dn4: 'DN4', painDetect: 'Pain Detect', sensibilisation: 'Sensibilisation centrale (CSI)',
-  koos: 'KOOS', fakps: 'F-AKPS', ikdc: 'IKDC', aclRsi: 'ACL-RSI', sf36: 'SF-36',
-  hoos: 'HOOS', oxfordHip: 'Oxford Hip Score', hagos: 'HAGOS', efmi: 'EFMI',
-  oss: 'OSS', constantMurley: 'Constant-Murley', dash: 'DASH', rowe: 'Rowe Score',
-  faam: 'FAAM', cumberland: 'Cumberland',
-  startBack: 'Start Back', orebro: 'Örebro', fabq: 'FABQ', eifel: 'EIFEL / Roland Morris',
-  katzAdl: 'Katz ADL', lawtonIadl: 'Lawton IADL', mnaSf: 'MNA-SF (Nutrition)', fried: 'Critères de Fried',
-  tug: 'TUG (sec)', sppbTotal: 'SPPB Total (/12)', sppbEquilibre: 'SPPB Équilibre',
-  sppbVitesse: 'SPPB Vitesse', sppbLever: 'SPPB Lever de chaise',
-  tinetti: 'Tinetti (/28)', cinqLeverTime: '5 levers de chaise (sec)',
-  fesI: 'FES-I (Peur de tomber)', miniGds: 'Mini GDS',
-  doubleTache: 'Double tâche', equilibreUnipodal: 'Équilibre unipodal (sec)',
-  vitesseMarche: 'Vitesse de marche (m/s)',
-}
-
 export interface PdfSortieContext extends PdfBilanContext {
   initialBilanRef?: { evn?: number; dateBilan?: string }
 }
+
+/** Mesures comparées d'un bilan de sortie, douleur comprise. */
+export const sortieTrends = (data: Record<string, unknown>, evn?: number): MeasureTrend[] =>
+  measureTrends({ troncCommun: { evn: { pireInitial: evn, pireActuel: data.evnFinal } }, scores: data.scores })
+    .map((t, i) => (i === 0 && t.label.startsWith('Douleur') ? { ...t, label: 'Douleur (EVN)' } : t))
 
 export function buildSortiePDFPrompt({ patient, zone, bilanData: data, initialBilanRef, notesLibres }: PdfSortieContext): string {
   const { scrub } = anonymizePatientData(patient)
@@ -143,8 +138,8 @@ export function buildSortiePDFPrompt({ patient, zone, bilanData: data, initialBi
   }
 
   const scores = list<{ name: string; initial: string; final: string }>(data.scores)
-    .filter(s => value(s.initial) || value(s.final))
-    .map(s => `- ${SORTIE_SCORE_LABELS[s.name] ?? s.name} : initial ${value(s.initial) || '(non mesuré)'}, final ${value(s.final) || '(non mesuré)'}`)
+    .filter(s => value(s.final) && !value(s.initial))
+    .map(s => `- ${measureLabel(s.name)} : ${value(s.final)}`)
   const objectifs = list<{ label: string; statut: string; commentaire: string }>(data.objectifs)
     .filter(o => value(o.label))
     .map(o => `- ${[value(o.label), value(o.statut) && `statut : ${value(o.statut)}`, value(o.commentaire)].filter(Boolean).join(' ; ')}`)
@@ -154,8 +149,9 @@ export function buildSortiePDFPrompt({ patient, zone, bilanData: data, initialBi
       line('Date du bilan initial', initialBilanRef?.dateBilan), line('Date de fin', data.dateFin),
       line('Motif', data.motif), line('Précisions', data.motifDetails),
     ]),
-    block('Douleur', [line('EVN initiale', initialBilanRef?.evn), line('EVN finale', data.evnFinal)]),
-    block('Scores', scores),
+    block('Comparaison avec le bilan initial, calculée', sortieTrends(data, initialBilanRef?.evn).map(t => `- ${trendLine(t)}`)),
+    initialBilanRef?.evn == null ? block('Douleur', [line('EVN finale', data.evnFinal)]) : '',
+    block('Scores sans valeur de départ', scores),
     data.tests && typeof data.tests === 'object' ? bilanText({ tests: data.tests }) : '',
     block('Objectifs', objectifs),
     block('Synthèse du praticien', [
@@ -178,13 +174,17 @@ export function buildSortiePDFPrompt({ patient, zone, bilanData: data, initialBi
   ].filter(Boolean).join('\n\n')
 }
 
+/** Met en page la réponse de l'IA : tableau des mesures puis numérotation. */
+export const finishDocument = (markdown: string, trends: MeasureTrend[] = []): string => numberSections(insertTrendTable(unfence(markdown), trends))
+
 /** À changer quand les consignes changent : les PDF gardés en mémoire sont alors régénérés. */
-export const PDF_PROMPT_VERSION = 2
+export const PDF_PROMPT_VERSION = 3
+
+const unfence = (markdown: string) => markdown.trim().replace(/^```(?:markdown)?\s*\n([\s\S]*?)\n```$/, '$1')
 
 /** Numérote les rubriques présentes, quel que soit ce que l'IA a écrit devant le titre. */
 export function numberSections(markdown: string): string {
   let n = 0
-  return markdown.trim()
-    .replace(/^```(?:markdown)?\s*\n([\s\S]*?)\n```$/, '$1')
+  return unfence(markdown)
     .replace(/^###\s+(?:\d+[.)]\s*)?(.+)$/gm, (_m, title: string) => `### ${++n}. ${title.trim()}`)
 }

@@ -490,7 +490,7 @@ export interface LetterAuditEntry {
   type: LetterType
   pseudonymized: boolean               // toujours true en l'état, documenté pour le futur
   piiWarningsCount: number             // combien d'alertes PII le praticien a vues avant validation
-  modelUsed: string                    // ex: "claude-sonnet-4-6"
+  modelUsed: string                    // ex: "claude-sonnet-5-6"
   resultLength: number                 // taille du texte généré (caractères)
 }
 

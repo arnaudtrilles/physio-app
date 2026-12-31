@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest'
+import { finishDocument } from '../lib/pdfReportPrompts'
+import { contentSections } from './bilanContent'
+import { measureTrends, trendTable, unknownNumbers } from './measureTrends'
+import { bilanText } from './patientDossier'
+
+// Forme réelle d'un bilan intermédiaire gériatrique : « comparatif » est en pourcentage.
+const geriatric = {
+  evolution: { evnReposAct: '1', evnMvtAct: '0' },
+  tests: { tug: '21.6', cinqLeverTime: '12.2', sppbTotal: '' },
+  comparatif: { evnRepos: 75, evnMvt: 100, tug: -27, cinqLever: 66, sppb: null, tinetti: null },
+  troncCommun: { evn: { pireActuel: '0', pireInitial: '4', moyActuel: '1', moyInitial: '4' } },
+}
+const baseline = { tests: { tug: '17', cinqLeverTime: '36' } }
+
+describe('comparaison des mesures', () => {
+  it('un TUG plus long est une dégradation, des levers plus rapides un progrès', () => {
+    const t = Object.fromEntries(measureTrends(geriatric, baseline).map(m => [m.label, [m.initial, m.current, m.trend]]))
+    expect(t['TUG']).toEqual(['17 s', '21,6 s', 'degradation'])
+    expect(t['5 levers de chaise']).toEqual(['36 s', '12,2 s', 'amelioration'])
+    expect(t['Douleur au repos (EVA)']).toEqual(['4/10', '1/10', 'amelioration'])
+  })
+  it('sans bilan initial sous la main, garde le sens et l’unité', () => {
+    expect(bilanText(geriatric)).toContain('TUG : 21,6 s maintenant, dégradation de 27 % depuis le départ')
+  })
+  it('ne laisse jamais passer un pourcentage pris pour une EVN', () => {
+    const texts = [bilanText(geriatric, undefined, baseline), contentSections(geriatric).flatMap(s => s.fields.map(f => `${f.label} : ${f.value}`)).join('\n')]
+    for (const t of texts) expect(t).not.toMatch(/:\s*(100|75|-27|66)\s*$/m)
+  })
+  it('lit les autres bilans et ne juge pas un score au sens incertain', () => {
+    const t = measureTrends({ troncCommun: { psfs: { nom1: 'Courir', init1: '3', act1: '7' } }, moduleSpecifique: { scores: { dashInit: '40', dashAct: '50', ossInit: '20', ossAct: '30', koosAct: '80', koosInit: '' } } })
+    expect(t.map(m => [m.label, m.trend])).toEqual([['PSFS, Courir', 'amelioration'], ['DASH', 'degradation'], ['Oxford Shoulder Score', null]])
+  })
+  it('ne compare pas une plage ou un texte', () => {
+    expect(measureTrends({ troncCommun: { evn: { pireInitial: '4-5', pireActuel: '3' } } })[0].trend).toBeNull()
+  })
+})
+
+describe('document', () => {
+  it('insère le tableau après l’évolution et renumérote', () => {
+    const out = finishDocument('### Patient et motif\nA\n\n### Évolution depuis le bilan initial\nB\n\n### Synthèse\nC', measureTrends(geriatric, baseline))
+    expect(out.match(/^### .+$/gm)).toEqual(['### 1. Patient et motif', '### 2. Évolution depuis le bilan initial', '### 3. Mesures comparées', '### 4. Synthèse'])
+    expect(out).toContain('| TUG | 17 s | 21,6 s | Dégradation |')
+  })
+  it('pas de tableau sans valeur de départ', () => {
+    expect(trendTable(measureTrends({ ...geriatric, troncCommun: {} }))).toBe('')
+  })
+  it('signale les chiffres absents de la saisie, et eux seuls', () => {
+    const source = 'Né le 2026-07-03\nEVA : 4/10\nTUG : 21.6\n5 levers : 12'
+    expect(unknownNumbers('### 1. Tests\nLe 03/07/2026, TUG à 21,6 s, 5xSTS à 12 s, EVA 4/10, SF-36, L5.', source)).toEqual([])
+    expect(unknownNumbers('EVN à 75 et TUG à 17 s.', source)).toEqual(['75', '17'])
+  })
+})

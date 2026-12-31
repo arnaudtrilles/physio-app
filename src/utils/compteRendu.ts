@@ -525,8 +525,6 @@ export async function generateCompteRendu(opts: GenerateCompteRenduOptions): Pro
     userPrompt: buildUserPrompt(src, instructions),
     // 1500 à 3000 tokens en pratique : la marge évite un JSON coupé avant sa fin.
     maxOutputTokens: 8192,
-    // Faible température : on veut un JSON conforme au schéma, pas de créativité.
-    temperature: 0.2,
     jsonMode: true as const,
     documents,
     patient: { nom: record.nom, prenom: record.prenom, patientKey },

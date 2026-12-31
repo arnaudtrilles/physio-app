@@ -78,8 +78,8 @@ describe('bilan PDF', () => {
   })
   it('bilan de sortie : compare sans inventer ce qui manque', () => {
     const p = buildSortiePDFPrompt({ patient, zone: 'Épaule', bilanData: { evnFinal: '1', scores: [{ name: 'X', initial: '40', final: '' }] }, initialBilanRef: { evn: 7 } })
-    expect(p).toContain('EVN initiale : 7')
-    expect(p).toContain('initial 40, final (non mesuré)')
+    expect(p).toContain('Douleur (EVN) : 7/10 au départ, 1/10 maintenant, amélioration')
+    expect(p).not.toContain('40')
     expect(p).not.toContain('Suivi ultérieur')
   })
   it('numérote les rubriques présentes', () => {

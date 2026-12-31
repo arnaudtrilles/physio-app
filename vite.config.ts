@@ -4,6 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { sentryVitePlugin } from '@sentry/vite-plugin'
 import type { Plugin } from 'vite'
 import Anthropic from '@anthropic-ai/sdk'
+import { createMessage, pickModel } from './api/_models.ts'
 
 function transcribeDevProxy(): Plugin {
   let azureEndpoint = ''
@@ -119,22 +120,6 @@ function claudeDevProxy(): Plugin {
   let anthropicKey = ''
   let client: Anthropic | null = null
 
-  const DEFAULT_MODEL = 'claude-sonnet-4-6'
-  const HAIKU_MODEL = 'claude-haiku-4-5-20251001'
-  const OPUS_MODEL = 'claude-opus-4-7'
-
-  const LEGACY_REMAP: Record<string, string> = {
-    'gemini-3.1-pro-preview': DEFAULT_MODEL,
-    'gemini-3-flash': DEFAULT_MODEL,
-    'gemini-2.5-pro': DEFAULT_MODEL,
-    'gemini-2.5-flash': DEFAULT_MODEL,
-    'gemini-2.5-flash-preview-04-17': DEFAULT_MODEL,
-    'gemini-2.0-flash': HAIKU_MODEL,
-    'gemini-1.5-pro': DEFAULT_MODEL,
-    'gemini-1.5-flash': HAIKU_MODEL,
-  }
-  const ALLOWED_MODELS = new Set([DEFAULT_MODEL, HAIKU_MODEL, OPUS_MODEL])
-
   type SupportedImageMime = 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp'
   const IMAGE_MIMES: ReadonlySet<SupportedImageMime> = new Set<SupportedImageMime>([
     'image/jpeg', 'image/png', 'image/gif', 'image/webp',
@@ -171,11 +156,7 @@ function claudeDevProxy(): Plugin {
             const { systemPrompt, userPrompt, maxOutputTokens, jsonMode, preferredModel, documents } = body
             if (!userPrompt) { res.writeHead(400); res.end(JSON.stringify({ error: 'userPrompt required' })); return }
 
-            let model = DEFAULT_MODEL
-            if (preferredModel) {
-              const remapped = LEGACY_REMAP[preferredModel] ?? preferredModel
-              model = ALLOWED_MODELS.has(remapped) ? remapped : DEFAULT_MODEL
-            }
+            const model = pickModel(preferredModel)
 
             const userContent: Anthropic.ContentBlockParam[] = []
             if (documents?.length) {
@@ -215,12 +196,7 @@ function claudeDevProxy(): Plugin {
 
             let response: Anthropic.Message
             try {
-              response = await client!.messages.create({
-                model,
-                max_tokens: maxOutputTokens || 8192,
-                system: systemBlocks,
-                messages,
-              })
+              response = await createMessage(client!, model, { outputTokens: maxOutputTokens || 8192, system: systemBlocks, messages }, { timeout: 135_000 })
             } catch (e: unknown) {
               const err = e as { status?: number; message?: string }
               const status = err?.status ?? 500

@@ -1,4 +1,5 @@
 import type { BilanRecord, BilanIntermediaireRecord } from '../types'
+import { measureTrends, trendLine } from './measureTrends'
 import {
   DOULEUR_LABELS, EXAM_LABELS, FLAG_LABELS, FORCE_LABELS, NEURO_LABELS, SCORE_LABELS, TESTS_LABELS,
 } from './pdfGenerator'
@@ -48,6 +49,9 @@ const LABELS: Record<string, string> = {
   evnFinal: 'EVN finale', display: 'Résultat', interpretation: 'Interprétation', subscores: 'Sous-scores',
   bilanEvolution: "Bilan de l'évolution", validationObjectifs: 'Validation des objectifs',
   ajustementPlan: 'Ajustement du plan', nouvellesPriorites: 'Nouvelles priorités', nouveauxExercices: 'Nouveaux exercices',
+  evnReposAct: 'EVA au repos', evnMvtAct: 'EVA au mouvement', retentissementDouleur: 'Retentissement de la douleur',
+  peurTomber: 'Peur de tomber', nouvellesChutes: 'Nouvelles chutes', chutesDetail: 'Chutes, détail', aidesTechEvol: 'Aides techniques, évolution',
+  forceGlobale: 'Force globale', mobiliteEvol: 'Mobilité, évolution', equilibreObs: 'Équilibre, observation', acquisitions: 'Acquisitions', seanceNum: 'Séance n°',
   transcription: 'Transcription de la dictée', lieuVie: 'Lieu de vie', aidesTech: 'Aides techniques', aidesHum: 'Aides humaines',
 }
 
@@ -127,6 +131,13 @@ export function contentSections(data: Record<string, unknown> | undefined): Cont
       if (fields.length) sections.push({ title: SECTION_TITLES.narrativeReport, fields })
       continue
     }
+    if (key === 'comparatif') {
+      const fields = measureTrends(data).map(t => ({ label: t.label, value: trendLine(t).slice(t.label.length + 3) }))
+      if (fields.length) sections.push({ title: SECTION_TITLES.comparatif, fields })
+      continue
+    }
+    // Bilan gériatrique : même contenu que la comparaison, sous des libellés trompeurs.
+    if (key === 'troncCommun' && data && 'comparatif' in data) continue
     if (typeof value !== 'object' || value === null) { general.push(...fieldsOf(value, labelOf(key))); continue }
     const fields = fieldsOf(value, key === 'psfs' ? 'Activité' : key === 'objectifs' ? 'Objectif' : labelOf(key))
     if (fields.length) sections.push({ title: SECTION_TITLES[key] ?? labelOf(key), fields })

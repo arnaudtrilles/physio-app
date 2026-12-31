@@ -1336,6 +1336,8 @@ export interface AIReportOptions {
    * Ex : 'Rapport_Evolution' pour l'export du rapport d'évolution.
    */
   filenamePrefix?: string
+  /** Date du bilan, quand le document est imprimé un autre jour. */
+  bilanDate?: string
 }
 
 export const generateAIPDF = (
@@ -1358,7 +1360,15 @@ export const generateAIPDF = (
   const dateStr = today.toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })
 
   const check = (need = 10) => { if (y + need > H - 22) { doc.addPage(); y = 20 } }
-  const split = (text: string, maxW: number) => doc.splitTextToSize(sanitize(text), maxW)
+  // jsPDF ne connaît pas la largeur de « œ » : on coupe en comptant « oe », puis on remet le mot d'origine.
+  const split = (text: string, maxW: number): string[] => {
+    const words = sanitize(text).split(/\s+/).filter(Boolean)
+    const lines: string[] = doc.splitTextToSize(words.join(' ').replace(/œ/g, 'oe').replace(/Œ/g, 'OE'), maxW)
+    const counts = lines.map(l => l.split(/\s+/).filter(Boolean).length)
+    if (counts.reduce((a, b) => a + b, 0) !== words.length) return lines
+    let at = 0
+    return counts.map(n => words.slice(at, at += n).join(' '))
+  }
 
   const p = praticien ?? {}
   const hasPraticien = Boolean(p.nom || p.prenom || p.profession || p.adresse || p.ville || p.telephone || p.email)
@@ -1427,6 +1437,11 @@ export const generateAIPDF = (
     }
   }
 
+  if (options?.bilanDate) {
+    doc.text(sanitize(`Bilan du ${options.bilanDate}`), W - MR, yRight, { align: 'right' })
+    yRight += 4
+  }
+
   y = Math.max(yLeft, yRight, headerTop + 8)
 
   // Ligne de séparation
@@ -1466,10 +1481,11 @@ export const generateAIPDF = (
     const MWtab = MW
     // Répartition par défaut équiprobable ; cas spécial 4 cols = preset chronologie.
     const defaultWeights = Array(nCols).fill(1 / nCols) as number[]
-    const chronoWeights = nCols === 4 ? [0.12, 0.22, 0.08, 0.58] : defaultWeights
+    const compared = headers[0] === 'Mesure'
+    const chronoWeights = compared ? [0.4, 0.18, 0.18, 0.24] : nCols === 4 ? [0.12, 0.22, 0.08, 0.58] : defaultWeights
     const colW = chronoWeights.map(w => w * MWtab)
     // Colonnes centrées : Date (0) et EVN (2) en preset 4-cols.
-    const centeredIdx = new Set<number>(nCols === 4 ? [0, 2] : [])
+    const centeredIdx = new Set<number>(nCols === 4 && !compared ? [0, 2] : [])
     const padX = 2
     const headerH = 7
     const lineH = 3.8

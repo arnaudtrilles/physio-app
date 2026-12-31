@@ -8,6 +8,7 @@ import type { BilanIntermediaireRecord, BilanRecord, NoteSeanceRecord } from '..
 import { formatMeasures } from '../components/session/sessionModel'
 import { computeAge } from './age'
 import { contentSections, type ContentSection } from './bilanContent'
+import { measureTrends, trendLine } from './measureTrends'
 import { parseFrDate } from './parseFrDate'
 
 const BILAN_LIMIT = 7000
@@ -28,8 +29,13 @@ export function splitDictation(data: Record<string, unknown> | undefined): { dat
 }
 
 /** Contenu saisi d'un bilan, résultats négatifs compris, sans les rubriques vides. */
-export function bilanText(data: Record<string, unknown> | undefined, limit = BILAN_LIMIT): string {
-  const text = contentSections(data).map((s: ContentSection) => {
+export function bilanText(data: Record<string, unknown> | undefined, limit = BILAN_LIMIT, baseline?: Record<string, unknown>): string {
+  const trends = measureTrends(data, baseline)
+  // Les comparaisons passent en tête, en toutes lettres : jamais de pourcentage sans unité.
+  const { comparatif, ...rest } = data ?? {}
+  if (comparatif !== undefined) delete rest.troncCommun // copie des mêmes mesures sous d'autres noms
+  const compared = trends.length > 0 ? `[Comparaison avec le bilan initial, calculée]\n${trends.map(t => `- ${trendLine(t)}`).join('\n')}\n` : ''
+  const text = compared + contentSections(rest).map((s: ContentSection) => {
     // La dictée brute ne sert que si elle n'a pas été mise en forme.
     const written = s.fields.filter(f => f.label !== 'Transcription de la dictée' && has(f.value))
     const fields = written.length > 0 ? written : s.fields.filter(f => has(f.value))

@@ -43,7 +43,7 @@ describe('/api/claude', () => {
   it('répond au praticien connecté et plafonne la longueur demandée', async () => {
     const out = await call({ userPrompt: 'x', maxOutputTokens: 999_999 })
     expect(out.statusCode).toBe(200)
-    expect(create.mock.calls[0][0].max_tokens).toBe(16_384)
+    expect(create.mock.calls[0][0].max_tokens).toBe(16_384 + 8_192)
   })
 
   it('refuse un texte démesuré', async () => {
@@ -55,5 +55,27 @@ describe('/api/claude', () => {
     const out = await call({ userPrompt: 'x' })
     expect(out.statusCode).toBe(502)
     expect(JSON.stringify(out.body)).not.toContain('secret')
+  })
+
+  it('n\'envoie pas aux modèles actuels les réglages qu\'ils refusent', async () => {
+    await call({ userPrompt: 'x', temperature: 0.2 })
+    await call({ userPrompt: 'x', preferredModel: 'claude-haiku-4-5-20251001' })
+    const [[a], [b]] = create.mock.calls
+    expect([a.model, a.output_config.effort, b.model, b.output_config.effort]).toEqual(['claude-sonnet-5-6', 'medium', 'claude-haiku-5-5', 'low'])
+    for (const p of [a, b]) for (const k of ['temperature', 'top_p', 'top_k', 'thinking']) expect(p).not.toHaveProperty(k)
+  })
+
+  it('reprend avec le modèle précédent si le nouveau est indisponible ou décline', async () => {
+    create.mockRejectedValueOnce(Object.assign(new Error('model'), { status: 404 }))
+    expect((await call({ userPrompt: 'x' })).statusCode).toBe(200)
+    create.mockResolvedValueOnce({ content: [], usage: {}, model: 'm', stop_reason: 'refusal' })
+    expect((await call({ userPrompt: 'x' })).statusCode).toBe(200)
+    expect(create.mock.calls.map(c => c[0].model)).toEqual(['claude-sonnet-5-6', 'claude-sonnet-4-6', 'claude-sonnet-5-6', 'claude-sonnet-4-6'])
+  })
+
+  it('ne relance pas l\'autre modèle quand le service est saturé', async () => {
+    create.mockRejectedValue(Object.assign(new Error('busy'), { status: 529 }))
+    expect((await call({ userPrompt: 'x' })).statusCode).toBe(503)
+    expect(create).toHaveBeenCalledTimes(1)
   })
 })

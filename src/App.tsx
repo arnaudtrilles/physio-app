@@ -53,7 +53,7 @@ import { NoteSeance } from './components/NoteSeance'
 import { previousSessions } from './components/session/sessionModel'
 import type { NoteSeanceHandle, NoteSeanceData, ExerciceDomicile } from './components/NoteSeance'
 import { DictableTextarea } from './components/VoiceMic'
-import { PDFPreview } from './components/PDFPreview'
+import { PDFPreview, type DocumentReview } from './components/PDFPreview'
 import { BilanArchiveCard } from './components/profile/BilanArchiveCard'
 import { BilanResumeModal } from './components/BilanResumeModal'
 import { useOnlineStatus } from './hooks/useOnlineStatus'
@@ -62,7 +62,8 @@ import { useSync } from './hooks/useSync'
 import { useDocumentSync } from './hooks/useDocumentSync'
 import { parseFrDate } from './utils/parseFrDate'
 import { buildImprovementEntries, improvDelta } from './utils/improvement'
-import { buildPDFReportPrompt, buildSortiePDFPrompt, numberSections, pdfBilanSystemPrompt, PDF_PROMPT_VERSION } from './lib/pdfReportPrompts'
+import { buildPDFReportPrompt, buildSortiePDFPrompt, finishDocument, pdfBilanSystemPrompt, PDF_PROMPT_VERSION, sortieTrends } from './lib/pdfReportPrompts'
+import { measureTrends } from './utils/measureTrends'
 import { buildPatientDossier } from './utils/patientDossier'
 import { isNoData, professionWords } from './utils/promptRules'
 import { buildSynthesePrompt } from './utils/sortieSynthesePrompt'
@@ -560,6 +561,7 @@ function App() {
   const [consultationChooserOpen, setConsultationChooserOpen] = useState(false)
   const [showQuickAddPatient, setShowQuickAddPatient] = useState(false)
   const [pdfPreviewMarkdown, setPdfPreviewMarkdown] = useState('')
+  const [pdfPreviewReview, setPdfPreviewReview] = useState<DocumentReview | null>(null)
   const [pdfPreviewZone, setPdfPreviewZone] = useState('')
   const [pdfPreviewTitle, setPdfPreviewTitle] = useState('')
   // null = signature sans titre numéroté : le nombre de rubriques varie d'un bilan à l'autre.
@@ -1381,6 +1383,14 @@ function App() {
     if (apiKey && bilanData) {
       // Cache hit : même bilan + analyse + patient + sexe + documents → on resert le
       // markdown précédent sans appel IA. Invalidation automatique dès qu'un champ change.
+      const userPrompt = buildPDFReportPrompt({
+        patient: { ...formData, antecedents: antecedentsText(formData) },
+        zone: selectedBodyZone ?? '',
+        bilanData,
+        notesLibres: bilanNotes || undefined,
+        diagnostic: diagnosticPhysio || undefined,
+      })
+      setPdfPreviewReview({ source: userPrompt, worsened: [], hasDocuments: bilanDocuments.length > 0 })
       const cacheHash = hashInputs({
         flow: 'pdf_analyse',
         version: PDF_PROMPT_VERSION,
@@ -1415,13 +1425,6 @@ function App() {
       setExportingPDF(true)
       showToast('Génération du rapport en cours…', 'success')
       try {
-        const userPrompt = buildPDFReportPrompt({
-          patient: { ...formData, antecedents: antecedentsText(formData) },
-          zone: selectedBodyZone ?? '',
-          bilanData,
-          notesLibres: bilanNotes || undefined,
-          diagnostic: diagnosticPhysio || undefined,
-        })
         const report = await callClaudeWithDocGuard({
           apiKey,
           systemPrompt: pdfBilanSystemPrompt('initial', profile.profession),
@@ -1437,7 +1440,7 @@ function App() {
           category: 'pdf_analyse',
           onAudit: recordAIAudit,
         })
-        const document = numberSections(report)
+        const document = finishDocument(report)
         setCachedAnalysePDF(cacheHash, document)
         setPdfPreviewMarkdown(document)
         setPdfPreviewSource('analyse-ia')
@@ -1502,6 +1505,37 @@ function App() {
             return { evn, dateBilan: first.dateBilan }
           })()
         : undefined
+      // Même bilan de référence que celui affiché pendant la saisie.
+      const refType = record.bilanType ?? getBilanType(record.zone ?? '')
+      const baseline = mode === 'intermediaire'
+        ? db.filter(r => pk(r.nom || 'Anonyme', r.prenom || '') === patKeyForRef && (r.bilanType ?? getBilanType(r.zone ?? '')) === refType && r.status === 'complet' && parseFrDate(r.dateBilan) <= parseFrDate(record.dateBilan))
+          .sort((a, b) => b.id - a.id)[0]?.bilanData
+        : undefined
+      const trends = mode === 'sortie' ? sortieTrends(record.bilanData, initialBilanRef?.evn)
+        : mode === 'intermediaire' ? measureTrends(record.bilanData, baseline) : []
+      const userPrompt = mode === 'sortie'
+        ? buildSortiePDFPrompt({
+            patient: { nom: record.nom, prenom: record.prenom, dateNaissance: record.dateNaissance, sexe: recSexe },
+            zone: record.zone ?? '',
+            bilanData: record.bilanData,
+            initialBilanRef,
+            notesLibres: record.notes || undefined,
+          })
+        : buildPDFReportPrompt({
+            patient: { nom: record.nom, prenom: record.prenom, dateNaissance: record.dateNaissance, sexe: recSexe },
+            zone: record.zone ?? '',
+            dateBilan: record.dateBilan,
+            baseline,
+            bilanData: record.bilanData,
+            notesLibres: record.notes || undefined,
+            diagnostic: record.diagnosticPhysio || undefined,
+          })
+      setPdfPreviewReview({
+        source: userPrompt,
+        worsened: trends.filter(t => t.trend === 'degradation').map(t => t.label),
+        hasDocuments: !!record.documents?.length,
+        bilanDate: record.dateBilan,
+      })
       const cacheHash = hashInputs({
         flow: 'pdf_bilan',
         version: PDF_PROMPT_VERSION,
@@ -1514,6 +1548,7 @@ function App() {
         notesLibres: record.notes || '',
         diagnostic: record.diagnosticPhysio || '',
         initialBilanRef: initialBilanRef ?? null,
+        trends,
         patient: {
           nom: record.nom,
           prenom: record.prenom,
@@ -1533,22 +1568,6 @@ function App() {
       setExportingRecordId(record.id)
       showToast('Mise en forme du bilan en cours…', 'success')
       try {
-        const userPrompt = mode === 'sortie'
-          ? buildSortiePDFPrompt({
-              patient: { nom: record.nom, prenom: record.prenom, dateNaissance: record.dateNaissance, sexe: recSexe },
-              zone: record.zone ?? '',
-              bilanData: record.bilanData,
-              initialBilanRef,
-              notesLibres: record.notes || undefined,
-            })
-          : buildPDFReportPrompt({
-              patient: { nom: record.nom, prenom: record.prenom, dateNaissance: record.dateNaissance, sexe: recSexe },
-              zone: record.zone ?? '',
-              dateBilan: record.dateBilan,
-              bilanData: record.bilanData,
-              notesLibres: record.notes || undefined,
-              diagnostic: record.diagnosticPhysio || undefined,
-            })
         const report = await callClaudeWithDocGuard({
           apiKey,
           systemPrompt: pdfBilanSystemPrompt(mode, profile.profession),
@@ -1564,7 +1583,7 @@ function App() {
           category: 'pdf_bilan',
           onAudit: recordAIAudit,
         })
-        const document = numberSections(report)
+        const document = finishDocument(report, trends)
         setCachedBilanPDF(cacheHash, document)
         setPdfPreviewMarkdown(document)
         setPdfPreviewSource('bilan')
@@ -2679,6 +2698,7 @@ function App() {
               md.push('### 7. Signature')
 
               setPdfPreviewMarkdown(md.join('\n'))
+              setPdfPreviewReview(null)
               setPdfPreviewZone(currentZoneLabel ?? '')
               setPdfPreviewTitle(`RAPPORT D'ÉVOLUTION EN ${metierTitle}`)
               setPdfPreviewSignatureTitle(null)
@@ -2830,6 +2850,7 @@ function App() {
           }}
           zone={pdfPreviewZone}
           markdown={pdfPreviewMarkdown}
+          review={pdfPreviewReview}
           pdfTitle={pdfPreviewTitle}
           signatureTitle={pdfPreviewSignatureTitle}
           filenamePrefix={pdfPreviewFilenamePrefix}

@@ -36,7 +36,6 @@ export async function callClaude(
   jsonMode = false,
   preferredModel?: string,
   documents?: BilanDocument[],
-  temperature?: number,
 ): Promise<string> {
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), CLIENT_TIMEOUT_MS)
@@ -53,7 +52,6 @@ export async function callClaude(
         maxOutputTokens,
         jsonMode,
         preferredModel,
-        temperature,
         documents: documents?.map(d => ({
           mimeType: d.mimeType,
           data: d.data,

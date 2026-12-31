@@ -6,6 +6,7 @@ import { rateLimit, getClientIp } from './_ratelimit.js'
 import { requireUser } from './_auth.js'
 import { GENERIC_ERROR, logError } from './_errors.js'
 import { applyCors } from './_cors.js'
+import { createMessage, pickModel } from './_models.js'
 
 // 60/min par praticien. Per-user → pas de faux positif sur cabinet partagé / 4G CGNAT.
 const RATE_LIMIT_CONFIG = {
@@ -13,8 +14,8 @@ const RATE_LIMIT_CONFIG = {
   perUser: { max: 60, windowMs: 60_000 },
   perIp: { max: 10, windowMs: 60_000 },
 }
-// Timeout global : 120s (modèles lents comme Opus peuvent prendre du temps)
-const CLAUDE_TIMEOUT_MS = 120_000
+// Deux essais doivent tenir sous la limite Vercel de 300 s.
+const CLAUDE_TIMEOUT_MS = 135_000
 
 // Au-delà de tout usage réel de l'app : bornes contre un client détourné.
 const MAX_PROMPT_CHARS = 400_000
@@ -24,25 +25,6 @@ const MAX_OUTPUT_TOKENS = 16_384
 
 // Plan Vercel Pro : maxDuration jusqu'à 300s (transcriptions longues = beaucoup de tokens)
 export const config = { maxDuration: 300 }
-
-// ── Modèles ───────────────────────────────────────────────────────────────
-const DEFAULT_MODEL = 'claude-sonnet-4-6'
-const HAIKU_MODEL = 'claude-haiku-4-5-20251001'
-const OPUS_MODEL = 'claude-opus-4-7'
-
-// Remap des anciens IDs Gemini vers Claude (pour compat rétro pendant la migration)
-const LEGACY_REMAP: Record<string, string> = {
-  'gemini-3.1-pro-preview': DEFAULT_MODEL,
-  'gemini-3-flash': DEFAULT_MODEL,
-  'gemini-2.5-pro': DEFAULT_MODEL,
-  'gemini-2.5-flash': DEFAULT_MODEL,
-  'gemini-2.5-flash-preview-04-17': DEFAULT_MODEL,
-  'gemini-2.0-flash': HAIKU_MODEL, // flash → haiku (rapide/léger)
-  'gemini-1.5-pro': DEFAULT_MODEL,
-  'gemini-1.5-flash': HAIKU_MODEL,
-}
-
-const ALLOWED_MODELS = new Set([DEFAULT_MODEL, HAIKU_MODEL, OPUS_MODEL])
 
 // ── Dev fallback : lire .env.local directement ───────────────────────────
 // `vercel dev` ne propage PAS les variables locales (seulement celles sur Vercel cloud).
@@ -108,14 +90,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const { systemPrompt, userPrompt, maxOutputTokens, jsonMode, preferredModel, documents, temperature } = (req.body ?? {}) as {
+    const { systemPrompt, userPrompt, maxOutputTokens, jsonMode, preferredModel, documents } = (req.body ?? {}) as {
       systemPrompt?: string
       userPrompt?: string
       maxOutputTokens?: number
       jsonMode?: boolean
       preferredModel?: string
       documents?: WireDoc[]
-      temperature?: number
     }
 
     if (typeof userPrompt !== 'string' || !userPrompt || (systemPrompt !== undefined && typeof systemPrompt !== 'string')) {
@@ -131,20 +112,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       ? Math.min(Math.floor(maxOutputTokens) || 1, MAX_OUTPUT_TOKENS)
       : DEFAULT_OUTPUT_TOKENS
 
-    // Température : défaut 0 (déterminisme — bilans cliniques, pas de créativité).
-    // Le client peut passer une autre valeur si besoin (ex: brainstorm). On clampe
-    // dans [0, 1] (Anthropic accepte aussi >1 mais on protège du non-sens).
-    const sanitizedTemperature = (() => {
-      if (typeof temperature !== 'number' || !Number.isFinite(temperature)) return 0
-      return Math.max(0, Math.min(1, temperature))
-    })()
-
-    // Sélection du modèle
-    let model = DEFAULT_MODEL
-    if (preferredModel) {
-      const remapped = LEGACY_REMAP[preferredModel] ?? preferredModel
-      model = ALLOWED_MODELS.has(remapped) ? remapped : DEFAULT_MODEL
-    }
+    const model = pickModel(preferredModel)
 
     // ── Construction des content blocks utilisateur ────────────────────
     const userContent: Anthropic.ContentBlockParam[] = []
@@ -209,13 +177,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     let response: Anthropic.Message
     try {
-      response = await client.messages.create({
-        model,
-        max_tokens: outputTokens,
-        temperature: sanitizedTemperature,
-        system: systemBlocks,
-        messages,
-      }, { timeout: CLAUDE_TIMEOUT_MS, maxRetries: 1 })
+      response = await createMessage(client, model, { outputTokens, system: systemBlocks, messages }, { timeout: CLAUDE_TIMEOUT_MS, maxRetries: 1 })
     } catch (e: unknown) {
       logError('claude', e)
       const status = (e as { status?: number })?.status
@@ -234,6 +196,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // Un document coupé en pleine phrase passerait pour complet.
     if (response.stop_reason === 'max_tokens') {
       return res.status(422).json({ error: 'La réponse était trop longue et a été coupée. Réessayez avec un texte plus court.' })
+    }
+
+    if (response.stop_reason === 'refusal') {
+      return res.status(422).json({ error: 'L\'IA n\'a pas pu traiter ce texte. Reformulez-le ou rédigez cette partie à la main.' })
     }
 
     if (!result) {

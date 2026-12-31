@@ -1,11 +1,36 @@
 import { ScreenHeader } from '../design/ui'
-import { memo, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
+import { unknownNumbers } from '../utils/measureTrends'
 import { generateAIPDF, type AIReportPraticien } from '../utils/pdfGenerator'
+
+/** De quoi relire un document rédigé par l'IA avant de l'envoyer. */
+export interface DocumentReview {
+  /** Ce qui a été transmis à l'IA. */
+  source: string
+  /** Mesures qui se sont dégradées. */
+  worsened: string[]
+  hasDocuments: boolean
+  bilanDate?: string
+}
+
+function ReviewNote({ review, markdown }: { review: DocumentReview; markdown: string }) {
+  const numbers = useMemo(() => unknownNumbers(markdown, review.source), [markdown, review.source])
+  const warn = numbers.length > 0 || review.worsened.length > 0
+  return (
+    <div role="status" style={{ marginBottom: 12, padding: '0.8rem 0.95rem', borderRadius: 'var(--radius-lg)', fontSize: '0.95rem', lineHeight: 1.5, color: 'var(--text-main)', background: warn ? 'var(--warning-soft)' : 'var(--success-soft)' }}>
+      {!warn && 'Tous les chiffres du document se retrouvent dans la saisie.'}
+      {warn && <strong>À vérifier avant l’envoi</strong>}
+      {review.worsened.length > 0 && <div>{review.worsened.length > 1 ? 'Mesures dégradées' : 'Mesure dégradée'} depuis le bilan initial : {review.worsened.join(', ')}. Le texte doit le dire.</div>}
+      {numbers.length > 0 && <div>{numbers.length > 1 ? 'Chiffres absents' : 'Chiffre absent'} de la saisie : {numbers.join(' ; ')}.{review.hasDocuments ? ' Ils peuvent venir d’un document joint.' : ''}</div>}
+    </div>
+  )
+}
 
 interface PDFPreviewProps {
   patient: { nom: string; prenom: string; dateNaissance: string; sexe?: 'masculin' | 'feminin' }
   zone: string
   markdown: string
+  review?: DocumentReview | null
   pdfTitle?: string
   praticien?: AIReportPraticien
   /** Titre du bloc signature (défaut "10. Signature"). null = pas de titre. */
@@ -33,8 +58,9 @@ const splitRow = (l: string): string[] =>
 
 function GFMTable({ headers, rows }: { headers: string[]; rows: string[][] }) {
   const n = headers.length
-  const chronoWeights = n === 4 ? [12, 22, 8, 58] : Array(n).fill(Math.round(100 / n))
-  const centered = new Set<number>(n === 4 ? [0, 2] : [])
+  const compared = headers[0] === 'Mesure'
+  const chronoWeights = compared ? [32, 18, 18, 32] : n === 4 ? [12, 22, 8, 58] : Array(n).fill(Math.round(100 / n))
+  const centered = new Set<number>(n === 4 && !compared ? [0, 2] : [])
   return (
     <table style={{ width: '100%', borderCollapse: 'collapse', margin: '10px 0', fontSize: '0.975rem', tableLayout: 'fixed' }}>
       <thead>
@@ -121,7 +147,7 @@ function MarkdownPreview({ markdown }: { markdown: string }) {
   return <div>{nodes}</div>
 }
 
-export const PDFPreview = memo(function PDFPreview({ patient, zone, markdown: initialMarkdown, pdfTitle, praticien, signatureTitle, filenamePrefix, onExported, onBack }: PDFPreviewProps) {
+export const PDFPreview = memo(function PDFPreview({ patient, zone, markdown: initialMarkdown, review, pdfTitle, praticien, signatureTitle, filenamePrefix, onExported, onBack }: PDFPreviewProps) {
   const [markdown, setMarkdown] = useState(initialMarkdown)
   const [mode, setMode] = useState<'preview' | 'edit'>('preview')
   const [exported, setExported] = useState(false)
@@ -133,7 +159,7 @@ export const PDFPreview = memo(function PDFPreview({ patient, zone, markdown: in
     // setTimeout 0 : laisse React peindre le spinner avant le travail synchrone de jsPDF.
     setTimeout(() => {
       try {
-        const { blob, fileName } = generateAIPDF(patient, markdown, pdfTitle, praticien, { signatureTitle, filenamePrefix })
+        const { blob, fileName } = generateAIPDF(patient, markdown, pdfTitle, praticien, { signatureTitle, filenamePrefix, bilanDate: review?.bilanDate })
         if (onExported) onExported(blob, fileName)
         setExported(true)
         setTimeout(() => setExported(false), 3000)
@@ -149,6 +175,7 @@ export const PDFPreview = memo(function PDFPreview({ patient, zone, markdown: in
         actions={<button type="button" className="ui-btn small" onClick={() => setMode(mode === 'preview' ? 'edit' : 'preview')}>{mode === 'preview' ? 'Modifier' : 'Aperçu'}</button>} />
 
       <div className="scroll-area" style={{ paddingBottom: '5.5rem' }}>
+        {review && <ReviewNote review={review} markdown={markdown} />}
         {mode === 'preview' ? (
           <div className="ai-section-card fade-in">
             <MarkdownPreview markdown={markdown} />
