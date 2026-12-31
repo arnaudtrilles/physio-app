@@ -128,7 +128,7 @@ de l'art. 28 RGPD :
 |---|---|---|---|---|
 | **Vercel Inc.** | Hébergement front + functions serverless | Région principale `cdg1` (Paris, FR). CDN global pour les statiques. | ❌ Non HDS | DPA Vercel + SCC (transfert US si fallback) + DPF certified |
 | **Supabase Inc.** | Base Postgres + Storage + Auth | `eu-west-1` (Irlande) | ❌ Non HDS | DPA Supabase + SCC + ISO 27001 + SOC 2 |
-| **Anthropic, PBC** (Claude) | Génération de contenus IA (analyses, courriers, narratifs) | États-Unis (`us-east`) | ❌ Non HDS | DPA Anthropic + SCC + DPF (Data Privacy Framework) certified ; rétention 30 jours, pas d'entraînement sur les inputs API |
+| **Anthropic, PBC** (Claude) | Mise en forme et résumé de textes par IA (comptes rendus, courriers, lectures du dossier) | États-Unis (`us-east`) | ❌ Non HDS | DPA Anthropic + SCC + DPF (Data Privacy Framework) certified ; rétention 30 jours, pas d'entraînement sur les inputs API |
 | **OpenAI, LLC** (Whisper) | Transcription audio | États-Unis | ❌ Non HDS | DPA OpenAI Enterprise + SCC + DPF ; rétention 30 jours, pas d'entraînement sur les inputs API |
 | **`[À COMPLÉTER : Stripe / autre PSP]`** | Paiement | Selon le PSP retenu | N/A | Politique propre du PSP |
 | **`[À COMPLÉTER : fournisseur emailing]`** (transactionnels) | Emails de service | `[À COMPLÉTER : EU si possible]` | N/A | DPA + SCC |
@@ -352,9 +352,13 @@ applique les mêmes garanties de sécurité.
 L'Éditeur **ne réalise aucune décision automatisée produisant des effets
 juridiques** au sens de l'art. 22 RGPD.
 
-Les **suggestions générées par l'IA** (analyses cliniques, hypothèses
-diagnostiques, courriers, transcriptions) sont :
-- **non contraignantes** ;
+L'IA **ne pose aucun diagnostic, ne formule aucune hypothèse diagnostique,
+n'évalue aucun risque et ne propose aucun traitement**. Elle transcrit, met en
+forme, résume et met en regard des informations déjà saisies par le Praticien.
+
+Les **textes générés par l'IA** (transcriptions, comptes rendus, courriers,
+rapports d'évolution, lectures du dossier) sont :
+- **des brouillons à relire** ;
 - **toujours validées et signées par le Praticien** avant d'être utilisées
   ou transmises à un tiers (médecin destinataire, patient) ;
 - **affichées avec une mention d'origine IA** dans l'interface lorsque c'est

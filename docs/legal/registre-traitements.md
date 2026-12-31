@@ -145,7 +145,7 @@
 |---|---|---|---|
 | Vercel Inc. | Paris (FR) + CDN global | Hébergement appli web | DPA Vercel, SCC, DPF |
 | Supabase Inc. | Irlande (UE) | DB + Storage + Backup | DPA Supabase, infra OVH/AWS UE |
-| Anthropic, PBC | États-Unis | IA Claude — analyses pseudonymisées | DPA Anthropic, SCC, DPF |
+| Anthropic, PBC | États-Unis | IA Claude — mise en forme et résumé pseudonymisés | DPA Anthropic, SCC, DPF |
 | OpenAI, LLC | États-Unis | IA Whisper — transcription pseudonymisée | DPA OpenAI, SCC, DPF |
 
 > **Statut HDS** : à la date de mise à jour, **aucun sous-traitant n'est
@@ -199,7 +199,7 @@
 
 | Champ | Valeur |
 |---|---|
-| **Finalité** | Suggérer au Praticien des analyses cliniques, plans de soins ou courriers à partir d'un dossier pseudonymisé |
+| **Finalité** | Mettre en forme, résumer et mettre en regard les notes du Praticien, préparer des courriers, à partir d'un dossier pseudonymisé. Ni diagnostic, ni proposition de soin |
 | **Base légale (responsable)** | Art. 9.2.h RGPD — soins ; intérêt légitime du Praticien ; pas de décision automatisée individuelle (validation systématique) |
 | **Personnes concernées** | Patients dont le dossier est traité |
 | **Données traitées** | **Pseudonymisées** : pas de nom, prénom, date de naissance ; conservation des champs cliniques |

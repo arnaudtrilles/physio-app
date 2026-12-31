@@ -73,14 +73,15 @@ Les finalités sont les suivantes :
 - **Communication avec votre médecin prescripteur** ou d'autres
   professionnels de santé (avec votre accord) via courriers générés ;
 - **Aide à la rédaction par intelligence artificielle** : votre dossier
-  peut être analysé par des outils d'IA (Claude d'Anthropic, Whisper
+  peut être relu par des outils d'IA (Claude d'Anthropic, Whisper
   d'OpenAI) **après pseudonymisation préalable** (suppression de votre
-  nom, prénom et date de naissance) — l'IA produit des suggestions
-  d'analyse, de plan de soins ou de courrier que votre Praticien
-  **vérifie, corrige et signe** systématiquement.
+  nom, prénom et date de naissance) — l'IA met en forme, résume
+  et rapproche les notes de votre Praticien, et prépare des courriers qu'il
+  **vérifie, corrige et signe**. Elle ne pose pas de diagnostic et ne propose
+  pas de traitement.
 
-Aucune **décision automatisée** n'est prise par l'IA seule. Toute
-suggestion est validée par le Praticien.
+Aucune **décision automatisée** n'est prise par l'IA. Les décisions sur vos
+soins sont prises par votre Praticien, avec vous.
 
 ---
 
@@ -115,7 +116,7 @@ Pour l'hébergement et le fonctionnement de l'application :
 |---|---|---|
 | Vercel Inc. | Hébergement de l'interface | Paris (FR) + CDN global |
 | Supabase Inc. | Base de données + sauvegardes | Irlande (UE) |
-| Anthropic, PBC | IA Claude — analyses (données pseudonymisées) | États-Unis |
+| Anthropic, PBC | IA Claude — mise en forme et résumé (données pseudonymisées) | États-Unis |
 | OpenAI, LLC | IA Whisper — transcription (données pseudonymisées) | États-Unis |
 
 Les transferts vers les États-Unis sont encadrés par les clauses

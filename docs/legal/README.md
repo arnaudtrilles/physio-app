@@ -101,7 +101,7 @@ fichier interne.
 | Création compte praticien | Contrat (CGU) | art. 6.1.b RGPD / art. 31 nLPD |
 | Tenue dossier patient (par le praticien) | Mission d'intérêt public + obligation légale | art. 6.1.c+e RGPD / Code santé pub. art. R.4321-86 |
 | Traitement données santé patient | Consentement explicite + nécessité diagnostic / soins | art. 9.2.a + 9.2.h RGPD / art. 6.7 nLPD |
-| Envoi pseudonymisé à Claude / Whisper | Sous-traitance encadrée + intérêt légitime aide diagnostic | art. 28 RGPD |
+| Envoi pseudonymisé à Claude / Whisper | Sous-traitance encadrée + intérêt légitime aide à la rédaction | art. 28 RGPD |
 | Marketing / newsletter | Consentement opt-in | art. 6.1.a RGPD + L.34-5 LCEN |
 
 ## Durées de conservation

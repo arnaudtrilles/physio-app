@@ -3,7 +3,7 @@
 > Document à faire **accepter par le Praticien lors de l'inscription**
 > (case à cocher obligatoire, traçabilité de l'acceptation conservée 5 ans).
 >
-> Version : `1.0` — 2026-04-30.
+> Version : `1.1` — 2026-12-31.
 
 ---
 
@@ -101,10 +101,14 @@ Le Praticien reconnaît et accepte que :
 3. Il s'engage à respecter le **secret professionnel** (art. L.1110-4 CSP
    pour la France, art. 321 CP pour la Suisse) et la **déontologie**
    applicable à sa profession.
-4. Les **suggestions générées par l'IA** (analyses, courriers, plans de
-   soins, transcriptions) sont des **outils d'aide à la rédaction** : il
-   les **vérifie, corrige et signe sous sa propre responsabilité** avant
-   tout usage, notamment avant transmission à un confrère.
+4. Les **textes générés par l'IA** (transcriptions, comptes rendus,
+   courriers, rapports d'évolution, lectures du dossier) reprennent les
+   informations qu'il a saisies. Ils ne contiennent **ni diagnostic, ni
+   hypothèse, ni évaluation d'un risque, ni proposition de traitement** qui
+   ne viendrait pas de lui. Il les **vérifie, corrige et signe sous sa
+   propre responsabilité** avant tout usage, notamment avant transmission à
+   un confrère. S'il y relève une conclusion clinique qu'il n'a pas écrite,
+   il l'écarte et la signale à l'Éditeur.
 5. Il **n'utilise pas l'Application pour poser un diagnostic** sans examen
    clinique préalable du patient, ni pour prescrire un traitement à
    distance.
@@ -224,8 +228,8 @@ Le Praticien est seul responsable :
   usage clinique ;
 - du respect du secret professionnel et de la déontologie ;
 - de l'information de ses patients et du recueil de leur consentement ;
-- des conséquences cliniques d'une décision prise sur la base d'une
-  suggestion IA non vérifiée.
+- de ses décisions cliniques, que l'Application ne prend ni ne suggère ;
+- des conséquences de l'usage d'un texte généré par l'IA et non vérifié.
 
 ### 8.3 Cas exclus de responsabilité de l'Éditeur
 

@@ -84,6 +84,11 @@ Preuves dans le code :
 - `BilanChatBubble` (system prompt) — interdit explicitement le diagnostic,
   l'hypothèse diagnostique, la probabilité, le plan de traitement, l'orientation
   et le pronostic (« CE QUE TU NE FAIS JAMAIS »).
+- `src/utils/lecture.ts` — la « lecture du dossier » met en regard des faits
+  saisis, avec leur source, et pose des questions ouvertes. Le prompt interdit
+  hypothèse, risque et conseil ; `parseLecture` retire les phrases qui en
+  contiendraient (listes de termes, non exhaustives). **Zone grise** : elle
+  traite des données propres à un patient, à soumettre en priorité au conseil.
 - Moteur d'inférence clinique historique **supprimé** (archivable via tag git
   `dm-clinical-inference-archive`), composants `BilanAnalyse*` retirés du dépôt.
 

@@ -41,8 +41,8 @@ rédaction par IA** » coche le critère (a) : données de santé à grande
 
 Permettre à un kinésithérapeute / physiothérapeute (« le Praticien »)
 de tenir le dossier de soin de ses patients de manière informatisée, et
-de bénéficier de suggestions d'analyse, de plan de soins et de courriers
-générées par intelligence artificielle (Anthropic Claude + OpenAI Whisper).
+de faire transcrire, mettre en forme, résumer et mettre en regard ses propres
+notes par intelligence artificielle, sans diagnostic ni proposition de soin (Anthropic Claude + OpenAI Whisper).
 
 ### B.2 Acteurs
 
@@ -57,7 +57,8 @@ générées par intelligence artificielle (Anthropic Claude + OpenAI Whisper).
 - création et mise à jour de la fiche patient,
 - saisie de bilans cliniques (9 zones, 3 modes : noyau / complet / vocal),
 - transcription vocale Whisper (sur consentement patient),
-- analyse pseudonymisée Claude (synthèse, plan de soins, courrier),
+- traitement pseudonymisé Claude (compte rendu, courrier, rapport d'évolution,
+  lecture du dossier : faits mis en regard et questions ouvertes),
 - export PDF du dossier ou de pièces,
 - partage entre praticiens d'un même cabinet (lecture ou lecture/écriture selon paramétrage).
 
@@ -71,7 +72,7 @@ Patient ──(consultation)──> Praticien ──saisie──> App (PWA local
                                                     ├── Supabase (DB EU-West Irlande)
                                                     │
                                                     ├── Anthropic Claude (US) ◄─ pseudonymisé
-                                                    │   (suggestion analyse / plan / courrier)
+                                                    │   (mise en forme / résumé / courrier)
                                                     │
                                                     └── OpenAI Whisper (US) ◄─ audio + texte
                                                         (transcription, opt-out training)
@@ -227,10 +228,10 @@ mesures, gravité résiduelle, vraisemblance résiduelle.
 | Item | Évaluation |
 |---|---|
 | **Impact potentiel** | Erreur de diagnostic, mauvais traitement, perte de chance pour le patient, contestation médicolégale |
-| **Sources** | Bug applicatif, suggestion IA non corrigée, manipulation malveillante, conflit de synchronisation offline/online |
-| **Événements redoutés** | Données du patient X écrites dans dossier patient Y, suggestion IA hallucinée intégrée sans relecture, écrasement par sync offline |
-| **Mesures techniques** | Validation de schéma, transactions Postgres, journal de modification, signature humaine systématique sur output IA, gestion du conflit de sync (`[À COMPLÉTER : stratégie offline-first]`) |
-| **Mesures organisationnelles** | Engagement contractuel du Praticien à relire toute suggestion IA (CGU art. 6) |
+| **Sources** | Bug applicatif, texte IA non corrigé, manipulation malveillante, conflit de synchronisation offline/online |
+| **Événements redoutés** | Données du patient X écrites dans dossier patient Y, texte IA erroné intégré sans relecture, écrasement par sync offline |
+| **Mesures techniques** | Validation de schéma, transactions Postgres, journal de modification, signature humaine systématique sur output IA, retrait automatique des hypothèses, conseils et chiffres absents du dossier dans la lecture du dossier (filtre par listes de termes, non exhaustif), gestion du conflit de sync (`[À COMPLÉTER : stratégie offline-first]`) |
+| **Mesures organisationnelles** | Engagement contractuel du Praticien à relire tout texte généré par l'IA (CGU art. 3) |
 | **Gravité avant mesures** | 4 — maximale |
 | **Vraisemblance avant mesures** | 2 — limitée |
 | **Gravité résiduelle** | **3 — importante** |
@@ -240,8 +241,7 @@ mesures, gravité résiduelle, vraisemblance résiduelle.
 - Audit régulier du moteur d'anonymisation (tests automatiques sur
   jeux de données réalistes — voir ressources audit `Charter 04`).
 - Tests E2E sur la sync offline/online.
-- Affichage prominent dans l'UI : « Suggestion IA — à valider par le
-  Praticien ».
+- Affichage visible dans l'UI que le texte vient de l'IA et doit être vérifié.
 
 ---
 

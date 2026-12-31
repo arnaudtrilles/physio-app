@@ -145,16 +145,17 @@ praticien kinésithérapeute / physiothérapeute dans :
 - la rédaction de bilans cliniques,
 - la rédaction de courriers médicaux,
 - la transcription assistée de consultations vocales,
-- la tenue du dossier patient.
+- la tenue et la relecture du dossier patient.
 
-Les contenus générés par les modèles d'intelligence artificielle (analyses,
-hypothèses diagnostiques, plans de prise en charge) sont des **suggestions**
-non contraignantes. Leur **validation, leur correction et leur signature
-relèvent de la seule responsabilité du praticien**. L'éditeur ne peut être
-tenu responsable d'une décision clinique prise sur la base d'une suggestion
-IA non vérifiée.
+Les modèles d'intelligence artificielle transcrivent, mettent en forme,
+résument et mettent en regard les informations saisies par le praticien. Ils
+ne produisent **ni diagnostic, ni hypothèse diagnostique, ni évaluation d'un
+risque, ni plan de prise en charge**. La **vérification, la correction et la
+signature** des textes générés, ainsi que toute interprétation clinique,
+**relèvent du seul praticien**.
 
-Cette qualification est confirmée par référence aux lignes directrices
+Cette qualification est la position de l'éditeur `[À VALIDER : avis écrit d'un
+avocat spécialisé en dispositifs médicaux]`, au regard des lignes directrices
 **MDCG 2019-11** et au guide HAS « Bonnes pratiques sur les applications de
 santé » (2024).
 

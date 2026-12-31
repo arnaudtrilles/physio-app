@@ -57,7 +57,7 @@ document attestant la conformité de son sous-traitant.
 
 | Élément | Détail |
 |---|---|
-| **Nature du traitement** | Hébergement, sauvegarde, traitement et restitution des données du dossier patient. Génération assistée de contenus (analyses, courriers, transcriptions) par appel à des modèles d'IA externes pseudonymisés. |
+| **Nature du traitement** | Hébergement, sauvegarde, traitement et restitution des données du dossier patient. Transcription, mise en forme, résumé et mise en regard des informations saisies, préparation de courriers, par appel à des modèles d'IA externes pseudonymisés. |
 | **Finalité** | Fournir au Praticien un outil documentaire et bureautique pour la tenue informatisée du dossier patient. |
 | **Catégories de données** | Identification (nom, prénom, DOB, sexe, contacts), antécédents médicaux, données cliniques (EVN, MRC, ROM, tests), documents joints, transcriptions vocales, plans de soins, courriers. |
 | **Catégories de personnes concernées** | Patients du Praticien (incluant patients mineurs sous responsabilité parentale, adultes vulnérables, personnes majeures). |
@@ -225,8 +225,8 @@ Conformément à l'art. 82 RGPD, en cas de dommage causé à une personne
 concernée, chaque partie est responsable proportionnellement à sa part
 dans le manquement.
 
-L'Éditeur **n'est pas responsable** des décisions cliniques prises par le
-Praticien sur la base des suggestions IA.
+L'Éditeur **n'est pas responsable** des décisions cliniques, que l'Application
+ne suggère pas et qui relèvent du seul Praticien.
 
 ---
 

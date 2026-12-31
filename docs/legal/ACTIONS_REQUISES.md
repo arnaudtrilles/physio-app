@@ -109,6 +109,8 @@ position de départ défendable, **à valider** juridiquement. Réf. détaillée
 - **Contexte** : l'audit interne conclut probablement **classe IIa, Règle 11 MDR** si l'inférence
   clinique était présente — d'où son retrait (Option A, 7 pivots). À **faire valider**.
 - **Ma reco** : consultation **avocat spécialisé dispositif médical** (Suisse romande / FR).
+  **Point à trancher en priorité** : la « lecture du dossier » (`src/utils/lecture.ts`) met en
+  regard des données propres à un patient. Elle n'interprète pas, mais se situe en zone grise.
   Apporter : `docs/legal/audit-dm/SYNTHESE.md`, la liste des fonctionnalités retirées, l'app.
 - **Coût** : ~300–600 € (1–2 h). **Obtenir un avis écrit.**
 
