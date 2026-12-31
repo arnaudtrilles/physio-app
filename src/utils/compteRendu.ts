@@ -94,8 +94,7 @@ interface CompteRenduSource {
 }
 
 function extractSource(record: BilanRecord): CompteRenduSource {
-  const extra = record as unknown as { profession?: string; sport?: string; antecedents?: string }
-  const patient = { ...extra, nom: record.nom, prenom: record.prenom, dateNaissance: record.dateNaissance, sexe: record.sexe }
+  const patient = { nom: record.nom, prenom: record.prenom, dateNaissance: record.dateNaissance, sexe: record.sexe }
   const { scrub } = anonymizePatientData(patient)
   const { data, dictation } = splitDictation(record.bilanData)
   return {

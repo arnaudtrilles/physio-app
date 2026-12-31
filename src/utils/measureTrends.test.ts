@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { finishDocument } from '../lib/pdfReportPrompts'
 import { contentSections } from './bilanContent'
+import { generalInfoFor, withGeneralInfo } from './generalInfo'
 import { measureTrends, trendTable, unknownNumbers } from './measureTrends'
 import { bilanText } from './patientDossier'
 
@@ -33,6 +34,28 @@ describe('comparaison des mesures', () => {
   })
   it('ne compare pas une plage ou un texte', () => {
     expect(measureTrends({ troncCommun: { evn: { pireInitial: '4-5', pireActuel: '3' } } })[0].trend).toBeNull()
+  })
+})
+
+describe('lecture des bilans', () => {
+  it('une case non cochée n’est pas une réponse négative', () => {
+    const t = bilanText({ plan: { phase1Composantes: { dlm: true, pressotherapie: false } }, contreIndications: { arythmie: 'non' } })
+    expect(t).toContain('Drainage lymphatique manuel : Oui')
+    expect(t).not.toContain('Pressothérapie')
+    expect(t).toContain('Arythmie : Non')
+  })
+  it('nomme un champ selon sa rubrique et garde l’unité', () => {
+    const t = bilanText({ examClinique: { mobilite: { rachis: 'complet' }, morpho: { rachis: 'cyphose' } }, tests: { tug: '17' } })
+    expect(t).toContain('Rachis : complet')
+    expect(t).toContain('Attitude rachis : cyphose')
+    expect(t).toContain('TUG (secondes) : 17')
+  })
+  it('garde les antécédents saisis dans le bilan', () => {
+    const data = withGeneralInfo({ douleur: {} }, { chirurgie: 'Ménisque 2019', nom: 'FICTIF' })!
+    expect(bilanText(data)).toContain('Antécédents chirurgicaux : Ménisque 2019')
+    expect(JSON.stringify(data)).not.toContain('FICTIF')
+    expect(generalInfoFor([{ id: 1, bilanData: data }, { id: 2 }], null).chirurgie).toBe('Ménisque 2019')
+    expect(generalInfoFor([], null).chirurgie).toBe('')
   })
 })
 

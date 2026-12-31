@@ -1,4 +1,5 @@
 import type { BilanRecord, BilanIntermediaireRecord } from '../types'
+import { BILAN_LABELS, BILAN_VALUES } from './bilanLabels'
 import { measureTrends, trendLine } from './measureTrends'
 import {
   DOULEUR_LABELS, EXAM_LABELS, FLAG_LABELS, FORCE_LABELS, NEURO_LABELS, SCORE_LABELS, TESTS_LABELS,
@@ -14,6 +15,7 @@ export interface ContentField { label: string; value: string }
 export interface ContentSection { title: string; fields: ContentField[] }
 
 const SECTION_TITLES: Record<string, string> = {
+  infosGenerales: 'Patient et antécédents',
   douleur: 'Douleur', redFlags: 'Drapeaux rouges', yellowFlags: 'Drapeaux jaunes',
   blueBlackFlags: 'Drapeaux bleus et noirs', cinqD3N: '5D 3N', ottawa: "Critères d'Ottawa",
   antecedentsEntorse: "Antécédents d'entorse", examClinique: 'Examen clinique',
@@ -53,24 +55,30 @@ const LABELS: Record<string, string> = {
   peurTomber: 'Peur de tomber', nouvellesChutes: 'Nouvelles chutes', chutesDetail: 'Chutes, détail', aidesTechEvol: 'Aides techniques, évolution',
   forceGlobale: 'Force globale', mobiliteEvol: 'Mobilité, évolution', equilibreObs: 'Équilibre, observation', acquisitions: 'Acquisitions', seanceNum: 'Séance n°',
   transcription: 'Transcription de la dictée', lieuVie: 'Lieu de vie', aidesTech: 'Aides techniques', aidesHum: 'Aides humaines',
+  ...BILAN_LABELS,
 }
 
 // Dessins (rendus en image), réglages d'écran et réponses codées question par
 // question, dont le total et l'interprétation figurent déjà dans les scores.
 const SKIP = new Set([
   'bodyChart', '_mode', 'id', 'color', 'generatedAt', 'sourceHash', 'enTete',
+  'versionSchema', 'modeBilan', 'bodyChartDrawing', 'photos',
   'questionnaireAnswers', 'sppbRawData', 'tinettiAnswers', 'fesIAnswers', 'miniGdsAnswers',
 ])
 
-const STATUS: Record<string, string> = { '+': 'Positif', '-': 'Négatif', oui: 'Oui', non: 'Non' }
+const STATUS: Record<string, string> = { '+': 'Positif', '-': 'Négatif', oui: 'Oui', non: 'Non', Maj: 'Majeure', Mod: 'Modérée', Min: 'Minime' }
 
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-const labelOf = (key: string): string => {
-  if (key.endsWith('_detail')) return `${labelOf(key.slice(0, -'_detail'.length))} (précision)`
-  return LABELS[key]
-    ?? key.replace(/_/g, ' ').replace(/([a-zà-ÿ0-9])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase())
+/** Champs déclinés : « tugRemarques », « bessGauche », « courseSympt ». */
+const SUFFIXES: [string, string][] = [['_detail', ' (précision)'], ['Remarques', ' (remarques)'], ['Sympt', ' (symptômes)'], ['Gauche', ', gauche'], ['Droite', ', droite'], ['Act', ', actuel'], ['Init', ', initial']]
+
+export const labelOf = (key: string, parent = ''): string => {
+  const known = LABELS[`${parent}.${key}`] ?? LABELS[key]
+  if (known) return known
+  for (const [end, words] of SUFFIXES) if (key.endsWith(end) && key !== end) return labelOf(key.slice(0, -end.length), parent) + words
+  return key.replace(/_/g, ' ').replace(/([a-zà-ÿ0-9])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase())
 }
 
 const parsed = (v: unknown): unknown => {
@@ -82,39 +90,40 @@ const parsed = (v: unknown): unknown => {
 }
 
 const text = (v: unknown): string => {
-  if (typeof v === 'boolean') return v ? 'Oui' : 'Non'
+  // Une case laissée vide n'est pas une réponse négative.
+  if (typeof v === 'boolean') return v ? 'Oui' : ''
   if (typeof v === 'number') return String(v)
   if (typeof v !== 'string' || v.startsWith('data:')) return ''
   const s = v.trim()
-  return STATUS[s] ?? s
+  return STATUS[s] ?? BILAN_VALUES[s] ?? s
 }
 
 const visible = (o: Obj): [string, unknown][] =>
   Object.entries(o).filter(([k]) => !SKIP.has(k)).map(([k, v]) => [k, parsed(v)])
 
 /** Valeur sur une ligne, quelle que soit la profondeur. */
-const inline = (v: unknown): string => {
-  if (Array.isArray(v)) return v.map(x => inline(parsed(x))).filter(Boolean).join(', ')
+const inline = (v: unknown, parent = ''): string => {
+  if (Array.isArray(v)) return v.map(x => inline(parsed(x), parent)).filter(Boolean).join(', ')
   if (!isObj(v)) return text(v)
   if ('status' in v || 'details' in v) {
     const rest = Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'status' && k !== 'details'))
-    return [text(v.status), text(v.details), inline(rest)].filter(Boolean).join(' - ')
+    return [text(v.status), text(v.details), inline(rest, parent)].filter(Boolean).join(' - ')
   }
   return visible(v)
-    .map(([k, x]) => { const s = inline(x); return s && `${labelOf(k)} : ${isObj(x) ? `(${s})` : s}` })
+    .map(([k, x]) => { const s = inline(x, k); return s && `${labelOf(k, parent)} : ${isObj(x) ? `(${s})` : s}` })
     .filter(Boolean).join(' · ')
 }
 
-const fieldsOf = (value: unknown, label: string): ContentField[] => {
+const fieldsOf = (value: unknown, label: string, parent = ''): ContentField[] => {
   if (Array.isArray(value)) {
     if (!value.some(isObj)) return inline(value) ? [{ label, value: inline(value) }] : []
-    return value.map(inline).filter(Boolean).map((v, i) => ({ label: `${label} ${i + 1}`, value: v }))
+    return value.map(v => inline(parsed(v), parent)).filter(Boolean).map((v, i) => ({ label: `${label} ${i + 1}`, value: v }))
   }
   if (!isObj(value)) return text(value) ? [{ label, value: text(value) }] : []
   return visible(value).flatMap(([k, v]) => {
-    if (Array.isArray(v)) return fieldsOf(v, labelOf(k))
-    const s = inline(v)
-    return s ? [{ label: labelOf(k), value: s }] : []
+    if (Array.isArray(v)) return fieldsOf(v, labelOf(k, parent), k)
+    const s = inline(v, k)
+    return s ? [{ label: labelOf(k, parent), value: s }] : []
   })
 }
 
@@ -139,7 +148,7 @@ export function contentSections(data: Record<string, unknown> | undefined): Cont
     // Bilan gériatrique : même contenu que la comparaison, sous des libellés trompeurs.
     if (key === 'troncCommun' && data && 'comparatif' in data) continue
     if (typeof value !== 'object' || value === null) { general.push(...fieldsOf(value, labelOf(key))); continue }
-    const fields = fieldsOf(value, key === 'psfs' ? 'Activité' : key === 'objectifs' ? 'Objectif' : labelOf(key))
+    const fields = fieldsOf(value, key === 'psfs' ? 'Activité' : key === 'objectifs' ? 'Objectif' : labelOf(key), key)
     if (fields.length) sections.push({ title: SECTION_TITLES[key] ?? labelOf(key), fields })
   }
   return general.length ? [{ title: 'Informations générales', fields: general }, ...sections] : sections

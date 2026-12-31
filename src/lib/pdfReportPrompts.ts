@@ -178,7 +178,7 @@ export function buildSortiePDFPrompt({ patient, zone, bilanData: data, initialBi
 export const finishDocument = (markdown: string, trends: MeasureTrend[] = []): string => numberSections(insertTrendTable(unfence(markdown), trends))
 
 /** À changer quand les consignes changent : les PDF gardés en mémoire sont alors régénérés. */
-export const PDF_PROMPT_VERSION = 3
+export const PDF_PROMPT_VERSION = 4
 
 const unfence = (markdown: string) => markdown.trim().replace(/^```(?:markdown)?\s*\n([\s\S]*?)\n```$/, '$1')
 

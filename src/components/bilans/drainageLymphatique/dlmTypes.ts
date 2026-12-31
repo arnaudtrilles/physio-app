@@ -768,6 +768,7 @@ export interface BilanDLMData {
   regions: BodyRegion[]                               // tap-regions sélectionnées
   bodyChartDrawing: string                            // dataURL — surcouche dessin libre
   bodyChartAnnotations: string                        // notes texte sur la silhouette
+  notesComplementaires: string
 
   // Sections
   contreIndications: DlmContreIndications
@@ -801,6 +802,7 @@ export const emptyBilanDLM = (): BilanDLMData => ({
   regions: [],
   bodyChartDrawing: '',
   bodyChartAnnotations: '',
+  notesComplementaires: '',
   contreIndications: emptyDlmContreIndications(),
   anamnese: emptyDlmAnamnese(),
   examenClinique: emptyDlmExamenClinique(),
@@ -858,6 +860,7 @@ export function mergeBilanDLM(raw: AnyRec | undefined): BilanDLMData {
     regions: Array.isArray(raw.regions) ? (raw.regions as BodyRegion[]) : [],
     bodyChartDrawing: typeof raw.bodyChartDrawing === 'string' ? raw.bodyChartDrawing : '',
     bodyChartAnnotations: typeof raw.bodyChartAnnotations === 'string' ? raw.bodyChartAnnotations : '',
+    notesComplementaires: typeof raw.notesComplementaires === 'string' ? raw.notesComplementaires : '',
     contreIndications: ci,
     anamnese: an,
     examenClinique: ex,
@@ -870,7 +873,7 @@ export function mergeBilanDLM(raw: AnyRec | undefined): BilanDLMData {
     dxDifferentiel: dx,
     plan: plan,
     photos: Array.isArray(raw.photos) ? (raw.photos as BilanPhoto[]).filter(p => p && typeof p.dataUrl === 'string') : [],
-    conseils: typeof raw.conseils === 'string' ? raw.conseils : '',
+    conseils: typeof raw.conseils === 'string' ? raw.conseils : String((raw.conseils as AnyRec | undefined)?.autres ?? ''),
     versionSchema: typeof raw.versionSchema === 'number' ? raw.versionSchema : SCHEMA_VERSION,
     modeBilan: raw.modeBilan === 'noyau' ? 'noyau' : 'complet',
   }

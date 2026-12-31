@@ -121,7 +121,7 @@ export const BilanDrainageLymphatique = forwardRef<
       ...data,
       psfs,
       contrat,
-      conseils: { recos: conseils },
+      conseils: { recos: conseils, autres: data.conseils },
       _mode: layout.savedMode,
       narrativeReport: vocalReport,
     }),
@@ -316,8 +316,8 @@ export const BilanDrainageLymphatique = forwardRef<
                           Tout élément de contexte non couvert par les sections précédentes (parcours coordonné, observance pressentie, accès aux soins…)
                         </p>
                         <DictableTextarea
-                          value={data.bodyChartAnnotations}
-                          onChange={e => patch({ bodyChartAnnotations: e.target.value })}
+                          value={data.notesComplementaires}
+                          onChange={e => patch({ notesComplementaires: e.target.value })}
                           rows={3}
                           textareaStyle={{ ...inputStyle, resize: 'vertical' }}
                           placeholder="—"

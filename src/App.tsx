@@ -63,6 +63,7 @@ import { useDocumentSync } from './hooks/useDocumentSync'
 import { parseFrDate } from './utils/parseFrDate'
 import { buildImprovementEntries, improvDelta } from './utils/improvement'
 import { buildPDFReportPrompt, buildSortiePDFPrompt, finishDocument, pdfBilanSystemPrompt, PDF_PROMPT_VERSION, sortieTrends } from './lib/pdfReportPrompts'
+import { generalInfoFor, withGeneralInfo } from './utils/generalInfo'
 import { measureTrends } from './utils/measureTrends'
 import { buildPatientDossier } from './utils/patientDossier'
 import { isNoData, professionWords } from './utils/promptRules'
@@ -898,6 +899,17 @@ function App() {
     return undefined
   }
 
+  // Profession, sport et antécédents suivent le bilan ouvert : sans cela, ceux du
+  // patient précédent resteraient dans le formulaire du suivant.
+  useEffect(() => {
+    const key = pk(formData.nom || 'Anonyme', formData.prenom)
+    const records = getPatientBilans(key)
+    const known = records.length > 0 || getPatientNotes(key).length > 0 || getPatientIntermediaires(key).length > 0
+    // Nouveau patient : on ne touche pas à ce qui est en train d'être saisi.
+    if (known) setFormData(prev => ({ ...prev, ...generalInfoFor(records, currentBilanId) }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formData.nom, formData.prenom, currentBilanId, dbLoaded])
+
   // Hydrate formData.sexe quand on change de patient (nom/prenom). Si le patient
   // a déjà un sexe enregistré dans la base, on le récupère. Sinon on garde la
   // valeur courante (permet à l'utilisateur de choisir pour un nouveau patient).
@@ -1177,7 +1189,9 @@ function App() {
     return improvDelta(first, last)
   }
 
-  const getBilanData = (): Record<string, unknown> | null => {
+  const getBilanData = () => withGeneralInfo(getFormBilanData(), formData)
+
+  const getFormBilanData = (): Record<string, unknown> | null => {
     const zone = selectedBodyZone ?? ''
     const t = getBilanType(zone)
     switch (t) {
@@ -1372,8 +1386,6 @@ function App() {
   const metierTitle = professionWords(profile.profession).metier.toUpperCase()
 
   /** Antécédents saisis dans la fiche du patient, réunis en une ligne. */
-  const antecedentsText = (f: typeof formData) =>
-    [f.chirurgie, f.famille, f.notes].map(v => v?.trim()).filter(Boolean).join(' ; ') || undefined
 
   const handleExportPDF = async () => {
     const bilanData = getBilanData()
@@ -1384,7 +1396,7 @@ function App() {
       // Cache hit : même bilan + analyse + patient + sexe + documents → on resert le
       // markdown précédent sans appel IA. Invalidation automatique dès qu'un champ change.
       const userPrompt = buildPDFReportPrompt({
-        patient: { ...formData, antecedents: antecedentsText(formData) },
+        patient: { nom: formData.nom, prenom: formData.prenom, dateNaissance: formData.dateNaissance, sexe: formData.sexe },
         zone: selectedBodyZone ?? '',
         bilanData,
         notesLibres: bilanNotes || undefined,
@@ -1406,11 +1418,6 @@ function App() {
           prenom: formData.prenom,
           dateNaissance: formData.dateNaissance,
           sexe: formData.sexe || null,
-          profession: formData.profession || '',
-          sport: formData.sport || '',
-          famille: formData.famille || '',
-          chirurgie: formData.chirurgie || '',
-          notes: formData.notes || '',
         },
         documents: bilanDocuments.map(documentFingerprint),
       })
@@ -1597,7 +1604,7 @@ function App() {
         showToast('Erreur analyse — export classique', 'error')
         const patKey = pk(record.nom || 'Anonyme', record.prenom || '')
         const entries = buildImprovementEntries(getPatientBilans(patKey))
-        const pi = { nom: record.nom, prenom: record.prenom, dateNaissance: record.dateNaissance, sexe: recSexe, profession: '', sport: '', famille: '', chirurgie: '', notes: '' }
+        const pi = { nom: record.nom, prenom: record.prenom, dateNaissance: record.dateNaissance, sexe: recSexe, ...generalInfoFor(getPatientBilans(patKey), record.id) }
         const out = await generatePDF(pi, pi, record.silhouetteData ?? {},
           record.bilanData ? { sectionTitle: record.zone ?? '', data: record.bilanData } : null,
           entries.length > 0 ? { generalScore: patientGeneralScore(patKey), bilans: entries } : null,
@@ -1610,7 +1617,7 @@ function App() {
       // Sans clé API — fallback PDF classique direct
       const patKey = pk(record.nom || 'Anonyme', record.prenom || '')
       const entries = buildImprovementEntries(getPatientBilans(patKey))
-      const pi = { nom: record.nom, prenom: record.prenom, dateNaissance: record.dateNaissance, sexe: recSexe, profession: '', sport: '', famille: '', chirurgie: '', notes: '' }
+      const pi = { nom: record.nom, prenom: record.prenom, dateNaissance: record.dateNaissance, sexe: recSexe, ...generalInfoFor(getPatientBilans(patKey), record.id) }
       const out = await generatePDF(pi, pi, record.silhouetteData ?? {},
         record.bilanData ? { sectionTitle: record.zone ?? '', data: record.bilanData } : null,
         entries.length > 0 ? { generalScore: patientGeneralScore(patKey), bilans: entries } : null,
@@ -2519,7 +2526,7 @@ function App() {
           <BilanEvolutionIA
             apiKey={apiKey}
             context={{
-              patient: { nom: formData.nom, prenom: formData.prenom, dateNaissance: formData.dateNaissance, sexe: getPatientSexe(patKey), profession: formData.profession, sport: formData.sport, antecedents: antecedentsText(formData) },
+              patient: { nom: formData.nom, prenom: formData.prenom, dateNaissance: formData.dateNaissance, sexe: getPatientSexe(patKey) },
               bilans: evolutionBilans,
               intermediaires: evolutionIntermediaires,
               seances: evolutionSeances,
