@@ -40,9 +40,9 @@ jobs:
         run: |
           npx vite build --outDir /tmp/neuve --emptyOutDir
           cp -R /tmp/neuve /tmp/ancienne
-          git checkout -q 6f4aa7e -- src index.html
+          git checkout -q 6f4aa7e -- index.html src/index.css src/design/ui.css src/main.tsx src/lib/viewportGap.ts
           npx vite build --outDir /tmp/reference --emptyOutDir
-          git checkout -q HEAD -- src index.html
+          git reset -q --hard
           ios-check/prepare.sh /tmp/neuve Neuve
           ios-check/prepare.sh /tmp/ancienne Ancienne translucide
           ios-check/prepare.sh /tmp/reference Reference translucide
