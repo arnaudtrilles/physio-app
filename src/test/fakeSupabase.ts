@@ -39,6 +39,18 @@ export class FakeSupabase {
 
   from(table: string) { return new Query(this, table) }
 
+  /** Fichiers supprimés du stockage. */
+  removedFiles: string[] = []
+  storage = {
+    from: () => ({
+      remove: async (paths: string[]) => {
+        if (this.offline || this.failures.includes('remove:files')) return { data: null, error: { message: 'Failed to fetch' } }
+        this.removedFiles.push(...paths)
+        return { data: [], error: null }
+      },
+    }),
+  }
+
   store(table: string, row: Row): Row {
     const clean = reorder(JSON.parse(JSON.stringify(row))) as Row
     for (const col of TIMESTAMPS) {
@@ -118,6 +130,10 @@ class Query implements PromiseLike<Result> {
       result = matching.map(r => Object.assign(r, db.store(table, { ...this.payload[0], id: r.id })))
     } else if (op === 'delete') {
       db.tables.set(table, rows.filter(r => !matching.includes(r)))
+      if (table === 'patients') {
+        const gone = new Set(matching.map(r => r.id))
+        for (const child of WITH_PATIENT) db.tables.set(child, db.rows(child).filter(r => !gone.has(r.patient_id)))
+      }
       result = matching
     } else {
       result = matching.slice(...this.slice)

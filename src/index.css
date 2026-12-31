@@ -195,7 +195,7 @@ input, textarea, select {
 /* ── Ossature : barre d'onglets sur téléphone, rail latéral sur tablette ── */
 .app-container {
   position: fixed;
-  inset: 0;
+  inset: 0 0 calc(-1 * var(--viewport-gap, 0px));
   background-color: var(--base-bg);
   display: flex;
   flex-direction: column;

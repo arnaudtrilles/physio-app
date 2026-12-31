@@ -6,6 +6,7 @@ vi.mock('./supabase', () => ({ get supabase() { return holder.cloud } }))
 
 import { SyncSession, hasUnsentWork, type SyncState } from './syncSession'
 import type { LocalData } from './syncStores'
+import { ERASED_KEY, patientFiles, withoutPatient } from './patientErasure'
 
 const emptyData = (): LocalData => ({
   db: [], dbIntermediaires: [], dbNotes: [], dbObjectifs: [], dbExerciceBank: [], dbPatientDocs: [],
@@ -292,5 +293,103 @@ describe('hasUnsentWork', () => {
     await settle()
     expect(hasUnsentWork(a.data, a.state!)).toBe(false)
     expect(hasUnsentWork({ ...a.data, db: [bilan({ notes: 'v2' })] }, a.state!)).toBe(true)
+  })
+})
+
+describe('suppression définitive d\'un patient', () => {
+  const KEY = 'DUPONT Hélène'
+  const CHILDREN = ['bilans', 'bilans_intermediaires', 'notes_seance', 'objectifs', 'prescriptions', 'closed_treatments', 'letters', 'patient_documents']
+  const other = bilan({ id: 50, nom: 'MARTIN', prenom: 'Luc', dateNaissance: '03/03/1970' })
+
+  const dossier = (): LocalData => {
+    const d = fullDossier()
+    d.db.push(other)
+    d.dbPatientDocs[0].storagePath = 'u1/patient-doc/irm.pdf'
+    d.db[0].documents![0].storagePath = 'u1/bilan-1/radio.jpg'
+    d.dbPrescriptions[0].prescriptions[0].document!.storagePath = 'u1/ordonnance/o.jpg'
+    return d
+  }
+  const erase = (device: Device) => {
+    const files = patientFiles(device.data, KEY)
+    const data = Object.fromEntries(Object.entries(device.data)
+      .map(([k, v]) => [k, withoutPatient(k as keyof LocalData, v as never, KEY)])) as unknown as LocalData
+    device.session.erasePatient(KEY, files)
+    device.edit(data)
+  }
+  const expectGone = () => {
+    expect(cloud.rows('patients').map(p => p.nom)).toEqual(['MARTIN'])
+    for (const t of CHILDREN.filter(c => c !== 'bilans')) expect(cloud.rows(t), t).toEqual([])
+    expect(cloud.rows('bilans')).toHaveLength(1)
+    expect([...cloud.removedFiles].sort()).toEqual(['u1/bilan-1/radio.jpg', 'u1/ordonnance/o.jpg', 'u1/patient-doc/irm.pdf'])
+    expect(JSON.stringify([...cloud.tables.values()])).not.toContain('DUPONT')
+  }
+
+  it('efface tout dans le cloud, fichiers compris, sans toucher aux autres patients', async () => {
+    const a = new Device()
+    a.data = dossier()
+    await a.open()
+    erase(a)
+    await settle()
+    expectGone()
+    expect(cloud.rows('ai_call_audit').map(r => r.patient_key)).toEqual([ERASED_KEY])
+    expect(a.session.hasUnsentWork()).toBe(false)
+    await a.reopen()
+    expect(a.data.db.map(b => b.nom)).toEqual(['MARTIN'])
+  })
+
+  it('aboutit au redémarrage quand la suppression a été faite hors ligne', async () => {
+    const a = new Device()
+    a.data = dossier()
+    await a.open()
+    cloud.offline = true
+    erase(a)
+    await settle()
+    expect(a.session.hasUnsentWork()).toBe(true)
+    a.close()
+    cloud.offline = false
+    await a.open()
+    expectGone()
+    expect(a.data.db.map(b => b.nom)).toEqual(['MARTIN'])
+  })
+
+  it('disparaît aussi des autres appareils', async () => {
+    const a = new Device()
+    a.data = dossier()
+    await a.open()
+    const b = new Device()
+    await b.open()
+    expect(b.data.db).toHaveLength(2)
+    erase(a)
+    await settle()
+    await b.reopen()
+    expect(b.data.db.map(r => r.nom)).toEqual(['MARTIN'])
+    expect(b.data.dbNotes).toEqual([])
+    expectGone()
+  })
+
+  it('un patient recréé aussitôt sous le même nom n\'est pas emporté', async () => {
+    const a = new Device()
+    a.data = dossier()
+    await a.open()
+    erase(a)
+    a.edit({ db: [...a.data.db, bilan({ id: 99, dateBilan: '15/01/2026', notes: 'nouveau' })] })
+    await settle()
+    expect(cloud.rows('bilans').map(r => r.notes).sort()).toEqual(['nouveau', 'v1'])
+    await a.reopen()
+    expect(a.data.db.map(r => r.id).sort()).toEqual([50, 99])
+  })
+
+  it('réessaie les fichiers sans bloquer la synchro', async () => {
+    const a = new Device()
+    a.data = dossier()
+    await a.open()
+    cloud.failures.push('remove:files')
+    erase(a)
+    await settle()
+    expect(a.status).toBe('done')
+    expect(cloud.removedFiles).toEqual([])
+    cloud.failures = []
+    await a.reopen()
+    expectGone()
   })
 })

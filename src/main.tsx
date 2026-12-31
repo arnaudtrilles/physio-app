@@ -5,6 +5,7 @@ import './index.css'
 import App from './App.tsx'
 import { applyInitialTheme } from './hooks/useTheme'
 import { initPostHog } from './lib/posthog'
+import { watchViewportGap } from './lib/viewportGap'
 
 if (import.meta.env.VITE_SENTRY_DSN) {
   Sentry.init({
@@ -25,6 +26,7 @@ if (import.meta.env.VITE_SENTRY_DSN) {
 
 applyInitialTheme()
 initPostHog()
+watchViewportGap()
 
 
 const isAdminRoute = window.location.pathname === '/admin'

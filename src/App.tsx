@@ -4,7 +4,7 @@ import { useIndexedDB } from './hooks/useIndexedDB'
 import { useTheme } from './hooks/useTheme'
 import { useLocalStorage } from './hooks/useLocalStorage'
 import { useToast } from './hooks/useToast'
-import { deleteStaleRecoveries } from './utils/vocalRecoveryDB'
+import { deleteStaleRecoveries, deletePatientRecoveries } from './utils/vocalRecoveryDB'
 import { ToastContainer } from './components/ui/Toast'
 import { LazyFallback } from './components/ui/LazyFallback'
 // Formulaires de bilan : seuls les types *Handle restent ici (effacés au build)
@@ -65,6 +65,8 @@ import { PDF_BILAN_SYSTEM_PROMPT, PDF_SORTIE_SYSTEM_PROMPT, PDF_ANALYSE_SYSTEM_P
 import { pk, renamePatientInCloud } from './lib/syncEngine'
 import { formatPrenom, repairKeyedNames, repairRecordNames } from './utils/patientName'
 import { purgeLocalPHI } from './lib/localDataPurge'
+import { patientFiles, withoutPatient } from './lib/patientErasure'
+import { DeletePatientDialog } from './components/patient/DeletePatientDialog'
 import { ForeignDataScreen } from './components/ForeignDataScreen'
 import { hasDeadAnalyseIA, stripDeadAnalyseIA } from './lib/bilanAnalyseIAPurge'
 import { patientKeyToScrubHint, type ScrubPatientHint } from './utils/transcriptionScrub'
@@ -79,7 +81,7 @@ import {
 import type { EpisodeData, TreatmentEpisode } from './lib/treatmentEpisodes'
 import { PatientEditModal } from './components/database/PatientEditModal'
 import { usePlanSync } from './hooks/usePlanSync'
-import { canAccess } from './utils/planGating'
+import { canAccess, isDeveloper } from './utils/planGating'
 import { AuthScreen } from './components/AuthScreen'
 import { OnboardingScreen } from './components/OnboardingScreen'
 import { LockScreen } from './components/LockScreen'
@@ -244,7 +246,7 @@ function App() {
   }, [userId, userEmail, profile.plan])
 
   // ── Sync IndexedDB ↔ Supabase ──────────────────────────────────────────────
-  const { syncStatus, patientMapRef, dataOwner, saveBeforeLeaving } = useSync({
+  const { syncStatus, patientMapRef, dataOwner, saveBeforeLeaving, erasePatientFromCloud } = useSync({
     user, allDataLoaded,
     db, setDb, dbIntermediaires, setDbIntermediaires,
     dbNotes, setDbNotes, dbObjectifs, setDbObjectifs,
@@ -435,6 +437,7 @@ function App() {
   const [openTimelineKey, setOpenTimelineKey] = useState<string | null>(null)
   const toggleTimeline = (key: string) => setOpenTimelineKey(k => k === key ? null : key)
   const [showAddPatientChoice, setShowAddPatientChoice] = useState(false)
+  const [archivingPatientKey, setArchivingPatientKey] = useState<string | null>(null)
   const [deletingPatientKey, setDeletingPatientKey] = useState<string | null>(null)
   // Édition du profil patient (correction de faute d'orthographe nom/prénom/date/sexe)
   const [editingPatientKey, setEditingPatientKey] = useState<string | null>(null)
@@ -1692,9 +1695,42 @@ Règles :
 
   // ── Render ────────────────────────────────────────────────────────────────────
 
+  const setPatientArchived = (patKey: string, archived: boolean) => {
+    const archivedAt = archived ? new Date().toISOString() : undefined
+    setDb(prev => prev.map(b => (pk(b.nom || 'Anonyme', b.prenom || '') === patKey ? { ...b, archivedAt } : b)))
+  }
+
+  /** Suppression définitive : l'appareil tout de suite, le cloud dès qu'il répond. */
+  const erasePatient = (patKey: string) => {
+    const files = patientFiles({ db, dbPatientDocs, dbPrescriptions }, patKey)
+    // Sans synchro active, le cloud ne le saurait pas et le dossier reviendrait.
+    if (!erasePatientFromCloud(patKey, files) && user) {
+      showToast('La synchronisation démarre. Réessayez dans un instant.', 'error')
+      return
+    }
+    setDb(prev => withoutPatient('db', prev, patKey))
+    setDbIntermediaires(prev => withoutPatient('dbIntermediaires', prev, patKey))
+    setDbNotes(prev => withoutPatient('dbNotes', prev, patKey))
+    setDbObjectifs(prev => withoutPatient('dbObjectifs', prev, patKey))
+    setDbPatientDocs(prev => withoutPatient('dbPatientDocs', prev, patKey))
+    setDbPrescriptions(prev => withoutPatient('dbPrescriptions', prev, patKey))
+    setDbLetters(prev => withoutPatient('dbLetters', prev, patKey))
+    setDbClosedTreatments(prev => withoutPatient('dbClosedTreatments', prev, patKey))
+    setDbLetterAudit(prev => withoutPatient('dbLetterAudit', prev, patKey))
+    setDbAICallAudit(prev => withoutPatient('dbAICallAudit', prev, patKey))
+    setDbPatientSexe(prev => Object.fromEntries(Object.entries(prev).filter(([k]) => k !== patKey)))
+    deletePatientRecoveries(patKey).catch(err => console.warn('[vocal] suppression impossible', (err as Error).name))
+    if (pk(formData.nom || 'Anonyme', formData.prenom) === patKey) resetForm()
+    setSelectedPatient(null)
+    showToast('Patient supprimé', 'success')
+  }
+
   // Patients archivés : données conservées, masquées dans l'UI
   const visibleDb = db.filter(r => !r.archivedAt)
   const patients = buildPatientOverviews({ db: visibleDb, dbIntermediaires, dbNotes, dbClosedTreatments, dbPrescriptions })
+  const archivedPatients = [...new Set(db.filter(r => r.archivedAt).map(r => pk(r.nom || 'Anonyme', r.prenom || '')))]
+    .filter(key => !patients.some(p => p.key === key))
+    .sort((a, b) => a.localeCompare(b, 'fr'))
 
   const openPatientList = () => { setSelectedPatient(null); setSearchQuery(''); setStep('database') }
   const startNewPatient = () => { resetForm(); setSelectedBodyZone(null); setPatientMode('new'); setStep('identity') }
@@ -1819,6 +1855,8 @@ Règles :
           consultationChooserOpen,
           db: visibleDb,
           patients,
+          archivedPatients,
+          restorePatient: key => { setPatientArchived(key, false); showToast('Patient de retour dans la liste', 'success') },
           startSession,
           dbIntermediaires,
           dbNotes,
@@ -1856,6 +1894,7 @@ Règles :
           setDeletingBilanId,
           setDeletingIntermediaireId,
           setDeletingNoteSeanceId,
+          setArchivingPatientKey,
           setDeletingPatientKey,
           setEvolutionZoneType,
           setExpandedClosedEpisodes,
@@ -1937,26 +1976,36 @@ Règles :
         )
       })()}
 
-      {/* ── Delete patient confirmation ─────────────────────────────────────────── */}
-      {deletingPatientKey && (
+      {/* ── Archiver ou supprimer un patient ───────────────────────────────────── */}
+      {archivingPatientKey && (
         <ConfirmDialog
-          danger
-          title={`Archiver ${deletingPatientKey} ?`}
+          title={`Archiver ${archivingPatientKey} ?`}
           confirmLabel="Archiver"
-          onCancel={() => setDeletingPatientKey(null)}
+          onCancel={() => setArchivingPatientKey(null)}
           onConfirm={() => {
-            const patKey = deletingPatientKey
-            // Soft delete : on conserve les données, on masque juste le patient
-            const archivedAt = new Date().toISOString()
-            setDb(prev => prev.map(b => (pk(b.nom || 'Anonyme', b.prenom || '') === patKey ? { ...b, archivedAt } : b)))
-            phCapture('patient_deleted')
-            setDeletingPatientKey(null)
+            setPatientArchived(archivingPatientKey, true)
+            setArchivingPatientKey(null)
             setSelectedPatient(null)
             showToast('Patient archivé', 'success')
           }}
         >
-          Ce patient n’apparaîtra plus dans l’application. Ses bilans, séances et documents restent conservés.
+          Il quitte la liste, mais tout son dossier est conservé. Vous le retrouverez en bas de la liste des patients, dans « Patients archivés ».
         </ConfirmDialog>
+      )}
+      {deletingPatientKey && (
+        <DeletePatientDialog
+          patientKey={deletingPatientKey}
+          bilans={db.filter(b => pk(b.nom || 'Anonyme', b.prenom || '') === deletingPatientKey)}
+          sessions={dbNotes.filter(n => n.patientKey === deletingPatientKey).length}
+          followUps={dbIntermediaires.filter(r => r.patientKey === deletingPatientKey).length}
+          letters={dbLetters.filter(l => l.patientKey === deletingPatientKey).length}
+          documents={dbPatientDocs.filter(d => d.patientKey === deletingPatientKey).length}
+          onCancel={() => setDeletingPatientKey(null)}
+          onConfirm={() => {
+            erasePatient(deletingPatientKey)
+            setDeletingPatientKey(null)
+          }}
+        />
       )}
 
       {/* ── Migration sexe : complétion obligatoire à l'ouverture d'une ancienne fiche patient ── */}
@@ -2018,6 +2067,7 @@ Règles :
       {step === 'pricing' && (
         <PricingPage
           currentPlan={profile.plan}
+          developer={isDeveloper(authEmail)}
           onClose={() => setStep('settings')}
         />
       )}

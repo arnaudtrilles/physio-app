@@ -10,12 +10,13 @@
  */
 
 import {
-  downloadAll, fixPatientNames, hasPendingChanges, pushProfile, pushStore,
+  downloadAll, erasePatientInCloud, fixPatientNames, hasPendingChanges, pushProfile, pushStore,
   type PatientMap,
 } from './syncEngine'
 import { baselineOf, hashRow, keysOf, mergeItems, type StoreBaseline } from './syncMerge'
 import { profileToRow, SYNC_STORES, type LocalData, type StoreKey } from './syncStores'
 import { stripDeadAnalyseIA } from './bilanAnalyseIAPurge'
+import { deleteDocBlobs } from './documentStorage'
 import { repairRecordNames } from '../utils/patientName'
 import type { ProfileData } from '../types'
 
@@ -27,6 +28,10 @@ export interface SyncState {
   baselines: Partial<Record<StoreKey, StoreBaseline>>
   deleted: Partial<Record<StoreKey, string[]>>
   profileHash?: string
+  /** Patients supprimés ici et encore à effacer du cloud. */
+  erasedPatients?: string[]
+  /** Leurs fichiers, à supprimer du stockage. */
+  erasedFiles?: string[]
 }
 
 /** Calcule la nouvelle valeur d'un store à partir de sa valeur au moment d'écrire. */
@@ -66,6 +71,7 @@ function mergeProfile(cloud: ProfileData, local: ProfileData, knownHash: string 
 
 /** Reste-t-il sur l'appareil du travail que le cloud n'a pas ? */
 export function hasUnsentWork(data: LocalData, state: SyncState): boolean {
+  if (state.erasedPatients?.length) return true
   if (state.profileHash !== undefined && hashRow(profileToRow(data.profile)) !== state.profileHash) return true
   return SYNC_STORES.some(store => hasPendingChanges(store, data, state.baselines[store.key] ?? {}))
 }
@@ -101,7 +107,14 @@ export class SyncSession {
 
   start(): Promise<boolean> {
     return this.enqueue(async () => {
-      this.state = await this.device.loadState() ?? emptyState(this.userId)
+      const saved = await this.device.loadState() ?? emptyState(this.userId)
+      // Une suppression demandée pendant ce chargement ne doit pas être oubliée.
+      const { erasedPatients = [], erasedFiles = [] } = this.state
+      this.state = {
+        ...saved,
+        erasedPatients: [...(saved.erasedPatients ?? []), ...erasedPatients],
+        erasedFiles: [...(saved.erasedFiles ?? []), ...erasedFiles],
+      }
       return this.syncAll()
     })
   }
@@ -120,6 +133,17 @@ export class SyncSession {
     clearTimeout(this.timer)
     if (!this.device.isOnline()) return Promise.resolve(false)
     return this.enqueue(() => this.syncNow())
+  }
+
+  /** Efface aussi du cloud un patient déjà retiré de l'appareil. La demande survit à une coupure. */
+  erasePatient(patientKey: string, files: string[]): void {
+    this.state = {
+      ...this.state,
+      erasedPatients: [...new Set([...(this.state.erasedPatients ?? []), patientKey])],
+      erasedFiles: [...new Set([...(this.state.erasedFiles ?? []), ...files])],
+    }
+    void this.saveState()
+    this.schedule(0)
   }
 
   hasUnsentWork(): boolean {
@@ -177,7 +201,29 @@ export class SyncSession {
     }
   }
 
+  /**
+   * Passe avant tout téléchargement ou envoi : un patient recréé sous le même nom
+   * doit partir sur une ligne neuve, pas sur celle qu'on efface.
+   */
+  private async eraseInCloud(): Promise<void> {
+    for (const patientKey of this.state.erasedPatients ?? []) {
+      const files = await erasePatientInCloud(this.userId, patientKey, this.patientMap)
+      this.state = {
+        ...this.state,
+        erasedPatients: (this.state.erasedPatients ?? []).filter(k => k !== patientKey),
+        erasedFiles: [...new Set([...(this.state.erasedFiles ?? []), ...files])],
+      }
+      await this.saveState()
+    }
+    const files = this.state.erasedFiles ?? []
+    // Un fichier récalcitrant ne bloque pas la synchro : nouvel essai la fois suivante.
+    if (files.length === 0 || !await deleteDocBlobs(files)) return
+    this.state = { ...this.state, erasedFiles: (this.state.erasedFiles ?? []).filter(f => !files.includes(f)) }
+    await this.saveState()
+  }
+
   private async downloadAndMerge(): Promise<void> {
+    await this.eraseInCloud()
     const cloud = await downloadAll(this.userId)
     if (this.stopped) return
     const { baselines, deleted, profileHash } = this.state
@@ -199,6 +245,7 @@ export class SyncSession {
     this.patientMap.clear()
     for (const [k, id] of cloud.patientMap) this.patientMap.set(k, id)
     this.state = {
+      ...this.state,
       userId: this.userId,
       baselines: Object.fromEntries(SYNC_STORES.map(s => [s.key, baselineOf(s.toItems(cloud.data), s)])),
       deleted: {},
@@ -211,6 +258,7 @@ export class SyncSession {
   }
 
   private async pushChanges(): Promise<void> {
+    await this.eraseInCloud()
     const data = this.device.read()
     const errors: unknown[] = []
     let sent = false

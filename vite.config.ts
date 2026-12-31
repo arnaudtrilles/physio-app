@@ -283,9 +283,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.png', 'logo.png', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
       manifest: {
-        name: 'Physio App',
-        short_name: 'Physio',
-        description: 'Application de bilans en physiothérapie',
+        name: 'Knode',
+        short_name: 'Knode',
+        description: 'Bilans, séances et courriers pour kinésithérapeutes et physiothérapeutes.',
         start_url: '/',
         display: 'standalone',
         background_color: '#f5f4ef',

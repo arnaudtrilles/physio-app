@@ -134,6 +134,33 @@ export async function renamePatientInCloud(
   setPatientMap(pm, nom, prenom, to.dateNaissance, id)
 }
 
+/**
+ * Efface un patient du cloud : sa ligne, donc par cascade tout ce qui s'y rattache.
+ * Renvoie les fichiers à supprimer, que la base ne supprime pas elle-même.
+ */
+export async function erasePatientInCloud(userId: string, patientKey: string, pm: PatientMap): Promise<string[]> {
+  const ids = (await fetchAll('patients', userId))
+    .filter(p => pk(p.nom as string, repairCase(p.prenom as string)) === patientKey)
+    .map(p => p.id as string)
+  if (ids.length === 0) return []
+
+  const rowsOf = async (table: string): Promise<Row[]> => {
+    const { data, error } = await client().from(table).select('*').eq('practitioner_id', userId).in('patient_id', ids)
+    if (error) throw new Error(`Erase patient: ${error.message}`)
+    return data ?? []
+  }
+  const files = [
+    ...(await rowsOf('patient_documents')).map(d => d.storage_path),
+    ...(await rowsOf('bilans')).flatMap(b => ((b.documents as Array<{ storagePath?: string }> | null) ?? []).map(d => d.storagePath)),
+    ...(await rowsOf('prescriptions')).map(p => (p.document as { storagePath?: string } | null)?.storagePath),
+  ].filter((path): path is string => typeof path === 'string' && path !== '')
+
+  const { error } = await client().from('patients').delete().eq('practitioner_id', userId).in('id', ids)
+  if (error) throw new Error(`Erase patient: ${error.message}`)
+  for (const [key, id] of [...pm]) if (ids.includes(id)) pm.delete(key)
+  return files
+}
+
 export async function fixPatientNames(userId: string, misspelled: Array<{ id: string; prenom: string }>): Promise<void> {
   for (const { id, prenom } of misspelled) {
     const { error } = await client().from('patients').update({ prenom }).eq('id', id).eq('practitioner_id', userId)

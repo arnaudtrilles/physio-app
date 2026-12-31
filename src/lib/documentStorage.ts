@@ -153,15 +153,13 @@ export async function deleteDocBlob(path: string): Promise<void> {
   }
 }
 
-/**
- * Suppression batch (pour la cleanup d'un bilan entier ou d'un patient).
- */
-export async function deleteDocBlobs(paths: string[]): Promise<void> {
-  if (paths.length === 0) return
+/** Supprime tous les fichiers d'un patient. Renvoie false si l'opération est à refaire. */
+export async function deleteDocBlobs(paths: string[]): Promise<boolean> {
   const { error } = await client().storage.from(BUCKET).remove(paths)
   if (error) {
     console.warn(`[Storage] batch delete failed (${paths.length} files):`, error.message)
   }
+  return !error
 }
 
 /**

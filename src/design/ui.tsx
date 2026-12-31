@@ -43,11 +43,12 @@ interface ConfirmDialogProps {
   children: ReactNode
   confirmLabel: string
   danger?: boolean
+  disabled?: boolean
   onConfirm: () => void
   onCancel: () => void
 }
 
-export function ConfirmDialog({ title, children, confirmLabel, danger, onConfirm, onCancel }: ConfirmDialogProps) {
+export function ConfirmDialog({ title, children, confirmLabel, danger, disabled, onConfirm, onCancel }: ConfirmDialogProps) {
   return createPortal(
     <div className="ui-dialog-backdrop" onClick={onCancel} onKeyDown={e => e.key === 'Escape' && onCancel()}>
       <div role="alertdialog" aria-modal="true" aria-label={title} className="ui-dialog" onClick={e => e.stopPropagation()}>
@@ -55,7 +56,7 @@ export function ConfirmDialog({ title, children, confirmLabel, danger, onConfirm
         <div className="ui-dialog-body">{children}</div>
         <div className="ui-dialog-actions">
           <button type="button" className="ui-btn grow" onClick={onCancel} autoFocus>Annuler</button>
-          <button type="button" className={`ui-btn grow ${danger ? 'danger' : 'primary'}`} onClick={onConfirm}>{confirmLabel}</button>
+          <button type="button" className={`ui-btn grow ${danger ? 'danger' : 'primary'}`} disabled={disabled} onClick={onConfirm}>{confirmLabel}</button>
         </div>
       </div>
     </div>,

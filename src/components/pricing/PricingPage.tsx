@@ -7,10 +7,12 @@ import type { PlanId, BillingInterval } from '../../config/stripePlans'
 
 interface PricingPageProps {
   currentPlan?: PlanId
+  /** Compte développeur : tout est déjà ouvert, on ne propose rien à payer. */
+  developer?: boolean
   onClose: () => void
 }
 
-export function PricingPage({ currentPlan = 'basique', onClose }: PricingPageProps) {
+export function PricingPage({ currentPlan = 'basique', developer = false, onClose }: PricingPageProps) {
   const [billings, setBillings] = useState<Record<PlanId, BillingInterval>>({
     basique: 'monthly',
     pro: 'monthly',
@@ -44,6 +46,23 @@ export function PricingPage({ currentPlan = 'basique', onClose }: PricingPagePro
       setPaymentError((e as Error).message || 'Paiement indisponible. Réessayez dans un instant.')
       setLoading(null)
     }
+  }
+
+  if (developer) {
+    return (
+      <div className="general-info-screen fade-in">
+        <ScreenHeader title="Abonnement" onBack={onClose} />
+        <div className="scroll-area" style={{ paddingBottom: 32 }}>
+          <section className="ui-card plan highlighted" aria-label="Accès développeur">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 28 }}>
+              <h2>Accès développeur</h2>
+              <span className="ui-badge tone-success">Actif</span>
+            </div>
+            <p style={{ margin: '6px 0 0' }}>Toutes les fonctions sont ouvertes sur ce compte, sans abonnement ni limite de formule.</p>
+          </section>
+        </div>
+      </div>
+    )
   }
 
   return (

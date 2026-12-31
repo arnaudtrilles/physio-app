@@ -42,7 +42,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   })
   const { data: { user }, error: authError } = await userClient.auth.getUser()
   if (authError || !user?.email) return res.status(401).json({ error: 'Invalid token' })
-  if (!ADMIN_EMAILS.has(user.email)) return res.status(403).json({ error: 'Access denied' })
+  if (!ADMIN_EMAILS.has(user.email.toLowerCase())) return res.status(403).json({ error: 'Access denied' })
 
   if (!serviceRoleKey) {
     return res.status(500).json({ error: 'SUPABASE_SERVICE_ROLE_KEY not configured' })

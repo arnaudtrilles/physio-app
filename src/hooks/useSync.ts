@@ -139,6 +139,11 @@ export function useSync(params: UseSyncParams, onForeignDataSafe: () => void) {
     return (await Promise.race([current.flush(), timeout])) && !current.hasUnsentWork()
   }, [])
 
+  const erasePatientFromCloud = useCallback((patientKey: string, files: string[]): boolean => {
+    session.current?.erasePatient(patientKey, files)
+    return session.current !== null
+  }, [])
+
   // `patientMapRef` sert aux opérations directes sur le cloud (renommage).
-  return { syncStatus, patientMapRef, dataOwner, saveBeforeLeaving }
+  return { syncStatus, patientMapRef, dataOwner, saveBeforeLeaving, erasePatientFromCloud }
 }

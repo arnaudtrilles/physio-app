@@ -168,6 +168,23 @@ export async function deleteRecovery(id: string): Promise<void> {
   })
 }
 
+/** Supprime tous les enregistrements vocaux d'un patient. */
+export async function deletePatientRecoveries(patientKey: string): Promise<void> {
+  const db = await openVocalDB()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite')
+    const req = tx.objectStore(STORE).openCursor()
+    req.onsuccess = () => {
+      const cursor = req.result
+      if (!cursor) return
+      if ((cursor.value as VocalRecovery).patientKey === patientKey) cursor.delete()
+      cursor.continue()
+    }
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+  })
+}
+
 export async function deleteCompletedRecoveries(): Promise<number> {
   const db = await openVocalDB()
   return new Promise((resolve, reject) => {

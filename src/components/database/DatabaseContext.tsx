@@ -82,6 +82,9 @@ export interface DatabaseContextValue {
   consultationChooserOpen: boolean
   db: BilanRecord[]
   patients: PatientOverview[]
+  /** Clés des patients archivés. */
+  archivedPatients: string[]
+  restorePatient: (patientKey: string) => void
   startSession: (patientKey: string) => void
   dbIntermediaires: BilanIntermediaireRecord[]
   dbNotes: NoteSeanceRecord[]
@@ -121,6 +124,7 @@ export interface DatabaseContextValue {
   setDeletingBilanId: Dispatch<SetStateAction<number | null>>
   setDeletingIntermediaireId: Dispatch<SetStateAction<number | null>>
   setDeletingNoteSeanceId: Dispatch<SetStateAction<number | null>>
+  setArchivingPatientKey: Dispatch<SetStateAction<string | null>>
   setDeletingPatientKey: Dispatch<SetStateAction<string | null>>
   setEvolutionZoneType: Dispatch<SetStateAction<BilanType | null>>
   setExpandedClosedEpisodes: Dispatch<SetStateAction<Set<string>>>

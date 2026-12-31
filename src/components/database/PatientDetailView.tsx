@@ -4,7 +4,7 @@ import { deleteDocBlob } from '../../lib/documentStorage'
 import { DEFAULT_ZONE_FOR_BILAN, getBilanType } from '../../utils/bilanRouter'
 import { computeAge } from '../../utils/clinicalPrompt'
 import { isEmptyBilan } from '../../utils/patientOverview'
-import { IconActivity, IconArchive, IconCake, IconClipboard, IconEdit, IconMoreH, IconPlus } from '../../design/icons'
+import { IconActivity, IconArchive, IconCake, IconClipboard, IconEdit, IconMoreH, IconPlus, IconTrash } from '../../design/icons'
 import { ActionSheet } from '../../design/sheets'
 import { Avatar, BackButton } from '../../design/ui'
 import { DossierDocuments } from '../DossierDocuments'
@@ -32,7 +32,7 @@ function Dossier({ patientKey }: { patientKey: string }) {
     getIntermediairePreFill, getPatientBilans, getPatientBilanTypes, getPatientIntermediaires, getPatientNotes,
     getTreatmentEpisodes, isBirthday, isTreatmentClosed, startSession,
     setBilanIntermediaireZone, setConsultationChooserOpen, setCurrentBilanIntermediaireData, setCurrentBilanIntermediaireId,
-    setDb, setDbObjectifs, setDbPatientDocs, setDeletingPatientKey, setEditingPatientKey, setFormData, setLetterZonePicker,
+    setDb, setDbObjectifs, setDbPatientDocs, setArchivingPatientKey, setDeletingPatientKey, setEditingPatientKey, setFormData, setLetterZonePicker,
     setPatientDocMaskingQueue, setSelectedBodyZone, setSelectedPatient, setStep,
   } = useDatabaseContext()
   const { newBilan } = useDossierActions()
@@ -224,7 +224,8 @@ function Dossier({ patientKey }: { patientKey: string }) {
         title={patientKey}
         actions={[
           { label: 'Modifier l’identité', description: 'Nom, date de naissance, sexe', icon: <IconEdit size={18} />, onClick: () => setEditingPatientKey(patientKey) },
-          { label: 'Archiver le patient', description: 'Le dossier disparaît de la liste, ses données sont conservées', icon: <IconArchive size={18} />, tone: 'danger', onClick: () => setDeletingPatientKey(patientKey) },
+          { label: 'Archiver le patient', description: 'Il quitte la liste, son dossier est conservé', icon: <IconArchive size={18} />, onClick: () => setArchivingPatientKey(patientKey) },
+          { label: 'Supprimer définitivement', description: 'Efface tout le dossier, sans retour possible', icon: <IconTrash size={18} />, tone: 'danger', onClick: () => setDeletingPatientKey(patientKey) },
         ]}
       />
 

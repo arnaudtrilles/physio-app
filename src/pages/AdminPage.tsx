@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
+import { isDeveloper } from '../utils/planGating'
 
-const ADMIN_EMAILS = new Set(['elkamelelyes@gmail.com', 'arnaud.trilles@gmail.com'])
 
 interface AdminStats {
   practitioners: number
@@ -226,7 +226,7 @@ export default function AdminPage() {
   const [fetching, setFetching] = useState(false)
   const [loginKey, setLoginKey] = useState(0)
 
-  const isAdmin = user?.email && ADMIN_EMAILS.has(user.email)
+  const isAdmin = isDeveloper(user?.email)
 
   useEffect(() => {
     if (!isAdmin || !user) return

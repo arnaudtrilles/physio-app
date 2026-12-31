@@ -1,6 +1,6 @@
 {
-  "name": "Physio App",
-  "short_name": "Physio",
+  "name": "Knode",
+  "short_name": "Knode",
   "description": "Application de bilans en physiothérapie",
   "start_url": "/",
   "display": "standalone",

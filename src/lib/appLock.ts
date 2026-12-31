@@ -131,7 +131,7 @@ export async function createPlatformCredential(userId: string, email: string): P
     if (!(await isPlatformAuthAvailable())) return null
     const cred = (await navigator.credentials.create({
       publicKey: {
-        rp: { id: location.hostname, name: 'PhysioApp' },
+        rp: { id: location.hostname, name: 'Knode' },
         user: { id: randomBytes(16), name: email || userId, displayName: email || userId },
         challenge: randomBytes(32),
         pubKeyCredParams: [

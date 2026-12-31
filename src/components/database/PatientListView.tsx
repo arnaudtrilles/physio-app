@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { computeAge } from '../../utils/clinicalPrompt'
 import { matchesPatient, timeAgo, zonesLabel, type PatientOverview } from '../../utils/patientOverview'
-import { IconCake, IconPlus, IconSearch, IconUsers } from '../../design/icons'
+import { IconArchive, IconCake, IconChevronRight, IconPlus, IconSearch, IconUsers } from '../../design/icons'
 import { Avatar } from '../../design/ui'
 import { useDatabaseContext } from './DatabaseContext'
 
@@ -14,10 +14,11 @@ type FilterId = 'all' | (typeof FILTERS)[number]['id']
 
 /** Liste des patients : recherche, filtres, tri par activité ou alphabétique. */
 export function PatientListView() {
-  const { patients, searchQuery, setSearchQuery, selectedPatient, setSelectedPatient, setShowAddPatientChoice, isBirthday } = useDatabaseContext()
+  const { patients, archivedPatients, restorePatient, setDeletingPatientKey, searchQuery, setSearchQuery, selectedPatient, setSelectedPatient, setShowAddPatientChoice, isBirthday } = useDatabaseContext()
   const [now] = useState(() => Date.now())
   const [filter, setFilter] = useState<FilterId>('all')
   const [byName, setByName] = useState(false)
+  const [showArchived, setShowArchived] = useState(false)
 
   const shown = useMemo(() => {
     const keep = FILTERS.find(f => f.id === filter)?.keep ?? (() => true)
@@ -87,6 +88,26 @@ export function PatientListView() {
               <button type="button" className="ui-btn primary" onClick={() => setShowAddPatientChoice(true)}><IconPlus size={18} />Nouveau patient</button>
             )}
           </div>
+        )}
+
+        {archivedPatients.length > 0 && !searchQuery && (
+          <>
+            <button type="button" className="ui-btn" style={{ width: '100%', marginTop: 18 }} aria-expanded={showArchived} onClick={() => setShowArchived(v => !v)}>
+              <IconArchive size={18} />Patients archivés ({archivedPatients.length})
+              <IconChevronRight size={16} style={{ transform: showArchived ? 'rotate(90deg)' : undefined }} />
+            </button>
+            {showArchived && (
+              <div className="ui-card ui-list" style={{ marginTop: 10 }}>
+                {archivedPatients.map(key => (
+                  <div key={key} className="ui-row" style={{ flexWrap: 'wrap', cursor: 'default' }}>
+                    <span className="ui-row-text"><span className="ui-row-title">{key}</span></span>
+                    <button type="button" className="ui-btn soft small" aria-label={`Restaurer ${key}`} onClick={() => restorePatient(key)}>Restaurer</button>
+                    <button type="button" className="ui-btn small danger" aria-label={`Supprimer ${key}`} onClick={() => setDeletingPatientKey(key)}>Supprimer</button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
         )}
       </div>
     </>
