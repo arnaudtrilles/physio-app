@@ -2,7 +2,7 @@ import { useState, useImperativeHandle, forwardRef } from 'react'
 import type { BilanMode, NarrativeReport } from '../../types'
 import { BilanVocalMode } from './BilanVocalMode'
 import { DictableInput, DictableTextarea } from '../VoiceMic'
-import { OuiNon, SectionHeader, ScoreRow, BilanModeToggle, EVASlider } from './shared'
+import { OuiNon, SectionHeader, ScoreRow, ModeTabs, EVASlider } from './shared'
 import { InfosGeneralesSection } from './InfosGeneralesSection'
 import { useQuestionnaires } from './questionnaires/useQuestionnaires'
 import { Chrono } from './Chrono'
@@ -20,6 +20,9 @@ import {
   inputStyle, lblStyle, sectionTitleStyle, subTitleStyle,
   type ContratState, type PsfsItem,
 } from './bilanSections'
+import { voiceGuide } from '../voice/voiceGuide'
+import { useBilanLayout, type BilanSection } from './bilanLayout'
+import { SectionBody, SectionChooser } from './SectionLayout'
 
 export interface BilanGeriatriqueHandle {
   getData: () => Record<string, unknown>
@@ -57,12 +60,12 @@ function MobInput({ label, value, onChange }: { label: string; value: string; on
   const clickLim  = () => onChange(isLimit ? '' : 'limité')
   const updateDetail = (txt: string) => onChange(txt.trim() ? `limité:${txt}` : 'limité')
   return (
-    <div style={{ padding: '0.5rem 0', borderBottom: '1px solid #f1f5f9' }}>
+    <div style={{ padding: '0.5rem 0', borderBottom: '1px solid var(--surface-muted)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <span style={{ fontSize: '0.82rem', color: 'var(--text-main)', flex: 1 }}>{label}</span>
+        <span style={{ fontSize: '0.975rem', color: 'var(--text-main)', flex: 1 }}>{label}</span>
         <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-          <button className={`choix-btn${isComplet ? ' active' : ''}`} onClick={clickComp} style={{ fontSize: '0.72rem', padding: '3px 10px' }}>Complète</button>
-          <button className={`choix-btn${isLimit ? ' active' : ''}`} onClick={clickLim} style={{ fontSize: '0.72rem', padding: '3px 10px' }}>Limitée</button>
+          <button className={`choix-btn${isComplet ? ' active' : ''}`} onClick={clickComp} style={{ fontSize: '0.9rem', padding: '3px 10px' }}>Complète</button>
+          <button className={`choix-btn${isLimit ? ' active' : ''}`} onClick={clickLim} style={{ fontSize: '0.9rem', padding: '3px 10px' }}>Limitée</button>
         </div>
       </div>
       {isLimit && (
@@ -71,7 +74,7 @@ function MobInput({ label, value, onChange }: { label: string; value: string; on
           value={limitDetail}
           onChange={e => updateDetail(e.target.value)}
           placeholder="Amplitude approximative (ex: 90° d'élévation)"
-          style={{ marginTop: 6, width: '100%', padding: '0.4rem 0.7rem', fontSize: '0.78rem', color: 'var(--text-main)', background: 'var(--input-bg)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)', boxSizing: 'border-box' }}
+          style={{ marginTop: 6, width: '100%', padding: '0.4rem 0.7rem', fontSize: '0.925rem', color: 'var(--text-main)', background: 'var(--input-bg)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)', boxSizing: 'border-box' }}
         />
       )}
     </div>
@@ -85,7 +88,6 @@ export const BilanGeriatrique = forwardRef<BilanGeriatriqueHandle, { initialData
   const [mode, setMode] = useState<BilanMode>(
     (init._mode as BilanMode | undefined) ?? 'noyau'
   )
-  const coreMode = mode === 'noyau'
   const [vocalReport, setVocalReport] = useState<NarrativeReport | null>(
     (init.narrativeReport as NarrativeReport | undefined) ?? null
   )
@@ -228,7 +230,7 @@ export const BilanGeriatrique = forwardRef<BilanGeriatriqueHandle, { initialData
       conseils: { recos: conseils },
       questionnaireAnswers: qAnswers,
       questionnaireResults: qResults,
-      _mode: mode,
+      _mode: layout.savedMode,
       narrativeReport: vocalReport,
     }),
     setData: (data: Record<string, unknown>) => {
@@ -297,30 +299,31 @@ export const BilanGeriatrique = forwardRef<BilanGeriatriqueHandle, { initialData
   // examen clinique simplifié, tests fonctionnels (TUG + 5 lever chaise + appui monopodal — 3 piliers STEADI),
   // scores (PSFS seul), contrat, conseils. Yellow flags (FES-I, Mini GDS) et scores gériatriques (KATZ, Lawton,
   // MNA-SF, Fried, SPPB, Tinetti) → approfondissement.
-  type Priority = 'noyau' | 'approfondissement'
-  const allSections: { id: string; title: string; color: string; priority: Priority }[] = [
-    { id: 'infosGenerales',title: '0. Infos générales',                    color: '#1A1A1A', priority: 'noyau' },
-    { id: 'contexte',     title: '1. Contexte de vie & autonomie',         color: '#1A1A1A', priority: 'noyau' },
-    { id: 'chutes',       title: '2. Chutes & Red Flags 🚩',                color: '#991b1b',        priority: 'noyau' },
-    { id: 'douleur',      title: '3. Douleur',                              color: '#1A1A1A', priority: 'noyau' },
-    { id: 'yellow',       title: '4. Yellow Flags 🟡 — psycho-social',      color: '#d97706',        priority: 'approfondissement' },
-    { id: 'examClinique', title: '5. Examen clinique & mobilité',           color: '#1A1A1A', priority: 'noyau' },
-    { id: 'tests',        title: '6. Tests fonctionnels',                   color: '#1A1A1A', priority: 'noyau' },
-    { id: 'scores',       title: '7. Scores gériatriques',                  color: '#1A1A1A', priority: 'noyau' },
-    { id: 'contrat',      title: '8. Contrat kiné & objectifs SMART',       color: '#059669',        priority: 'noyau' },
-    { id: 'conseils',     title: '9. Conseils & recommandations',           color: '#059669',        priority: 'noyau' },
+  const allSections: BilanSection[] = [
+    { id: 'infosGenerales',title: '0. Infos générales',                    color: 'var(--text-main)', priority: 'noyau' },
+    { id: 'contexte',     title: '1. Contexte de vie & autonomie',         color: 'var(--text-main)', priority: 'noyau' },
+    { id: 'chutes',       title: '2. Chutes & Red Flags',                color: 'var(--danger)',        priority: 'noyau', locked: true },
+    { id: 'douleur',      title: '3. Douleur',                              color: 'var(--text-main)', priority: 'noyau' },
+    { id: 'yellow',       title: '4. Yellow Flags — psycho-social',      color: 'var(--warning)',        priority: 'approfondissement' },
+    { id: 'examClinique', title: '5. Examen clinique & mobilité',           color: 'var(--text-main)', priority: 'noyau' },
+    { id: 'tests',        title: '6. Tests fonctionnels',                   color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'scores',       title: '7. Scores gériatriques',                  color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'contrat',      title: '8. Contrat kiné & objectifs SMART',       color: 'var(--success)',        priority: 'noyau' },
+    { id: 'conseils',     title: '9. Conseils & recommandations',           color: 'var(--success)',        priority: 'noyau' },
   ]
-  const sections = coreMode ? allSections.filter(s => s.priority === 'noyau') : allSections
+  const layout = useBilanLayout('geriatrique', allSections, mode)
 
   return (
     <div>
-      <BilanModeToggle mode={mode} onChange={setMode} />
-      {mode === 'vocal' && <BilanVocalMode zone="Gériatrique" patientKey={patientKey} initialReport={vocalReport} onChange={setVocalReport} />}
-      {mode !== 'vocal' && sections.map(sec => (
+      <ModeTabs vocal={mode === 'vocal'} onChange={v => setMode(v ? 'vocal' : 'noyau')} />
+      {mode === 'vocal' && <BilanVocalMode zone="Gériatrique" patientKey={patientKey} guide={voiceGuide('bilan', 'geriatrique')} initialReport={vocalReport} onChange={setVocalReport} />}
+      {mode !== 'vocal' && layout.sections.map(sec => {
+        const coreMode = !layout.isDetailed(sec.id)
+        return (
         <div key={sec.id} style={{ marginBottom: 4 }}>
-          <SectionHeader title={sec.title} open={!!open[sec.id]} onToggle={() => toggle(sec.id)} color={sec.color} badge={sec.priority === 'approfondissement' ? 'approfondissement' : undefined} />
+          <SectionHeader title={sec.title} open={!!open[sec.id]} onToggle={() => toggle(sec.id)} color={sec.color} />
           {open[sec.id] && (
-            <div style={{ paddingTop: 12, paddingBottom: 8 }}>
+            <SectionBody section={sec} layout={layout}>
 
               {sec.id === 'infosGenerales' && <InfosGeneralesSection />}
 
@@ -369,7 +372,7 @@ export const BilanGeriatrique = forwardRef<BilanGeriatriqueHandle, { initialData
                   <label style={lblStyle}>Peur de tomber (syndrome post-chute)</label>
                   <ChoixGroup options={['Nulle', 'Modérée', 'Majeure']} value={peurTomber} onChange={setPeurTomber} />
 
-                  <p style={{ ...sectionTitleStyle, color: '#dc2626', marginTop: 14 }}>Red flags spécifiques gériatrie</p>
+                  <p style={{ ...sectionTitleStyle, color: 'var(--danger)', marginTop: 14 }}>Red flags spécifiques gériatrie</p>
                   <OuiNon label="Perte de poids involontaire récente (dénutrition)"  value={rf.pertePoids ?? ''}        onChange={v => setRf(p => ({ ...p, pertePoids: v }))} />
                   <OuiNon label="Troubles cognitifs connus (Alzheimer, démence)"      value={rf.troublesCognitifs ?? ''} onChange={v => setRf(p => ({ ...p, troublesCognitifs: v }))} />
                   <OuiNon label="Incontinence récente (urinaire / fécale)"            value={rf.incontinence ?? ''}      onChange={v => setRf(p => ({ ...p, incontinence: v }))} />
@@ -417,21 +420,21 @@ export const BilanGeriatrique = forwardRef<BilanGeriatriqueHandle, { initialData
                     <button
                       type="button"
                       onClick={() => setOpenFesI(true)}
-                      style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.65rem 0.85rem', borderRadius: 'var(--radius-md)', border: `1.5px solid ${fesI ? '#bfdbfe' : 'var(--border-color)'}`, background: fesI ? '#eff6ff' : 'var(--secondary)', cursor: 'pointer', textAlign: 'left' }}
+                      style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.65rem 0.85rem', borderRadius: 'var(--radius-md)', border: `1.5px solid ${fesI ? 'var(--info-bg)' : 'var(--border-color)'}`, background: fesI ? 'var(--info-soft)' : 'var(--secondary)', cursor: 'pointer', textAlign: 'left' }}
                     >
                       <div>
-                        <div style={{ fontSize: '0.85rem', fontWeight: 600, color: fesI ? '#1e3a8a' : 'var(--text-main)' }}>FES-I — Peur de tomber</div>
+                        <div style={{ fontSize: '0.975rem', fontWeight: 600, color: fesI ? 'var(--primary)' : 'var(--text-main)' }}>FES-I — Peur de tomber</div>
                         {fesI ? (
-                          <div style={{ fontSize: '0.7rem', color: interpretFesI(Number(fesI)).color, fontWeight: 600, marginTop: 1 }}>{interpretFesI(Number(fesI)).label}</div>
+                          <div style={{ fontSize: '0.9rem', color: interpretFesI(Number(fesI)).color, fontWeight: 600, marginTop: 1 }}>{interpretFesI(Number(fesI)).label}</div>
                         ) : (
-                          <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: 1 }}>16 items · score /64</div>
+                          <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: 1 }}>16 items · score /64</div>
                         )}
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         {fesI ? (
-                          <span style={{ fontSize: '0.95rem', fontWeight: 800, color: interpretFesI(Number(fesI)).color }}>{fesI}<span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}> / 64</span></span>
+                          <span style={{ fontSize: '0.95rem', fontWeight: 800, color: interpretFesI(Number(fesI)).color }}>{fesI}<span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}> / 64</span></span>
                         ) : (
-                          <span style={{ fontSize: '0.72rem', color: 'var(--primary)', fontWeight: 600 }}>Remplir</span>
+                          <span style={{ fontSize: '0.9rem', color: 'var(--primary)', fontWeight: 600 }}>Remplir</span>
                         )}
                       </div>
                     </button>
@@ -439,21 +442,21 @@ export const BilanGeriatrique = forwardRef<BilanGeriatriqueHandle, { initialData
                     <button
                       type="button"
                       onClick={() => setOpenMiniGds(true)}
-                      style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.65rem 0.85rem', borderRadius: 'var(--radius-md)', border: `1.5px solid ${miniGds ? '#bfdbfe' : 'var(--border-color)'}`, background: miniGds ? '#eff6ff' : 'var(--secondary)', cursor: 'pointer', textAlign: 'left' }}
+                      style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.65rem 0.85rem', borderRadius: 'var(--radius-md)', border: `1.5px solid ${miniGds ? 'var(--info-bg)' : 'var(--border-color)'}`, background: miniGds ? 'var(--info-soft)' : 'var(--secondary)', cursor: 'pointer', textAlign: 'left' }}
                     >
                       <div>
-                        <div style={{ fontSize: '0.85rem', fontWeight: 600, color: miniGds ? '#1e3a8a' : 'var(--text-main)' }}>Mini GDS — Dépression gériatrique</div>
+                        <div style={{ fontSize: '0.975rem', fontWeight: 600, color: miniGds ? 'var(--primary)' : 'var(--text-main)' }}>Mini GDS — Dépression gériatrique</div>
                         {miniGds ? (
-                          <div style={{ fontSize: '0.7rem', color: interpretMiniGds(Number(miniGds)).color, fontWeight: 600, marginTop: 1 }}>{interpretMiniGds(Number(miniGds)).label}</div>
+                          <div style={{ fontSize: '0.9rem', color: interpretMiniGds(Number(miniGds)).color, fontWeight: 600, marginTop: 1 }}>{interpretMiniGds(Number(miniGds)).label}</div>
                         ) : (
-                          <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: 1 }}>4 items · ≥ 1 = forte probabilité</div>
+                          <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: 1 }}>4 items · ≥ 1 = forte probabilité</div>
                         )}
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         {miniGds ? (
-                          <span style={{ fontSize: '0.95rem', fontWeight: 800, color: interpretMiniGds(Number(miniGds)).color }}>{miniGds}<span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}> / 4</span></span>
+                          <span style={{ fontSize: '0.95rem', fontWeight: 800, color: interpretMiniGds(Number(miniGds)).color }}>{miniGds}<span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}> / 4</span></span>
                         ) : (
-                          <span style={{ fontSize: '0.72rem', color: 'var(--primary)', fontWeight: 600 }}>Remplir</span>
+                          <span style={{ fontSize: '0.9rem', color: 'var(--primary)', fontWeight: 600 }}>Remplir</span>
                         )}
                       </div>
                     </button>
@@ -492,10 +495,10 @@ export const BilanGeriatrique = forwardRef<BilanGeriatriqueHandle, { initialData
                   <div style={{ marginBottom: 14 }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
                       <label style={{ ...lblStyle, marginBottom: 0 }}>Timed Up and Go (TUG)</label>
-                      {tugRisk && <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#dc2626' }}>Risque de chute</span>}
+                      {tugRisk && <span style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--danger)' }}>Risque de chute</span>}
                     </div>
                     <Chrono value={tug} onChange={setTug} />
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: 4 }}>Patient assis → marche 3 m → demi-tour → revient s'asseoir. Norme : &gt; 12 sec = risque de chute.</div>
+                    <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: 4 }}>Patient assis → marche 3 m → demi-tour → revient s'asseoir. Norme : &gt; 12 sec = risque de chute.</div>
                   </div>
 
                   {/* SPPB — maintenu dans le noyau : batterie multifactorielle de référence (équilibre + vitesse + lever). */}
@@ -504,26 +507,26 @@ export const BilanGeriatrique = forwardRef<BilanGeriatriqueHandle, { initialData
                     <button
                       type="button"
                       onClick={() => setOpenSppb(true)}
-                      style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.65rem 0.85rem', borderRadius: 'var(--radius-md)', border: `1.5px solid ${sppbTotal !== null ? '#bfdbfe' : 'var(--border-color)'}`, background: sppbTotal !== null ? '#eff6ff' : 'var(--secondary)', cursor: 'pointer', textAlign: 'left' }}
+                      style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.65rem 0.85rem', borderRadius: 'var(--radius-md)', border: `1.5px solid ${sppbTotal !== null ? 'var(--info-bg)' : 'var(--border-color)'}`, background: sppbTotal !== null ? 'var(--info-soft)' : 'var(--secondary)', cursor: 'pointer', textAlign: 'left' }}
                     >
                       <div>
-                        <div style={{ fontSize: '0.85rem', fontWeight: 600, color: sppbTotal !== null ? '#1e3a8a' : 'var(--text-main)' }}>
+                        <div style={{ fontSize: '0.975rem', fontWeight: 600, color: sppbTotal !== null ? 'var(--primary)' : 'var(--text-main)' }}>
                           {sppbTotal !== null ? 'SPPB — score total' : 'Lancer le test SPPB interactif'}
                         </div>
                         {sppbTotal !== null && (
-                          <div style={{ fontSize: '0.7rem', fontWeight: 600, color: sppbTotal >= 10 ? '#166534' : sppbTotal >= 7 ? '#d97706' : '#881337', marginTop: 1 }}>
+                          <div style={{ fontSize: '0.9rem', fontWeight: 600, color: sppbTotal >= 10 ? 'var(--success)' : sppbTotal >= 7 ? 'var(--warning)' : 'var(--danger)', marginTop: 1 }}>
                             {sppbTotal >= 10 ? 'Performance normale' : sppbTotal >= 7 ? 'Limitations modérées' : 'Fragilité'}
                           </div>
                         )}
                       </div>
                       {sppbTotal !== null ? (
-                        <span style={{ fontSize: '0.95rem', fontWeight: 800, color: sppbTotal >= 10 ? '#166534' : sppbTotal >= 7 ? '#d97706' : '#881337' }}>{sppbTotal}<span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}> / 12</span></span>
+                        <span style={{ fontSize: '0.95rem', fontWeight: 800, color: sppbTotal >= 10 ? 'var(--success)' : sppbTotal >= 7 ? 'var(--warning)' : 'var(--danger)' }}>{sppbTotal}<span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}> / 12</span></span>
                       ) : (
-                        <span style={{ fontSize: '0.72rem', color: 'var(--primary)', fontWeight: 600 }}>Remplir</span>
+                        <span style={{ fontSize: '0.9rem', color: 'var(--primary)', fontWeight: 600 }}>Remplir</span>
                       )}
                     </button>
                     {sppbTotal !== null && (
-                      <div style={{ display: 'flex', gap: 6, marginTop: 6, fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                      <div style={{ display: 'flex', gap: 6, marginTop: 6, fontSize: '0.875rem', color: 'var(--text-muted)' }}>
                         <span>Équilibre <strong style={{ color: 'var(--text-main)' }}>{sppbEquilibre || '—'}/4</strong></span>
                         <span>·</span>
                         <span>Vitesse <strong style={{ color: 'var(--text-main)' }}>{sppbVitesse || '—'}/4</strong></span>
@@ -539,20 +542,20 @@ export const BilanGeriatrique = forwardRef<BilanGeriatriqueHandle, { initialData
                     <button
                       type="button"
                       onClick={() => setOpenTinetti(true)}
-                      style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.65rem 0.85rem', borderRadius: 'var(--radius-md)', border: `1.5px solid ${tinetti ? '#bfdbfe' : 'var(--border-color)'}`, background: tinetti ? '#eff6ff' : 'var(--secondary)', cursor: 'pointer', textAlign: 'left' }}
+                      style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.65rem 0.85rem', borderRadius: 'var(--radius-md)', border: `1.5px solid ${tinetti ? 'var(--info-bg)' : 'var(--border-color)'}`, background: tinetti ? 'var(--info-soft)' : 'var(--secondary)', cursor: 'pointer', textAlign: 'left' }}
                     >
                       <div>
-                        <div style={{ fontSize: '0.85rem', fontWeight: 600, color: tinetti ? '#1e3a8a' : 'var(--text-main)' }}>Score Tinetti</div>
+                        <div style={{ fontSize: '0.975rem', fontWeight: 600, color: tinetti ? 'var(--primary)' : 'var(--text-main)' }}>Score Tinetti</div>
                         {tinetti ? (
-                          <div style={{ fontSize: '0.7rem', color: interpretTinetti(Number(tinetti)).color, fontWeight: 600, marginTop: 1 }}>{interpretTinetti(Number(tinetti)).label}</div>
+                          <div style={{ fontSize: '0.9rem', color: interpretTinetti(Number(tinetti)).color, fontWeight: 600, marginTop: 1 }}>{interpretTinetti(Number(tinetti)).label}</div>
                         ) : (
-                          <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: 1 }}>16 items · 9 équilibre + 7 marche · score /28</div>
+                          <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: 1 }}>16 items · 9 équilibre + 7 marche · score /28</div>
                         )}
                       </div>
                       {tinetti ? (
-                        <span style={{ fontSize: '0.95rem', fontWeight: 800, color: interpretTinetti(Number(tinetti)).color }}>{tinetti}<span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}> / 28</span></span>
+                        <span style={{ fontSize: '0.95rem', fontWeight: 800, color: interpretTinetti(Number(tinetti)).color }}>{tinetti}<span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}> / 28</span></span>
                       ) : (
-                        <span style={{ fontSize: '0.72rem', color: 'var(--primary)', fontWeight: 600 }}>Remplir</span>
+                        <span style={{ fontSize: '0.9rem', color: 'var(--primary)', fontWeight: 600 }}>Remplir</span>
                       )}
                     </button>
                   </div>
@@ -560,9 +563,9 @@ export const BilanGeriatrique = forwardRef<BilanGeriatriqueHandle, { initialData
                   {!coreMode && (
                     <div style={{ marginBottom: 14 }}>
                       <label style={{ ...lblStyle, marginBottom: 4 }}>Double tâche (Walking While Talking)</label>
-                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginBottom: 6 }}>Le patient s'arrête de marcher pour parler ?</div>
+                      <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginBottom: 6 }}>Le patient s'arrête de marcher pour parler ?</div>
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                        <button className={`choix-btn${doubleTache === 'oui' ? ' active' : ''}`} onClick={() => setDoubleTache(doubleTache === 'oui' ? '' : 'oui')} style={doubleTache === 'oui' ? { background: '#fee2e2', color: '#991b1b', borderColor: '#fca5a5' } : undefined}>Oui — haut risque</button>
+                        <button className={`choix-btn${doubleTache === 'oui' ? ' active' : ''}`} onClick={() => setDoubleTache(doubleTache === 'oui' ? '' : 'oui')} style={doubleTache === 'oui' ? { background: 'var(--danger-bg)', color: 'var(--danger)', borderColor: 'var(--danger-border)' } : undefined}>Oui — haut risque</button>
                         <button className={`choix-btn${doubleTache === 'non' ? ' active' : ''}`} onClick={() => setDoubleTache(doubleTache === 'non' ? '' : 'non')}>Non</button>
                       </div>
                     </div>
@@ -572,10 +575,10 @@ export const BilanGeriatrique = forwardRef<BilanGeriatriqueHandle, { initialData
                   <div style={{ marginBottom: 14 }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
                       <label style={{ ...lblStyle, marginBottom: 0 }}>5 Levers de chaise (chronométré)</label>
-                      {cinqLeverRisk && <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#dc2626' }}>Sarcopénie</span>}
+                      {cinqLeverRisk && <span style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--danger)' }}>Sarcopénie</span>}
                     </div>
                     <Chrono value={cinqLeverTime} onChange={setCinqLeverTime} />
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: 4 }}>Patient bras croisés. Seuil : &gt; 15 sec = sarcopénie / risque de chute.</div>
+                    <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: 4 }}>Patient bras croisés. Seuil : &gt; 15 sec = sarcopénie / risque de chute.</div>
                   </div>
 
                   {/* Vitesse de marche sur 4 m retirée — déjà incluse dans le SPPB (composante marche). */}
@@ -584,7 +587,7 @@ export const BilanGeriatrique = forwardRef<BilanGeriatriqueHandle, { initialData
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
                       <label style={{ ...lblStyle, marginBottom: 0 }}>Appui monopodal (meilleur côté)</label>
-                      {monopodalRisk && <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#dc2626' }}>Équilibre précaire</span>}
+                      {monopodalRisk && <span style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--danger)' }}>Équilibre précaire</span>}
                     </div>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
                       <button
@@ -600,13 +603,13 @@ export const BilanGeriatrique = forwardRef<BilanGeriatriqueHandle, { initialData
                           setAppuiMonopodalPossible(next)
                           if (next === 'non') setAppuiMonopodal('')
                         }}
-                        style={appuiMonopodalPossible === 'non' ? { background: '#fee2e2', color: '#991b1b', borderColor: '#fca5a5' } : undefined}
+                        style={appuiMonopodalPossible === 'non' ? { background: 'var(--danger-bg)', color: 'var(--danger)', borderColor: 'var(--danger-border)' } : undefined}
                       >Non possible</button>
                     </div>
                     {appuiMonopodalPossible === 'oui' && (
                       <>
                         <Chrono value={appuiMonopodal} onChange={setAppuiMonopodal} />
-                        <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: 4 }}>Norme : &gt; 5 sec. &lt; 5 sec = risque de chute multiplié par 2.</div>
+                        <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: 4 }}>Norme : &gt; 5 sec. &lt; 5 sec = risque de chute multiplié par 2.</div>
                       </>
                     )}
                   </div>
@@ -649,10 +652,12 @@ export const BilanGeriatrique = forwardRef<BilanGeriatriqueHandle, { initialData
                 <ConseilsSection value={conseils} onChange={setConseils} />
               )}
 
-            </div>
+            </SectionBody>
           )}
         </div>
-      ))}
+        )
+      })}
+      {mode !== 'vocal' && <SectionChooser layout={layout} />}
 
       {/* Modals questionnaires modernes (Katz/Lawton/MNA-SF/Fried) */}
       {questionnaires.modal}

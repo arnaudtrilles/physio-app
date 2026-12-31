@@ -3,7 +3,7 @@ import type { BilanMode, NarrativeReport } from '../../types'
 import { BilanVocalMode } from './BilanVocalMode'
 import { DictableInput, DictableTextarea } from '../VoiceMic'
 import { InfosGeneralesSection } from './InfosGeneralesSection'
-import { AmplitudeInput, ForceInput, MRCInfo, OuiNon, SectionHeader, ScoreRow, BilanModeToggle } from './shared'
+import { AmplitudeInput, ForceInput, MRCInfo, OuiNon, SectionHeader, ScoreRow, ModeTabs } from './shared'
 import { useQuestionnaires } from './questionnaires/useQuestionnaires'
 import { TestInfoButton } from './testInfo/TestInfoButton'
 import {
@@ -21,6 +21,9 @@ import {
   type DouleurState, type RedFlagsState, type YellowFlagsState, type BlueBlackState,
   type ContratState, type PsfsItem, type MobAPGDState,
 } from './bilanSections'
+import { voiceGuide } from '../voice/voiceGuide'
+import { useBilanLayout, type BilanSection } from './bilanLayout'
+import { SectionBody, SectionChooser } from './SectionLayout'
 
 export interface BilanChevilleHandle {
   getData: () => Record<string, unknown>
@@ -50,7 +53,6 @@ export const BilanCheville = forwardRef<BilanChevilleHandle, { initialData?: Rec
   const [mode, setMode] = useState<BilanMode>(
     (init._mode as BilanMode | undefined) ?? 'noyau'
   )
-  const coreMode = mode === 'noyau'
   const [vocalReport, setVocalReport] = useState<NarrativeReport | null>(
     (init.narrativeReport as NarrativeReport | undefined) ?? null
   )
@@ -223,7 +225,7 @@ export const BilanCheville = forwardRef<BilanChevilleHandle, { initialData?: Rec
       conseils: { recos: conseils },
       questionnaireAnswers: qAnswers,
       questionnaireResults: qResults,
-      _mode: mode,
+      _mode: layout.savedMode,
       narrativeReport: vocalReport,
     }),
     setData: (d: Record<string, unknown>) => {
@@ -263,25 +265,24 @@ export const BilanCheville = forwardRef<BilanChevilleHandle, { initialData?: Rec
   // Noyau EBP cheville (JOSPT Lateral Ankle Ligament Sprains 2021) : Ottawa rules obligatoires,
   // antécédents d'entorse, douleur, red flags, yellow flags simplifiés, examen clinique (dorsiflexion + WBLT),
   // tests spécifiques (ALTD + Reverse ALTD), force ciblée, équilibre (appui unipodal), scores (CAIT pour CAI).
-  type Priority = 'noyau' | 'approfondissement'
-  const allSections: { id: string; title: string; color: string; priority: Priority }[] = [
-    { id: 'infosGenerales',title: 'Infos générales',                  color: '#1A1A1A', priority: 'noyau' },
-    { id: 'ottawa',        title: "Critères d'Ottawa",                color: '#991b1b',        priority: 'noyau' },
-    { id: 'antecedents',   title: "Antécédents d'entorse",            color: '#1A1A1A', priority: 'noyau' },
-    { id: 'douleur',       title: 'Douleur',                          color: '#1A1A1A', priority: 'noyau' },
-    { id: 'redFlags',      title: 'Red Flags 🚩',                      color: '#991b1b',        priority: 'noyau' },
-    { id: 'yellowFlags',   title: 'Yellow Flags 🟡',                   color: '#d97706',        priority: 'noyau' },
-    { id: 'blueBlackFlags',title: 'Blue / Black Flags',                color: '#7c3aed',        priority: 'approfondissement' },
-    { id: 'examClinique',  title: 'Examen clinique',                   color: '#1A1A1A', priority: 'noyau' },
-    { id: 'testsSpec',     title: 'Tests spécifiques cheville',        color: '#1A1A1A', priority: 'noyau' },
-    { id: 'force',         title: 'Force musculaire',                  color: '#1A1A1A', priority: 'noyau' },
-    { id: 'equilibre',     title: 'Équilibre postural',                color: '#1A1A1A', priority: 'noyau' },
-    { id: 'mvtRep',        title: 'Mouvements répétés',                color: '#1A1A1A', priority: 'approfondissement' },
-    { id: 'scores',        title: 'Scores fonctionnels',               color: '#1A1A1A', priority: 'noyau' },
-    { id: 'contrat',       title: 'Contrat kiné',                      color: '#059669',        priority: 'noyau' },
-    { id: 'conseils',      title: 'Conseils & recommandations',        color: '#059669',        priority: 'noyau' },
+  const allSections: BilanSection[] = [
+    { id: 'infosGenerales',title: 'Infos générales',                  color: 'var(--text-main)', priority: 'noyau' },
+    { id: 'ottawa',        title: "Critères d'Ottawa",                color: 'var(--danger)',        priority: 'noyau', locked: true },
+    { id: 'antecedents',   title: "Antécédents d'entorse",            color: 'var(--text-main)', priority: 'noyau' },
+    { id: 'douleur',       title: 'Douleur',                          color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'redFlags',      title: 'Red Flags',                      color: 'var(--danger)',        priority: 'noyau', more: true, locked: true },
+    { id: 'yellowFlags',   title: 'Yellow Flags',                   color: 'var(--warning)',        priority: 'noyau', more: true },
+    { id: 'blueBlackFlags',title: 'Blue / Black Flags',                color: 'var(--seance)',        priority: 'approfondissement', more: true },
+    { id: 'examClinique',  title: 'Examen clinique',                   color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'testsSpec',     title: 'Tests spécifiques cheville',        color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'force',         title: 'Force musculaire',                  color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'equilibre',     title: 'Équilibre postural',                color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'mvtRep',        title: 'Mouvements répétés',                color: 'var(--text-main)', priority: 'approfondissement' },
+    { id: 'scores',        title: 'Scores fonctionnels',               color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'contrat',       title: 'Contrat kiné',                      color: 'var(--success)',        priority: 'noyau' },
+    { id: 'conseils',      title: 'Conseils & recommandations',        color: 'var(--success)',        priority: 'noyau' },
   ]
-  const sections = coreMode ? allSections.filter(s => s.priority === 'noyau') : allSections
+  const layout = useBilanLayout('cheville', allSections, mode)
 
   const renderTestRow = (k: string, lbl: string) => (
     <div key={k} className="oui-non-group" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 0 }}>
@@ -298,30 +299,32 @@ export const BilanCheville = forwardRef<BilanChevilleHandle, { initialData?: Rec
       </div>
       {tests[k] && (
         <DictableInput value={tests[k + 'Remarques'] ?? ''} onChange={e => setT(k + 'Remarques', e.target.value)} placeholder="Remarques…"
-          inputStyle={{ marginTop: 6, width: '100%', padding: '0.45rem 0.7rem', fontSize: '0.82rem', color: 'var(--text-main)', background: 'var(--input-bg)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)' }} />
+          inputStyle={{ marginTop: 6, width: '100%', padding: '0.45rem 0.7rem', fontSize: '0.975rem', color: 'var(--text-main)', background: 'var(--input-bg)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)' }} />
       )}
     </div>
   )
 
   return (
     <div>
-      <BilanModeToggle mode={mode} onChange={setMode} />
-      {mode === 'vocal' && <BilanVocalMode zone="Cheville" patientKey={patientKey} initialReport={vocalReport} onChange={setVocalReport} />}
-      {mode !== 'vocal' && sections.map(sec => (
+      <ModeTabs vocal={mode === 'vocal'} onChange={v => setMode(v ? 'vocal' : 'noyau')} />
+      {mode === 'vocal' && <BilanVocalMode zone="Cheville" patientKey={patientKey} guide={voiceGuide('bilan', 'cheville')} initialReport={vocalReport} onChange={setVocalReport} />}
+      {mode !== 'vocal' && layout.sections.map(sec => {
+        const coreMode = !layout.isDetailed(sec.id)
+        return (
         <div key={sec.id} style={{ marginBottom: 4 }}>
-          <SectionHeader title={sec.title} open={!!open[sec.id]} onToggle={() => toggle(sec.id)} color={sec.color} badge={sec.priority === 'approfondissement' ? 'approfondissement' : undefined} />
+          <SectionHeader title={sec.title} open={!!open[sec.id]} onToggle={() => toggle(sec.id)} color={sec.color} />
           {open[sec.id] && (
-            <div style={{ paddingTop: 12, paddingBottom: 8 }}>
+            <SectionBody section={sec} layout={layout}>
 
               {sec.id === 'infosGenerales' && <InfosGeneralesSection />}
               {sec.id === 'ottawa' && (
                 <>
-                  <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: 8 }}>
+                  <p style={{ fontSize: '0.925rem', color: 'var(--text-muted)', marginBottom: 8 }}>
                     Si <strong>1 critère positif</strong> → radiographie recommandée
                   </p>
                   {ottawaPositive && (
-                    <div style={{ background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 10, padding: 10, marginBottom: 10 }}>
-                      <div style={{ fontWeight: 700, color: '#991b1b', fontSize: '0.85rem' }}>⚠️ Au moins un critère positif — orientation radio</div>
+                    <div style={{ background: 'var(--danger-soft)', border: '1px solid var(--danger-border)', borderRadius: 10, padding: 10, marginBottom: 10 }}>
+                      <div style={{ fontWeight: 700, color: 'var(--danger)', fontSize: '0.975rem' }}>⚠️ Au moins un critère positif — orientation radio</div>
                     </div>
                   )}
                   {([
@@ -410,8 +413,8 @@ export const BilanCheville = forwardRef<BilanChevilleHandle, { initialData?: Rec
                           ] as [string, string][]).map(([k, lbl]) => (
                             <tr key={k}>
                               <td>{lbl}</td>
-                              <td><input value={oedeme[k + 'Gauche']} onChange={e => setOed(k + 'Gauche', e.target.value)} placeholder="cm" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', textAlign: 'center', fontSize: '0.82rem', padding: '2px' }} /></td>
-                              <td><input value={oedeme[k + 'Droite']} onChange={e => setOed(k + 'Droite', e.target.value)} placeholder="cm" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', textAlign: 'center', fontSize: '0.82rem', padding: '2px' }} /></td>
+                              <td><input value={oedeme[k + 'Gauche']} onChange={e => setOed(k + 'Gauche', e.target.value)} placeholder="cm" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', textAlign: 'center', fontSize: '0.975rem', padding: '2px' }} /></td>
+                              <td><input value={oedeme[k + 'Droite']} onChange={e => setOed(k + 'Droite', e.target.value)} placeholder="cm" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', textAlign: 'center', fontSize: '0.975rem', padding: '2px' }} /></td>
                             </tr>
                           ))}
                         </tbody>
@@ -433,12 +436,12 @@ export const BilanCheville = forwardRef<BilanChevilleHandle, { initialData?: Rec
                     <thead><tr><th>Position</th><th style={{ textAlign: 'center' }}>Gauche</th><th style={{ textAlign: 'center' }}>Droite</th></tr></thead>
                     <tbody>
                       <tr><td>Pied à plat</td>
-                        <td><input value={wblt.gauchePiedPlat} onChange={e => setW('gauchePiedPlat', e.target.value)} placeholder="cm" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', textAlign: 'center', fontSize: '0.82rem', padding: '2px' }} /></td>
-                        <td><input value={wblt.droitePiedPlat} onChange={e => setW('droitePiedPlat', e.target.value)} placeholder="cm" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', textAlign: 'center', fontSize: '0.82rem', padding: '2px' }} /></td>
+                        <td><input value={wblt.gauchePiedPlat} onChange={e => setW('gauchePiedPlat', e.target.value)} placeholder="cm" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', textAlign: 'center', fontSize: '0.975rem', padding: '2px' }} /></td>
+                        <td><input value={wblt.droitePiedPlat} onChange={e => setW('droitePiedPlat', e.target.value)} placeholder="cm" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', textAlign: 'center', fontSize: '0.975rem', padding: '2px' }} /></td>
                       </tr>
                       <tr><td>Hallux relevé</td>
-                        <td><input value={wblt.gaucheHalluxReleve} onChange={e => setW('gaucheHalluxReleve', e.target.value)} placeholder="cm" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', textAlign: 'center', fontSize: '0.82rem', padding: '2px' }} /></td>
-                        <td><input value={wblt.droiteHalluxReleve} onChange={e => setW('droiteHalluxReleve', e.target.value)} placeholder="cm" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', textAlign: 'center', fontSize: '0.82rem', padding: '2px' }} /></td>
+                        <td><input value={wblt.gaucheHalluxReleve} onChange={e => setW('gaucheHalluxReleve', e.target.value)} placeholder="cm" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', textAlign: 'center', fontSize: '0.975rem', padding: '2px' }} /></td>
+                        <td><input value={wblt.droiteHalluxReleve} onChange={e => setW('droiteHalluxReleve', e.target.value)} placeholder="cm" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', textAlign: 'center', fontSize: '0.975rem', padding: '2px' }} /></td>
                       </tr>
                     </tbody>
                   </table>
@@ -553,13 +556,13 @@ export const BilanCheville = forwardRef<BilanChevilleHandle, { initialData?: Rec
                     <thead><tr><th>Test</th><th style={{ textAlign: 'center' }}>Gauche</th><th style={{ textAlign: 'center' }}>Droite</th></tr></thead>
                     <tbody>
                       <tr><td>Foot Lift Test<TestInfoButton testKey="footLift" /></td>
-                        <td><input value={equilibre.footLiftGauche} onChange={e => setEq('footLiftGauche', e.target.value)} placeholder="—" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', textAlign: 'center', fontSize: '0.82rem', padding: '2px' }} /></td>
-                        <td><input value={equilibre.footLiftDroite} onChange={e => setEq('footLiftDroite', e.target.value)} placeholder="—" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', textAlign: 'center', fontSize: '0.82rem', padding: '2px' }} /></td>
+                        <td><input value={equilibre.footLiftGauche} onChange={e => setEq('footLiftGauche', e.target.value)} placeholder="—" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', textAlign: 'center', fontSize: '0.975rem', padding: '2px' }} /></td>
+                        <td><input value={equilibre.footLiftDroite} onChange={e => setEq('footLiftDroite', e.target.value)} placeholder="—" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', textAlign: 'center', fontSize: '0.975rem', padding: '2px' }} /></td>
                       </tr>
                       {!coreMode && (
                         <tr><td>BESS /60<TestInfoButton testKey="bess" /></td>
-                          <td><input type="number" value={equilibre.bessGauche} onChange={e => setEq('bessGauche', e.target.value)} placeholder="/60" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', textAlign: 'center', fontSize: '0.82rem', padding: '2px' }} /></td>
-                          <td><input type="number" value={equilibre.bessDroite} onChange={e => setEq('bessDroite', e.target.value)} placeholder="/60" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', textAlign: 'center', fontSize: '0.82rem', padding: '2px' }} /></td>
+                          <td><input type="number" value={equilibre.bessGauche} onChange={e => setEq('bessGauche', e.target.value)} placeholder="/60" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', textAlign: 'center', fontSize: '0.975rem', padding: '2px' }} /></td>
+                          <td><input type="number" value={equilibre.bessDroite} onChange={e => setEq('bessDroite', e.target.value)} placeholder="/60" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', textAlign: 'center', fontSize: '0.975rem', padding: '2px' }} /></td>
                         </tr>
                       )}
                     </tbody>
@@ -616,10 +619,12 @@ export const BilanCheville = forwardRef<BilanChevilleHandle, { initialData?: Rec
                 <ConseilsSection value={conseils} onChange={setConseils} />
               )}
 
-            </div>
+            </SectionBody>
           )}
         </div>
-      ))}
+        )
+      })}
+      {mode !== 'vocal' && <SectionChooser layout={layout} />}
       {questionnaires.modal}
     </div>
   )

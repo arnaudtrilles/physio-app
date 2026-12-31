@@ -17,13 +17,13 @@ test('letter form: Brouillon and Confectionner buttons work', async ({ page }) =
   await page.goto('/')
 
   // 1. Open patient database
-  await page.getByRole('button', { name: /Mes patients/i }).first().click()
+  await page.getByRole('button', { name: 'Patients', exact: true }).first().click()
 
   // 2. Click on first patient (BERGER Thomas from DEMO)
   await page.getByText(/BERGER/i).first().click()
 
   // 3. Click "Consultation du jour" CTA on PatientHeroCard
-  await page.getByRole('button', { name: /Consultation du jour/i }).first().click()
+  await page.getByRole('button', { name: 'Bilan ou courrier' }).first().click()
 
   // 4. ConsultationChooser opens — click "Courrier médecin"
   await page.getByText(/Courrier médecin/i).first().click()

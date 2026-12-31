@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { DictableTextarea } from '../VoiceMic'
-import type { BilanMode } from '../../types'
 
 // ─── MRC scale description ─────────────────────────────────────────────────
 const MRC_DESCRIPTIONS = [
@@ -24,7 +23,7 @@ export function MRCInfo() {
     <span style={{ position: 'relative', display: 'inline-block', verticalAlign: 'middle', marginLeft: 6 }}>
       <button
         onClick={() => setVisible(v => !v)}
-        style={{ width: 18, height: 18, borderRadius: '50%', border: '1.5px solid var(--primary)', background: visible ? 'var(--primary)' : 'transparent', color: visible ? 'white' : 'var(--primary)', fontSize: '0.65rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1, padding: 0, flexShrink: 0 }}
+        style={{ width: 18, height: 18, borderRadius: '50%', border: '1.5px solid var(--primary)', background: visible ? 'var(--primary)' : 'transparent', color: visible ? 'white' : 'var(--primary)', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1, padding: 0, flexShrink: 0 }}
         aria-label="Échelle MRC"
       >
         i
@@ -37,11 +36,11 @@ export function MRCInfo() {
           <div
             onClick={e => e.stopPropagation()}
             style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'rgba(15,23,42,0.72)', borderRadius: 14, padding: '1rem 1.25rem', zIndex: 9999, minWidth: 260, maxWidth: 320, boxShadow: '0 8px 32px rgba(0,0,0,0.2)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)' }}>
-            <div style={{ fontWeight: 700, color: 'white', fontSize: '0.82rem', marginBottom: '0.6rem', letterSpacing: '0.04em' }}>Échelle MRC</div>
+            <div style={{ fontWeight: 700, color: 'white', fontSize: '0.975rem', marginBottom: '0.6rem' }}>Échelle MRC</div>
             {MRC_DESCRIPTIONS.map(({ grade, desc }) => (
               <div key={grade} style={{ display: 'flex', gap: 8, marginBottom: '0.3rem' }}>
-                <span style={{ fontWeight: 700, color: '#93c5fd', minWidth: 24, fontSize: '0.78rem' }}>{grade}</span>
-                <span style={{ color: 'rgba(255,255,255,0.82)', fontSize: '0.78rem', lineHeight: 1.4 }}>{desc}</span>
+                <span style={{ fontWeight: 700, color: 'var(--info-border)', minWidth: 24, fontSize: '0.925rem' }}>{grade}</span>
+                <span style={{ color: 'rgba(255,255,255,0.82)', fontSize: '0.925rem', lineHeight: 1.4 }}>{desc}</span>
               </div>
             ))}
           </div>
@@ -67,7 +66,7 @@ export function AmplitudeInput({ value, onChange }: { value: string; onChange: (
       <button
         onClick={toggle}
         style={{
-          padding: '3px 9px', fontSize: '0.65rem', fontWeight: editing ? 600 : 400, cursor: 'pointer', lineHeight: '18px',
+          padding: '3px 9px', fontSize: '0.875rem', fontWeight: editing ? 600 : 400, cursor: 'pointer', lineHeight: '18px',
           transition: 'all 0.18s', borderRadius: 'var(--radius-full)', flexShrink: 0, alignSelf: 'flex-start',
           background: editing ? 'var(--info-soft)' : 'var(--input-bg)',
           color: editing ? 'var(--primary-dark)' : 'var(--text-muted)',
@@ -82,7 +81,7 @@ export function AmplitudeInput({ value, onChange }: { value: string; onChange: (
           value={value === 'complet' ? '' : value}
           onChange={e => onChange(e.target.value)}
           placeholder="ex: 45°"
-          style={{ width: '100%', maxWidth: 100, fontSize: '0.78rem', color: 'var(--text-main)', background: 'var(--input-bg)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)', padding: '4px 8px', outline: 'none' }}
+          style={{ width: '100%', maxWidth: 100, fontSize: '0.925rem', color: 'var(--text-main)', background: 'var(--input-bg)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)', padding: '4px 8px', outline: 'none' }}
           autoFocus
         />
       )}
@@ -106,23 +105,17 @@ export function OuiNon({ label, value, onChange, detail, onDetailChange }: { lab
       </div>
       {value === 'oui' && onDetailChange && (
         <DictableTextarea value={detail ?? ''} onChange={e => onDetailChange(e.target.value)} placeholder="Préciser…" rows={2}
-          textareaStyle={{ marginTop: 6, width: '100%', padding: '0.45rem 0.7rem', fontSize: '0.82rem', color: 'var(--text-main)', background: 'var(--input-bg)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)', resize: 'vertical', boxSizing: 'border-box' }} />
+          textareaStyle={{ marginTop: 6, width: '100%', padding: '0.45rem 0.7rem', fontSize: '0.975rem', color: 'var(--text-main)', background: 'var(--input-bg)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)', resize: 'vertical', boxSizing: 'border-box' }} />
       )}
     </div>
   )
 }
 
 // ─── SectionHeader ─────────────────────────────────────────────────────────
-export function SectionHeader({ title, open, onToggle, color = 'var(--primary)', badge }: { title: string; open: boolean; onToggle: () => void; color?: string; badge?: 'noyau' | 'approfondissement' }) {
+export function SectionHeader({ title, open, onToggle, color = 'var(--text-main)' }: { title: string; open: boolean; onToggle: () => void; color?: string }) {
   return (
-    <button className="bilan-collapsible-header" onClick={onToggle}>
-      <span className="bilan-collapsible-title" style={{ color }}>
-        <span style={{ width: 8, height: 8, borderRadius: '50%', background: color, display: 'inline-block' }} />
-        {title}
-        {badge === 'approfondissement' && (
-          <span style={{ marginLeft: 8, fontSize: '0.62rem', fontWeight: 600, padding: '1px 6px', borderRadius: 999, background: '#f1f5f9', color: '#64748b', letterSpacing: '0.03em', textTransform: 'uppercase' }}>Approfondir</span>
-        )}
-      </span>
+    <button type="button" className="bilan-collapsible-header" aria-expanded={open} onClick={onToggle}>
+      <span className="bilan-collapsible-title" style={{ color }}>{title}</span>
       <svg className={`bilan-collapsible-chevron${open ? ' open' : ''}`} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
         <polyline points="6 9 12 15 18 9"/>
       </svg>
@@ -130,49 +123,13 @@ export function SectionHeader({ title, open, onToggle, color = 'var(--primary)',
   )
 }
 
-// ─── BilanModeToggle ───────────────────────────────────────────────────────
-// Toggle 3 modes : Noyau EBP / Complet / Vocal (enregistrement consultation).
-export function BilanModeToggle({ mode, onChange }: { mode: BilanMode; onChange: (mode: BilanMode) => void }) {
-  const btn = (active: boolean, radius: string): React.CSSProperties => ({
-    flex: 1,
-    padding: '0.55rem 0.5rem',
-    fontSize: '0.75rem',
-    fontWeight: 700,
-    border: 'none',
-    cursor: 'pointer',
-    background: active ? 'var(--primary)' : 'transparent',
-    color: active ? 'white' : 'var(--text-muted)',
-    borderRadius: radius,
-    transition: 'all 0.15s',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    whiteSpace: 'nowrap',
-  })
-  const hints: Record<BilanMode, string> = {
-    noyau: 'Noyau minimum aligné EBP — les sections d\'approfondissement sont masquées.',
-    complet: 'Bilan détaillé complet — toutes les sections sont visibles.',
-    vocal: 'Mode consultation.',
-  }
+// ─── Écrit ou vocal ────────────────────────────────────────────────────────
+export function ModeTabs({ vocal, onChange, disabled }: { vocal: boolean; onChange: (vocal: boolean) => void; disabled?: boolean }) {
   return (
-    <div style={{ marginBottom: 12 }}>
-      <div style={{ display: 'flex', border: '1.5px solid var(--border-color)', borderRadius: 8, overflow: 'hidden', background: 'var(--surface)' }}>
-        <button onClick={() => onChange('noyau')} style={btn(mode === 'noyau', '8px 0 0 8px')} title="Bilan minimum EBP (~10-15 min)">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-          Noyau EBP
-        </button>
-        <button onClick={() => onChange('complet')} style={{ ...btn(mode === 'complet', '0'), borderLeft: '1px solid var(--border-color)', borderRight: '1px solid var(--border-color)' }} title="Bilan détaillé complet">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
-          Complet
-        </button>
-        <button onClick={() => onChange('vocal')} style={btn(mode === 'vocal', '0 8px 8px 0')} title="Mode consultation vocale (Whisper + Claude)">
-          🎙 Vocal
-        </button>
-      </div>
-      <div style={{ marginTop: 6, fontSize: '0.7rem', color: 'var(--text-muted)', textAlign: 'center', fontStyle: 'italic' }}>
-        {hints[mode]}
-      </div>
+    <div className="ui-tabs" role="tablist" aria-label="Mode de saisie" style={{ margin: '0 0 22px' }}>
+      {[false, true].map(v => (
+        <button key={String(v)} type="button" role="tab" aria-selected={vocal === v} disabled={disabled && vocal !== v} onClick={() => onChange(v)}>{v ? 'Vocal' : 'Écrit'}</button>
+      ))}
     </div>
   )
 }
@@ -193,18 +150,18 @@ export function ScoreRow({ label, value, onChange, onOpenQuestionnaire, result }
   result?: ScoreRowResult
 }) {
   const colorFor = (c?: string): string =>
-    c === 'green' ? '#059669' : c === 'orange' ? '#d97706' : c === 'red' ? '#dc2626' : 'var(--text-muted)'
+    c === 'green' ? 'var(--success)' : c === 'orange' ? 'var(--warning)' : c === 'red' ? 'var(--danger)' : 'var(--text-muted)'
 
   const hasResult = result && (result.display || result.interpretation || result.subscores)
 
   return (
     <div style={{ borderBottom: hasResult ? '1px solid var(--border-color)' : undefined, paddingBottom: hasResult ? 8 : 0, marginBottom: hasResult ? 6 : 0 }}>
       <div className="oui-non-group" style={{ borderBottom: 'none', marginBottom: 0 }}>
-        <span className="oui-non-label" style={{ fontSize: '0.85rem' }}>{label}</span>
+        <span className="oui-non-label" style={{ fontSize: '0.975rem' }}>{label}</span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           {!hasResult && (
             <input value={value} onChange={e => onChange(e.target.value)}
-              style={{ width: 80, textAlign: 'right', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', fontSize: '0.9rem', color: 'var(--text-main)', padding: '0.1rem 0.3rem' }} placeholder="—" />
+              style={{ width: 80, textAlign: 'right', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', fontSize: '1rem', color: 'var(--text-main)', padding: '0.1rem 0.3rem' }} placeholder="—" />
           )}
           {onOpenQuestionnaire && (
             <button
@@ -214,7 +171,7 @@ export function ScoreRow({ label, value, onChange, onOpenQuestionnaire, result }
                 background: hasResult ? 'var(--secondary)' : 'var(--primary)',
                 color: hasResult ? 'var(--primary)' : 'white',
                 border: hasResult ? '1px solid var(--primary)' : 'none',
-                borderRadius: 6, padding: '3px 8px', fontSize: '0.7rem', fontWeight: 600,
+                borderRadius: 6, padding: '3px 8px', fontSize: '0.9rem', fontWeight: 600,
                 cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, lineHeight: 1,
               }}
             >
@@ -230,17 +187,17 @@ export function ScoreRow({ label, value, onChange, onOpenQuestionnaire, result }
       {hasResult && (
         <div style={{ marginTop: 6, paddingLeft: 2 }}>
           {result?.display && (
-            <div style={{ fontSize: '0.75rem', fontWeight: 600, color: colorFor(result.color), fontVariantNumeric: 'tabular-nums' }}>
+            <div style={{ fontSize: '0.9rem', fontWeight: 600, color: colorFor(result.color), fontVariantNumeric: 'tabular-nums' }}>
               {result.display}
             </div>
           )}
           {result?.interpretation && (
-            <div style={{ fontSize: '0.7rem', color: colorFor(result.color), marginTop: 1 }}>
+            <div style={{ fontSize: '0.9rem', color: colorFor(result.color), marginTop: 1 }}>
               {result.interpretation}
             </div>
           )}
           {result?.subscores && Object.keys(result.subscores).length > 0 && (
-            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: 2, lineHeight: 1.4 }}>
+            <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: 2, lineHeight: 1.4 }}>
               {Object.entries(result.subscores).map(([k, v]) => (
                 <span key={k} style={{ display: 'inline-block', marginRight: 8 }}>
                   <strong style={{ fontWeight: 600 }}>{k}:</strong> {v}
@@ -268,71 +225,17 @@ export function EVASlider({
   disabled?: boolean
 }) {
   const num = value === '' ? null : Number(value)
-  const display = num == null || isNaN(num) ? '—' : String(num)
-  const color = num == null || isNaN(num) ? 'var(--text-muted)'
-    : num === 0 ? '#166534'
-    : num <= 3 ? 'var(--primary)'
-    : num <= 5 ? '#ca8a04'
-    : num <= 7 ? '#ea580c'
-    : '#881337'
-
-  const btnSize = compact ? 22 : 30
-  const btnFont = compact ? '0.68rem' : '0.78rem'
-  const btnGap = compact ? 2 : 4
-  const numFont = compact ? '1.25rem' : '2.2rem'
-  const numMb = compact ? 6 : 12
-  const cardPadY = compact ? '0.55rem' : '1.2rem'
-  const cardPadB = compact ? '0.5rem' : '1rem'
-  const cardPadX = compact ? '0.55rem' : '1rem'
-
+  const tone = num === null ? '' : num <= 3 ? 'low' : num <= 6 ? 'mid' : 'high'
   return (
-    <div style={{ marginBottom: compact ? 0 : 10 }}>
-      {label && (
-        <div style={{ fontSize: compact ? '0.68rem' : '0.78rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: compact ? 4 : 6, textTransform: compact ? 'uppercase' : 'none', letterSpacing: compact ? '0.04em' : 0 }}>
-          {label}
-        </div>
-      )}
-      <div style={{
-        background: 'var(--input-bg)', borderRadius: compact ? 10 : 14,
-        border: '1px solid var(--border-color)',
-        padding: `${cardPadY} ${cardPadX} ${cardPadB}`,
-        textAlign: 'center', position: 'relative',
-        boxShadow: compact ? 'none' : '0 1px 4px rgba(0,0,0,0.04)',
-        opacity: disabled ? 0.6 : 1,
-      }}>
-        <div style={{ fontSize: numFont, fontWeight: 800, color, marginBottom: numMb, lineHeight: 1 }}>
-          {display}
-          <span style={{ fontSize: '0.4em', fontWeight: 600, color: 'var(--text-muted)', marginLeft: 2 }}>/10</span>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: btnGap, flexWrap: compact ? 'wrap' : 'nowrap' }}>
-          {Array.from({ length: 11 }, (_, i) => {
-            const selected = value === String(i)
-            return (
-              <button
-                key={i}
-                type="button"
-                disabled={disabled}
-                onClick={() => !disabled && onChange(selected ? '' : String(i))}
-                style={{
-                  width: btnSize, height: btnSize,
-                  borderRadius: compact ? 5 : 8,
-                  border: selected ? '2px solid var(--primary)' : '1.5px solid var(--border-color)',
-                  background: selected ? 'var(--primary)' : 'transparent',
-                  color: selected ? 'white' : 'var(--text-main)',
-                  fontWeight: selected ? 700 : 500,
-                  fontSize: btnFont,
-                  cursor: disabled ? 'not-allowed' : 'pointer',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  padding: 0,
-                  transition: 'all 0.15s',
-                }}
-              >
-                {i}
-              </button>
-            )
-          })}
-        </div>
+    <div className={`eva${compact ? ' compact' : ''}`} style={{ opacity: disabled ? 0.6 : 1 }}>
+      {label && <div className="eva-label">{label}{num !== null && <b>{value}/10</b>}</div>}
+      <div className="eva-scale" role="group" aria-label={`${label || 'Douleur'}, de 0 à 10`}>
+        {Array.from({ length: 11 }, (_, i) => (
+          <button key={i} type="button" disabled={disabled} aria-pressed={value === String(i)} className={value === String(i) ? tone : undefined}
+            onClick={() => onChange(value === String(i) ? '' : String(i))}>{i}</button>
+        ))}
       </div>
+      {!compact && <div className="eva-ends"><span>Aucune douleur</span><span>Maximale</span></div>}
     </div>
   )
 }
@@ -351,7 +254,7 @@ export function ForceInput({ value, onChange }: { value: string; onChange: (v: s
       <button
         onClick={toggle}
         style={{
-          padding: '3px 9px', fontSize: '0.65rem', fontWeight: editing ? 600 : 400, cursor: 'pointer', lineHeight: '18px',
+          padding: '3px 9px', fontSize: '0.875rem', fontWeight: editing ? 600 : 400, cursor: 'pointer', lineHeight: '18px',
           transition: 'all 0.18s', borderRadius: 'var(--radius-full)', flexShrink: 0, alignSelf: 'flex-start',
           background: editing ? 'var(--info-soft)' : 'var(--input-bg)',
           color: editing ? 'var(--primary-dark)' : 'var(--text-muted)',
@@ -365,7 +268,7 @@ export function ForceInput({ value, onChange }: { value: string; onChange: (v: s
         <select
           value={value === 'complet' ? '' : value}
           onChange={e => onChange(e.target.value)}
-          style={{ fontSize: '0.78rem', color: 'var(--text-main)', background: 'var(--input-bg)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)', padding: '4px 8px', outline: 'none', cursor: 'pointer', maxWidth: 100 }}
+          style={{ fontSize: '0.925rem', color: 'var(--text-main)', background: 'var(--input-bg)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)', padding: '4px 8px', outline: 'none', cursor: 'pointer', maxWidth: 100 }}
           autoFocus
         >
           <option value="">—</option>

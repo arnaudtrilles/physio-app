@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { audioExtension, recorderMimeType } from '../../utils/audioFormat'
 import { transcribeAudio, generateNarrativeReport, TranscriptionTransientError } from '../../utils/voiceBilanClient'
-import { patientKeyToScrubHint, type ScrubPatientHint } from '../../utils/transcriptionScrub'
+import { patientKeyToScrubHint } from '../../utils/transcriptionScrub'
 import {
   saveRecovery,
   deleteRecovery,
@@ -13,8 +13,11 @@ import {
   type VocalRecovery,
   type VocalContext,
 } from '../../utils/vocalRecoveryDB'
-import type { NarrativeReport, NarrativeSection } from '../../types'
+import type { NarrativeReport } from '../../types'
 import { DictableTextarea } from '../VoiceMic'
+import { VoiceGuide } from '../voice/VoiceGuide'
+import type { GuideItem } from '../voice/voiceGuide'
+import { IconAlertTriangle, IconChevronDown, IconMic, IconPause, IconPlay } from '../../design/icons'
 
 type VocalState =
   | 'idle'
@@ -25,10 +28,11 @@ type VocalState =
   | 'done'
   | 'error'
 
-// Durée max d'un chunk avant rotation du MediaRecorder. Avec un bitrate Opus 24 kbps
-// mono, 5 min ≈ 900 Ko → payload léger, transcription rapide, faible risque OOM côté
-// Vercel et fenêtre de crash réduite si une lambda meurt en cours de route.
-const CHUNK_MAX_SECONDS = 5 * 60
+// Tronçons courts : le texte et le pense-bête suivent la parole, et une coupure fait perdre peu.
+const CHUNK_MS = 45_000
+// On coupe de préférence dans un silence, sans attendre plus que ce délai.
+const CUT_GRACE_MS = 8_000
+const SILENCE_LEVEL = 0.25
 const AUDIO_BITRATE = 24000
 const WARN_SECONDS = 45 * 60 // alerte douce à 45 min, pas de blocage
 
@@ -36,21 +40,32 @@ interface Props {
   zone: string
   patientKey: string
   initialReport: NarrativeReport | null
-  onChange: (report: NarrativeReport) => void
+  /** Points à ne pas oublier, affichés discrètement à côté du micro. */
+  guide?: GuideItem[]
+  onChange?: (report: NarrativeReport) => void
+  /** Remplace le compte rendu de bilan. Renvoie la fonction qui applique le résultat, appelée seulement si l'écran est encore ouvert. */
+  onTranscribed?: (transcription: string, context: VocalContext) => Promise<() => void>
+  /** Issue de secours si la mise en forme échoue : garder le texte brut. */
+  onKeepText?: (transcription: string) => void
+  onBusyChange?: (busy: boolean) => void
 }
 
-export function BilanVocalMode({ zone, patientKey, initialReport, onChange }: Props) {
+export function BilanVocalMode({ zone, patientKey, initialReport, guide, onChange, onTranscribed, onKeepText, onBusyChange }: Props) {
   const [state, setState] = useState<VocalState>(initialReport ? 'done' : 'idle')
   const [context, setContext] = useState<VocalContext>('dictee')
   const [report, setReport] = useState<NarrativeReport | null>(initialReport)
   const [error, setError] = useState('')
-  // Amplitude lissée 0..1 — pilote la pulsation du blob vocal (échelle + opacité).
-  const [amplitude, setAmplitude] = useState(0)
+  // Niveau de voix lissé 0..1 : posé en variable CSS, sans rendu React à chaque image.
+  const levelRef = useRef(0)
+  const orbRef = useRef<HTMLDivElement>(null)
+  const setLevel = (v: number) => { levelRef.current = v; orbRef.current?.style.setProperty('--level', v.toFixed(3)) }
   const [elapsed, setElapsed] = useState(0)
-  // Compteurs internes — encore mis à jour pour le suivi recovery, mais plus
-  // affichés dans l'UI épurée (le bouton « Créer le compte rendu » suffit).
-  const [, setChunkCount] = useState(0)
-  const [, setTranscribedCount] = useState(0)
+  const [liveText, setLiveText] = useState('')
+  const [failed, setFailed] = useState<VocalRecovery | null>(null)
+  const inFlightRef = useRef(new Map<number, Promise<void>>())
+  const mountedRef = useRef(true)
+  const wakeLockRef = useRef<WakeLockSentinel | null>(null)
+  const runRef = useRef<() => Promise<void>>(async () => {})
   const [warned, setWarned] = useState(false)
 
   // Progress detail pour les phases longues (transcription / génération)
@@ -126,13 +141,44 @@ export function BilanVocalMode({ zone, patientKey, initialReport, onChange }: Pr
       if (target) {
         target.transcription = text
         await persistRecovery(current)
-        setTranscribedCount(prev => prev + 1)
+        if (mountedRef.current) setLiveText(concatChunkTranscriptions(current))
       }
     } catch (e) {
       // Pas grave — sera retenté au stop avec le retry x2 standard
       console.warn(`[vocal] BG transcription failed for chunk ${chunkIdx}, will retry on stop:`, (e as Error).message)
     }
   }, [persistRecovery])
+
+  const busy = state === 'recording' || state === 'transcribing' || state === 'generating'
+  const busyChangeRef = useRef(onBusyChange)
+  useEffect(() => { busyChangeRef.current = onBusyChange })
+  useEffect(() => { busyChangeRef.current?.(busy) }, [busy])
+  // Tant que le texte n'est pas prêt, les boutons d'enregistrement de l'écran sont masqués.
+  useEffect(() => {
+    if (!busy) return
+    document.body.dataset.recording = 'true'
+    return () => { delete document.body.dataset.recording }
+  }, [busy])
+  useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false; busyChangeRef.current?.(false) }
+  }, [])
+
+  // Un iPad qui se met en veille coupe le micro : on garde l'écran allumé pendant l'enregistrement.
+  useEffect(() => {
+    if (state !== 'recording') return
+    const keepAwake = async () => {
+      if (document.visibilityState !== 'visible') return
+      try { wakeLockRef.current = await navigator.wakeLock?.request('screen') ?? null } catch { /* refusé, par exemple batterie faible */ }
+    }
+    void keepAwake()
+    document.addEventListener('visibilitychange', keepAwake)
+    return () => {
+      document.removeEventListener('visibilitychange', keepAwake)
+      wakeLockRef.current?.release().catch(() => {})
+      wakeLockRef.current = null
+    }
+  }, [state])
 
   // ── Cleanup helper ─────────────────────────────────────────────────────
   const stopAllAudio = useCallback(() => {
@@ -189,7 +235,7 @@ export function BilanVocalMode({ zone, patientKey, initialReport, onChange }: Pr
       if (!a || pausedFlagRef.current) {
         // En pause : on laisse le blob retomber doucement vers le repos.
         smoothed *= 0.85
-        setAmplitude(smoothed)
+        setLevel(smoothed)
         if (!pausedFlagRef.current) return
         animFrameRef.current = requestAnimationFrame(tick)
         return
@@ -202,7 +248,7 @@ export function BilanVocalMode({ zone, patientKey, initialReport, onChange }: Pr
       const boosted = Math.min(1, Math.pow(rawAvg, 0.5) * 1.4)
       // Lissage doux 60/40 → réactif mais pas saccadé.
       smoothed = smoothed * 0.6 + boosted * 0.4
-      setAmplitude(smoothed)
+      setLevel(smoothed)
       animFrameRef.current = requestAnimationFrame(tick)
     }
     animFrameRef.current = requestAnimationFrame(tick)
@@ -220,6 +266,17 @@ export function BilanVocalMode({ zone, patientKey, initialReport, onChange }: Pr
       try { mr.stop() } catch { /* already stopped */ }
     }
   }, [])
+
+  const cutAtSilence = useCallback((deadline: number) => {
+    if (levelRef.current < SILENCE_LEVEL || Date.now() >= deadline) finalizeCurrentChunk(false)
+    else rotationTimerRef.current = setTimeout(() => cutAtSilenceRef.current(deadline), 200)
+  }, [finalizeCurrentChunk])
+  const cutAtSilenceRef = useRef(cutAtSilence)
+  const scheduleCut = useCallback((ms: number) => {
+    rotationScheduledAtRef.current = Date.now()
+    rotationRemainingMsRef.current = ms
+    rotationTimerRef.current = setTimeout(() => cutAtSilence(Date.now() + CUT_GRACE_MS), ms)
+  }, [cutAtSilence])
 
   // ── Démarrage d'un nouveau MediaRecorder pour le chunk suivant ─────────
   const startNewChunkRecorder = useCallback(() => {
@@ -252,60 +309,54 @@ export function BilanVocalMode({ zone, patientKey, initialReport, onChange }: Pr
         await persistRecovery(rec)
       }
 
-      const finalizedIdx = chunkIndexRef.current
       chunkIndexRef.current += 1
-      setChunkCount(chunkIndexRef.current)
 
       currentRecorderRef.current = null
       currentChunksRef.current = []
 
-      if (stoppingFinalRef.current) {
-        // Arrêt définitif demandé par l'utilisateur → on lance la transcription finale
+      // Écran quitté : l'audio est enregistré, il sera proposé à la reprise.
+      if (!mountedRef.current) return
+
+      // Micro coupé par le système (appel, veille) : on traite ce qui a été capté.
+      if (stoppingFinalRef.current || !stream.active) {
         stoppingFinalRef.current = false
-        await runTranscriptionAndAnalysis()
+        stopAllAudio()
+        await runRef.current()
       } else {
         // Rotation auto → on relance immédiatement un nouveau chunk
         startNewChunkRecorder()
         // Reprogramme la prochaine rotation
-        rotationScheduledAtRef.current = Date.now()
-        rotationRemainingMsRef.current = CHUNK_MAX_SECONDS * 1000
-        rotationTimerRef.current = setTimeout(() => finalizeCurrentChunk(false), CHUNK_MAX_SECONDS * 1000)
-        // Lance la transcription du chunk fraîchement finalisé en arrière-plan
-        // (le user ne voit que le compteur, l'UI reste réactive)
-        void transcribeChunkInBackground(finalizedIdx)
+        scheduleCut(CHUNK_MS)
+        const job = transcribeChunkInBackground(idx).finally(() => inFlightRef.current.delete(idx))
+        inFlightRef.current.set(idx, job)
       }
     }
 
     // Demande des données toutes les 1s pour que ondataavailable accumule progressivement
     mr.start(1000)
     currentRecorderRef.current = mr
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [persistRecovery, finalizeCurrentChunk])
+  }, [persistRecovery, scheduleCut, stopAllAudio, transcribeChunkInBackground])
 
   // ── Transcription + Claude (après récupération de tous les chunks) ─────
   const runTranscriptionAndAnalysis = useCallback(async () => {
     const rec = recoveryRef.current
     if (!rec || rec.chunks.length === 0) {
-      setError('Aucun chunk audio à transcrire')
+      setError('Aucun son n’a été enregistré.')
       setState('error')
       return
     }
 
     setState('transcribing')
-    setPhaseDetail(`0 / ${rec.chunks.length} chunks`)
+    setPhaseDetail('')
 
     try {
       // Transcription séquentielle (évite de saturer Whisper en parallèle)
       // — chaque chunk transcrit est immédiatement persisté
       for (let i = 0; i < rec.chunks.length; i++) {
         const chunk = rec.chunks[i]
-        if (chunk.transcription) {
-          // déjà transcrit (cas reprise) — on saute
-          setPhaseDetail(`${i + 1} / ${rec.chunks.length} chunks (déjà fait)`)
-          continue
-        }
-        if (!chunk.blob) continue
-        setPhaseDetail(`Chunk ${i + 1} / ${rec.chunks.length} en cours…`)
+        await inFlightRef.current.get(chunk.index)
+        if (chunk.transcription || !chunk.blob) continue
+        if (rec.chunks.length > 1) setPhaseDetail(`Partie ${i + 1} sur ${rec.chunks.length}`)
         const text = await transcribeWithRetry(chunk.blob, 5) // 5 retries au stop (6 tentatives) — l'user attend, dernière chance avant erreur visible
         chunk.transcription = text
         await persistRecovery(rec)
@@ -313,6 +364,7 @@ export function BilanVocalMode({ zone, patientKey, initialReport, onChange }: Pr
 
       // Concatène toutes les transcriptions
       const fullTranscription = concatChunkTranscriptions(rec)
+      if (!fullTranscription.trim()) throw new Error('Aucune parole reconnue. Rapprochez l’appareil et réessayez.')
       rec.fullTranscription = fullTranscription
       rec.status = 'transcribed'
 
@@ -324,15 +376,21 @@ export function BilanVocalMode({ zone, patientKey, initialReport, onChange }: Pr
       await persistRecovery(rec)
 
       setState('generating')
-      setPhaseDetail('Claude rédige les 7 sections cliniques…')
+      setPhaseDetail('')
 
-      const sections = await generateReportWithRetry(
-        fullTranscription,
-        zone,
-        context,
-        (attempt) => { setPhaseDetail(`Claude rédige (tentative ${attempt + 1})…`) },
-        patientKeyToScrubHint(patientKey),
-      )
+      if (onTranscribed) {
+        const apply = await withRetry(() => onTranscribed(fullTranscription, rec.context))
+        if (!mountedRef.current) return
+        apply()
+        try { await deleteRecovery(rec.id) } catch { /* non bloquant */ }
+        recoveryRef.current = null
+        setState('idle')
+        return
+      }
+
+      const sections = await withRetry(() => generateNarrativeReport(fullTranscription, zone, rec.context, patientKeyToScrubHint(patientKey)))
+
+      if (!mountedRef.current) return
 
       const newReport: NarrativeReport = {
         sections,
@@ -345,7 +403,7 @@ export function BilanVocalMode({ zone, patientKey, initialReport, onChange }: Pr
       await persistRecovery(rec)
 
       setReport(newReport)
-      onChange(newReport)
+      onChange?.(newReport)
       setState('done')
       setPhaseDetail('')
 
@@ -360,18 +418,20 @@ export function BilanVocalMode({ zone, patientKey, initialReport, onChange }: Pr
         await persistRecovery(rec)
       }
       setError(errMsg)
+      setFailed({ ...rec })
       setState('error')
       setPhaseDetail('')
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [zone, context, onChange, persistRecovery])
+  }, [zone, patientKey, onChange, onTranscribed, persistRecovery])
+  useEffect(() => { runRef.current = runTranscriptionAndAnalysis; cutAtSilenceRef.current = cutAtSilence })
 
   // ── Démarrage de l'enregistrement ──────────────────────────────────────
   const startRecording = useCallback(async () => {
     setError('')
     setWarned(false)
-    setChunkCount(0)
-    setTranscribedCount(0)
+    setFailed(null)
+    setLiveText('')
+    inFlightRef.current.clear()
     chunkIndexRef.current = 0
 
     try {
@@ -412,9 +472,7 @@ export function BilanVocalMode({ zone, patientKey, initialReport, onChange }: Pr
 
       // Démarre le premier chunk + programme la rotation
       startNewChunkRecorder()
-      rotationScheduledAtRef.current = Date.now()
-      rotationRemainingMsRef.current = CHUNK_MAX_SECONDS * 1000
-      rotationTimerRef.current = setTimeout(() => finalizeCurrentChunk(false), CHUNK_MAX_SECONDS * 1000)
+      scheduleCut(CHUNK_MS)
 
       startedAtRef.current = Date.now()
       pausedAccumMsRef.current = 0
@@ -434,10 +492,12 @@ export function BilanVocalMode({ zone, patientKey, initialReport, onChange }: Pr
       setState('recording')
     } catch (e) {
       stopAllAudio()
-      setError(`Impossible d'accéder au microphone : ${(e as Error).message}`)
+      setError((e as Error).name === 'NotAllowedError'
+        ? 'Le micro est bloqué. Autorisez-le pour ce site dans les réglages du navigateur, puis réessayez.'
+        : 'Le micro est inaccessible. Vérifiez qu’aucune autre application ne l’utilise, puis réessayez.')
       setState('error')
     }
-  }, [zone, patientKey, context, animateBars, persistRecovery, startNewChunkRecorder, finalizeCurrentChunk, stopAllAudio, warned])
+  }, [zone, patientKey, context, animateBars, persistRecovery, startNewChunkRecorder, scheduleCut, stopAllAudio, warned])
 
   // ── Arrêt utilisateur ──────────────────────────────────────────────────
   const stopRecording = useCallback(() => {
@@ -473,11 +533,7 @@ export function BilanVocalMode({ zone, patientKey, initialReport, onChange }: Pr
       const pauseDuration = Date.now() - pausedAtRef.current
       pausedAccumMsRef.current += pauseDuration
       // Reprogramme la rotation avec le temps qu'il restait au moment de la pause.
-      rotationScheduledAtRef.current = Date.now()
-      rotationTimerRef.current = setTimeout(
-        () => finalizeCurrentChunk(false),
-        rotationRemainingMsRef.current,
-      )
+      scheduleCut(rotationRemainingMsRef.current)
       pausedFlagRef.current = false
       setPaused(false)
       animateBars()
@@ -495,7 +551,7 @@ export function BilanVocalMode({ zone, patientKey, initialReport, onChange }: Pr
       pausedFlagRef.current = true
       setPaused(true)
     }
-  }, [finalizeCurrentChunk, animateBars])
+  }, [scheduleCut, animateBars])
 
   // ── Reprise d'un recovery existant ─────────────────────────────────────
   const resumeRecovery = useCallback(async (rec: VocalRecovery) => {
@@ -503,8 +559,6 @@ export function BilanVocalMode({ zone, patientKey, initialReport, onChange }: Pr
     recoveryIdRef.current = rec.id
     recoveryRef.current = rec
     chunkIndexRef.current = rec.chunks.length
-    setChunkCount(rec.chunks.length)
-    setTranscribedCount(rec.chunks.filter(c => c.transcription).length)
     setContext(rec.context)
     setPendingRecovery(null)
     // Lance directement l'analyse depuis les chunks déjà enregistrés
@@ -543,7 +597,7 @@ export function BilanVocalMode({ zone, patientKey, initialReport, onChange }: Pr
       sections: report.sections.map(s => s.id === id ? { ...s, contenu } : s),
     }
     setReport(updated)
-    onChange(updated)
+    onChange?.(updated)
   }, [report, onChange])
 
   const restart = useCallback(() => {
@@ -552,9 +606,8 @@ export function BilanVocalMode({ zone, patientKey, initialReport, onChange }: Pr
     setReport(null)
     setError('')
     setElapsed(0)
-    setChunkCount(0)
-    setTranscribedCount(0)
     chunkIndexRef.current = 0
+    setFailed(null)
     recoveryIdRef.current = ''
     recoveryRef.current = null
   }, [stopAllAudio])
@@ -576,302 +629,108 @@ export function BilanVocalMode({ zone, patientKey, initialReport, onChange }: Pr
     return h > 0 ? `${h}:${m}:${s}` : `${m}:${s}`
   }
 
-  const fmtSize = (bytes: number) => {
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} Ko`
-    return `${(bytes / 1024 / 1024).toFixed(1)} Mo`
-  }
-
-  // ── RECOVERY PROMPT ───────────────────────────────────────────────────────
   if (state === 'recovery-prompt' && pendingRecovery) {
     const rec = pendingRecovery
-    const hasTranscription = rec.chunks.some(c => c.transcription)
-    const hasAudio = recoveryHasAudio(rec)
+    const date = new Date(rec.createdAt).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '1rem 0 0.5rem' }}>
-        <div style={{ background: '#fef3c7', border: '1.5px solid #f59e0b', borderRadius: 12, padding: '0.85rem 1rem', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#78350f', display: 'flex', alignItems: 'center', gap: 8 }}>
-            ⚠ Enregistrement précédent non finalisé
-          </div>
-          <div style={{ fontSize: '0.78rem', color: '#92400e', lineHeight: 1.5 }}>
-            Zone : <b>{rec.zone}</b> · Mode : <b>{rec.context === 'seance' ? 'Séance complète' : 'Dictée'}</b><br/>
-            Durée : <b>{fmtTime(rec.totalDurationSec)}</b>{hasAudio && <> · Taille : <b>{fmtSize(rec.totalSizeBytes)}</b></>} · Chunks : <b>{rec.chunks.length}</b><br/>
-            Statut : <b>{rec.status === 'transcribed' ? 'Transcription OK, analyse Claude à refaire' : hasTranscription ? 'Transcription partielle' : 'Audio enregistré, transcription à faire'}</b>
-            {rec.errorMsg && <><br/>Erreur précédente : <i>{rec.errorMsg.slice(0, 150)}</i></>}
-          </div>
+      <div className="ui-card pad ui-form">
+        <div>
+          <h3 className="voice-title">Un enregistrement attend d’être terminé</h3>
+          <p className="voice-text">Le {date}, durée {fmtTime(rec.totalDurationSec)}.</p>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <button
-            onClick={() => resumeRecovery(rec)}
-            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '0.75rem 1rem', background: 'var(--primary)', color: 'white', border: 'none', borderRadius: 10, cursor: 'pointer', fontSize: '0.85rem', fontWeight: 700 }}
-          >
-            ▶ Reprendre {hasTranscription ? "l'analyse Claude" : 'la transcription'}
-          </button>
-          {hasAudio && (
-            <button
-              onClick={() => downloadAudio(rec)}
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '0.65rem 1rem', background: 'var(--surface)', color: 'var(--text-main)', border: '1.5px solid var(--border-color)', borderRadius: 10, cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600 }}
-            >
-              📥 Télécharger l'audio
-            </button>
-          )}
-          <button
-            onClick={dismissRecovery}
-            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '0.55rem 1rem', background: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border-color)', borderRadius: 10, cursor: 'pointer', fontSize: '0.75rem' }}
-          >
-            🗑 Supprimer et démarrer un nouvel enregistrement
-          </button>
-        </div>
+        <button type="button" className="ui-btn primary" onClick={() => { void resumeRecovery(rec) }}>Terminer la rédaction</button>
+        {recoveryHasAudio(rec) && <button type="button" className="ui-btn" onClick={() => downloadAudio(rec)}>Télécharger l’audio</button>}
+        <button type="button" className="ui-btn" style={{ color: 'var(--danger)' }} onClick={() => { void dismissRecovery() }}>Supprimer l’enregistrement</button>
       </div>
     )
   }
 
-  // ── IDLE ──────────────────────────────────────────────────────────────────
   if (state === 'idle') return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '1rem 0 0.5rem' }}>
-      <div style={{ display: 'flex', border: '1.5px solid var(--border-color)', borderRadius: 8, overflow: 'hidden', background: 'var(--surface)' }}>
-        <button
-          onClick={() => setContext('dictee')}
-          style={{ flex: 1, padding: '0.6rem 0.5rem', fontSize: '0.75rem', fontWeight: 700, border: 'none', cursor: 'pointer', background: context === 'dictee' ? 'var(--primary)' : 'transparent', color: context === 'dictee' ? 'white' : 'var(--text-muted)', borderRadius: '8px 0 0 8px', transition: 'all 0.15s' }}
-          title="Vous dictez seul le résumé après la séance"
-        >
-          📋 Dictée
-        </button>
-        <button
-          onClick={() => setContext('seance')}
-          style={{ flex: 1, padding: '0.6rem 0.5rem', fontSize: '0.75rem', fontWeight: 700, border: 'none', borderLeft: '1px solid var(--border-color)', cursor: 'pointer', background: context === 'seance' ? 'var(--primary)' : 'transparent', color: context === 'seance' ? 'white' : 'var(--text-muted)', borderRadius: '0 8px 8px 0', transition: 'all 0.15s' }}
-          title="Enregistrement de la séance complète — thérapeute + patient"
-        >
-          🎙 Séance complète
-        </button>
+    <div className="ui-form">
+      <div className="voice-choices" role="radiogroup" aria-label="Que voulez-vous enregistrer ?">
+        {VOICE_CHOICES.map(c => (
+          <button key={c.id} type="button" role="radio" aria-checked={context === c.id} onClick={() => setContext(c.id)}>
+            <b>{c.title}</b>
+            <span>{c.text}</span>
+          </button>
+        ))}
       </div>
-      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textAlign: 'center', fontStyle: 'italic' }}>
-        {context === 'dictee'
-          ? 'Dictez ce que vous avez observé et fait.'
-          : 'Enregistrez toute la séance. Claude extrait les informations cliniques des deux voix.'}
-      </div>
-      <button
-        onClick={startRecording}
-        style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-          padding: '0.85rem 1.5rem',
-          background: 'var(--primary)', color: 'white',
-          border: 'none', borderRadius: 12, cursor: 'pointer',
-          fontSize: '0.9rem', fontWeight: 700,
-          boxShadow: '0 4px 16px rgba(59,130,246,0.3)',
-        }}
-      >
-        <MicIcon /> Démarrer l'enregistrement
-      </button>
-      <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textAlign: 'center', lineHeight: 1.5 }}>
-        Audio découpé automatiquement en chunks de 10 min — pas de limite de durée.<br/>
-        Sauvegarde progressive : aucune perte possible même en cas d'erreur.
-      </div>
+      <button type="button" className="ui-btn primary" onClick={() => { void startRecording() }}><IconMic size={19} />Commencer</button>
+      <p className="voice-text" style={{ textAlign: 'center' }}>
+        {context === 'seance' ? 'Le patient doit être informé et d’accord. ' : ''}L’audio est effacé dès que le texte est prêt.
+      </p>
     </div>
   )
 
-  // ── RECORDING — UI épurée (timer + blob vert respirant + bouton app) ───
-  if (state === 'recording') {
-    // Scale amplifié : 0.85 (silence) → 1.45 (voix forte). En pause on tombe
-    // doucement à 0.8 via la chute progressive de l'amplitude (animateBars).
-    const blobScale = 0.75 + amplitude * 0.55
-    const blobOpacity = paused ? 0.35 : 0.5 + amplitude * 0.5
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', gap: 32, padding: '2rem 1rem 1.25rem', minHeight: 460 }}>
-        {warned && (
-          <div style={{ alignSelf: 'stretch', background: '#dbeafe', border: '1px solid #60a5fa', borderRadius: 8, padding: '0.5rem 0.75rem', fontSize: '0.72rem', color: '#1e40af', textAlign: 'center' }}>
-            ℹ Enregistrement de plus de 45 min en cours — sauvegarde toutes les 10 min.
-          </div>
-        )}
-
-        {/* Timer + label */}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-          <div style={{ fontSize: '3rem', fontWeight: 600, color: 'var(--text-main)', letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>
-            {fmtTime(elapsed)}
-          </div>
-          <div style={{ fontSize: '0.92rem', color: 'var(--text-muted)', fontWeight: 400 }}>
-            {paused ? 'En pause' : 'En écoute…'}
-          </div>
-        </div>
-
-        {/* Wrapper respiration lente (toujours active) + blob amplifié par la voix */}
-        <div style={{ position: 'relative', width: 220, height: 220, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div
-            style={{
-              position: 'absolute', inset: 0,
-              animation: 'vocal-idle 3.8s ease-in-out infinite',
-              willChange: 'transform',
-            }}
-          >
-            <div
-              style={{
-                width: '100%', height: '100%', borderRadius: '50%',
-                background: 'radial-gradient(circle at 50% 50%, var(--blob-core) 0%, var(--blob-mid) 35%, var(--blob-edge) 65%, transparent 80%)',
-                filter: 'blur(26px)',
-                transform: `scale(${blobScale})`,
-                opacity: blobOpacity,
-                transition: 'transform 0.1s ease-out, opacity 0.15s ease-out',
-                willChange: 'transform, opacity',
-              }}
-            />
-          </div>
-          {/* Bouton pause/reprise — discret, semi-transparent, sans ombre */}
-          <button
-            onClick={togglePause}
-            aria-label={paused ? 'Reprendre' : 'Mettre en pause'}
-            style={{
-              position: 'relative',
-              width: 44, height: 44, borderRadius: '50%',
-              background: 'rgba(55, 65, 81, 0.55)',
-              backdropFilter: 'blur(6px)',
-              WebkitBackdropFilter: 'blur(6px)',
-              border: 'none', padding: 0,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              cursor: 'pointer',
-              transition: 'background 0.15s ease, transform 0.1s ease',
-            }}
-            onMouseDown={e => (e.currentTarget.style.transform = 'scale(0.94)')}
-            onMouseUp={e => (e.currentTarget.style.transform = 'scale(1)')}
-            onMouseLeave={e => (e.currentTarget.style.transform = 'scale(1)')}
-          >
-            {paused ? (
-              // Play triangle
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="rgba(255,255,255,0.95)">
-                <polygon points="4,2.5 4,13.5 13,8" />
-              </svg>
-            ) : (
-              // Pause bars
-              <span style={{ display: 'flex', gap: 4 }}>
-                <span style={{ display: 'inline-block', width: 3.5, height: 14, background: 'rgba(255,255,255,0.95)', borderRadius: 1 }} />
-                <span style={{ display: 'inline-block', width: 3.5, height: 14, background: 'rgba(255,255,255,0.95)', borderRadius: 1 }} />
-              </span>
-            )}
-          </button>
-        </div>
-
-        {/* Bouton DA app (primary) — finalise l'enregistrement */}
-        <button
-          onClick={stopRecording}
-          style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-            padding: '0.75rem 1.4rem',
-            background: 'var(--primary)',
-            color: 'white',
-            border: 'none',
-            borderRadius: 10,
-            cursor: 'pointer',
-            fontSize: '0.9rem',
-            fontWeight: 700,
-          }}
-        >
-          <span style={{ width: 10, height: 10, borderRadius: 2, background: 'white', display: 'inline-block', flexShrink: 0 }} />
-          Enregistrer
-        </button>
-
-        <style>{`@keyframes vocal-idle { 0%,100%{ transform: scale(1) } 50%{ transform: scale(1.04) } }`}</style>
+  if (state === 'recording') return (
+    <div className={guide ? 'voice-layout' : undefined}>
+    <div className="voice-live">
+      <div className="voice-time">{fmtTime(elapsed)}</div>
+      <p className="voice-text" role="status">{paused ? 'En pause' : 'En écoute'}</p>
+      <div ref={orbRef} className={`voice-orb${paused ? ' paused' : ''}`}>
+        <button type="button" onClick={togglePause} aria-label={paused ? 'Reprendre' : 'Mettre en pause'}>{paused ? <IconPlay size={26} /> : <IconPause size={26} />}</button>
       </div>
-    )
-  }
+      {context === 'seance' && (
+        <div className="voice-transcript" aria-live="polite">
+          {liveText || <span>Le texte s’affiche ici environ toutes les minutes.</span>}
+        </div>
+      )}
+      {warned && <p className="voice-text">Plus de 45 minutes enregistrées. Tout est sauvegardé au fur et à mesure.</p>}
+      <button type="button" className="ui-btn primary" style={{ width: '100%' }} onClick={stopRecording}>Terminer et rédiger</button>
+    </div>
+    {guide && <VoiceGuide items={guide} text={liveText} />}
+    </div>
+  )
 
-  // ── TRANSCRIBING / GENERATING ─────────────────────────────────────────────
   if (state === 'transcribing' || state === 'generating') return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, padding: '2rem 0' }}>
-      <Spinner />
-      <div style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-main)' }}>
-        {state === 'transcribing' ? 'Transcription en cours…' : 'Génération du compte rendu…'}
-      </div>
-      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textAlign: 'center', maxWidth: 320 }}>
-        {phaseDetail || (state === 'transcribing' ? 'Whisper (OpenAI) transcrit l\'audio en français' : 'Claude rédige les 7 sections cliniques')}
-      </div>
-      <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textAlign: 'center', fontStyle: 'italic', marginTop: 8 }}>
-        Audio sauvegardé · si une étape échoue, vous pourrez reprendre depuis ce point.
-      </div>
+    <div className="voice-live" role="status">
+      <span className="spinner-lg" />
+      <h3 className="voice-title">{state === 'transcribing' ? 'Transcription en cours' : 'Rédaction en cours'}</h3>
+      <p className="voice-text">{phaseDetail || 'Restez sur cet écran, cela prend quelques instants.'}</p>
     </div>
   )
 
-  // ── ERROR ─────────────────────────────────────────────────────────────────
   if (state === 'error') {
-    const rec = recoveryRef.current
-    const hasRecovery = !!rec && rec.chunks.length > 0
-    const hasAudio = !!rec && recoveryHasAudio(rec)
-    const hasTranscription = !!rec?.fullTranscription
+    const rec = failed
+    const saved = !!rec && rec.chunks.length > 0
+    const transcription = rec?.fullTranscription
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '1rem 0 0.5rem' }}>
-        <div style={{ background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 10, padding: '0.75rem 1rem', fontSize: '0.8rem', color: '#991b1b' }}>
-          <div style={{ fontWeight: 700, marginBottom: 4 }}>⚠ Erreur</div>
-          <div style={{ lineHeight: 1.5 }}>{error}</div>
-          {hasRecovery && (
-            <div style={{ marginTop: 8, fontSize: '0.72rem', color: '#7f1d1d', fontStyle: 'italic' }}>
-              ✓ {hasTranscription ? 'Transcription préservée' : 'Audio préservé'} dans la base locale — vous pouvez réessayer{hasAudio ? ' ou télécharger' : ''}.
-            </div>
-          )}
+      <div className="ui-card pad ui-form">
+        <div style={{ display: 'flex', gap: 12 }} role="alert">
+          <IconAlertTriangle size={22} style={{ color: 'var(--danger)', flexShrink: 0, marginTop: 2 }} />
+          <div>
+            <h3 className="voice-title">{transcription ? 'La rédaction n’a pas abouti' : saved ? 'La transcription n’a pas abouti' : 'L’enregistrement n’a pas démarré'}</h3>
+            <p className="voice-text">{/^(API \d|Réponse|Erreur réseau|OpenAI|Unexpected|\{)/i.test(error) ? 'Le service est momentanément indisponible.' : error}{saved && ' Votre enregistrement est conservé sur cet appareil.'}</p>
+          </div>
         </div>
-        {hasRecovery ? (
-          <>
-            <button
-              onClick={retryFromError}
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '0.7rem 1.2rem', background: 'var(--primary)', color: 'white', border: 'none', borderRadius: 10, cursor: 'pointer', fontSize: '0.85rem', fontWeight: 700 }}
-            >
-              ↻ Réessayer {hasTranscription ? "l'analyse Claude" : 'la transcription'}
-            </button>
-            {hasAudio && (
-              <button
-                onClick={() => downloadAudio(null)}
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '0.6rem 1.2rem', background: 'var(--surface)', color: 'var(--text-main)', border: '1.5px solid var(--border-color)', borderRadius: 10, cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}
-              >
-                📥 Télécharger l'audio brut
-              </button>
-            )}
-            <button
-              onClick={restart}
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '0.5rem 1rem', background: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border-color)', borderRadius: 10, cursor: 'pointer', fontSize: '0.72rem' }}
-            >
-              Abandonner et recommencer
-            </button>
-          </>
-        ) : (
-          <button
-            onClick={restart}
-            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '0.6rem 1.2rem', background: 'var(--primary)', color: 'white', border: 'none', borderRadius: 10, cursor: 'pointer', fontSize: '0.82rem', fontWeight: 700 }}
-          >
-            Réessayer
-          </button>
+        <button type="button" className="ui-btn primary" onClick={() => { void retryFromError() }}>Réessayer</button>
+        {transcription && onKeepText && rec && (
+          <button type="button" className="ui-btn" onClick={() => { onKeepText(transcription); void deleteRecovery(rec.id).catch(() => {}); restart() }}>Garder le texte brut</button>
         )}
+        {rec && recoveryHasAudio(rec) && <button type="button" className="ui-btn" onClick={() => downloadAudio(null)}>Télécharger l’audio</button>}
+        {saved && <button type="button" className="ui-btn" onClick={restart}>Recommencer un enregistrement</button>}
       </div>
     )
   }
 
-  // ── DONE — editable narrative ─────────────────────────────────────────────
   if (state === 'done' && report) return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 0, paddingTop: '0.5rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-          Généré le {new Date(report.generatedAt).toLocaleString('fr-CH')}
-        </div>
-        <button
-          onClick={restart}
-          style={{ fontSize: '0.72rem', color: 'var(--text-muted)', background: 'none', border: '1px solid var(--border-color)', borderRadius: 6, padding: '3px 9px', cursor: 'pointer' }}
-        >
-          Ré-enregistrer
-        </button>
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
+        <p className="voice-text">Rédigé le {new Date(report.generatedAt).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' })}. Relisez avant d’enregistrer.</p>
+        <button type="button" className="ui-btn small" onClick={restart}>Recommencer</button>
       </div>
-      {report.sections.map((section) => (
-        <NarrativeSectionEditor
-          key={section.id}
-          section={section}
-          onChange={(contenu) => updateSection(section.id, contenu)}
-        />
-      ))}
-      {report.transcription && report.transcription.trim().length > 0 && (
-        <details style={{ marginTop: 14, background: 'var(--surface)', border: '1px solid var(--border-color)', borderRadius: 10, padding: '0.6rem 0.85rem' }}>
-          <summary style={{ cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-main)' }}>
-            🎙️ Transcription brute ({report.transcription.length.toLocaleString('fr-CH')} caractères)
-          </summary>
-          <div style={{ marginTop: 10, fontSize: '0.78rem', lineHeight: 1.5, color: 'var(--text-main)', whiteSpace: 'pre-wrap', maxHeight: 360, overflowY: 'auto', padding: '0.5rem 0.6rem', background: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: 8 }}>
-            {report.transcription}
+      <div className="ui-form">
+        {report.sections.map(s => (
+          <div key={s.id}>
+            <span className="ui-label">{s.titre}</span>
+            <DictableTextarea aria-label={s.titre} value={s.contenu} onChange={e => updateSection(s.id, e.target.value)} rows={3} placeholder="Non renseigné" textareaStyle={{ width: '100%' }} />
           </div>
-          <div style={{ marginTop: 6, fontSize: '0.68rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-            Référentiel d'origine — utilisé par l'IA lors de l'export PDF pour combler les sections manquantes.
-          </div>
+        ))}
+      </div>
+      {report.transcription?.trim() && (
+        <details className="ui-details" style={{ marginTop: 18 }}>
+          <summary>Transcription<IconChevronDown size={18} /></summary>
+          <p style={{ whiteSpace: 'pre-wrap' }}>{report.transcription}</p>
         </details>
       )}
     </div>
@@ -879,6 +738,11 @@ export function BilanVocalMode({ zone, patientKey, initialReport, onChange }: Pr
 
   return null
 }
+
+const VOICE_CHOICES: { id: VocalContext; title: string; text: string }[] = [
+  { id: 'dictee', title: 'Dicter après', text: 'Vous résumez en une ou deux minutes.' },
+  { id: 'seance', title: 'Enregistrer pendant', text: 'La séance est transcrite au fil de l’eau.' },
+]
 
 // ─── Transcription avec retry — protège des erreurs réseau et infra Vercel ──
 // Stratégie defense-in-depth :
@@ -917,80 +781,14 @@ async function transcribeWithRetry(blob: Blob, retries: number): Promise<string>
   throw lastErr ?? new Error('Transcription échouée')
 }
 
-// ─── Génération Claude avec retry — protège des 503/529/timeouts ──────────
-// On retente uniquement sur les erreurs transitoires (overload, timeout, réseau).
-// Les erreurs définitives (400 mauvais payload, 401 auth) sont propagées immédiatement.
-async function generateReportWithRetry(
-  transcription: string,
-  zone: string,
-  context: VocalContext,
-  onAttempt: (attempt: number) => void,
-  patientHint?: ScrubPatientHint,
-): Promise<NarrativeSection[]> {
-  const MAX_ATTEMPTS = 3
-  let lastErr: Error | null = null
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    onAttempt(attempt)
+/** Reprend une rédaction échouée, sauf si le serveur l'a refusée définitivement. */
+async function withRetry<T>(run: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
     try {
-      return await generateNarrativeReport(transcription, zone, context, patientHint)
+      return await run()
     } catch (e) {
-      lastErr = e as Error
-      const msg = lastErr.message
-      // Erreurs définitives → on s'arrête tout de suite
-      if (/API 4(00|01|03|04)/.test(msg)) break
-      if (attempt < MAX_ATTEMPTS - 1) {
-        await new Promise(r => setTimeout(r, 2000 * (attempt + 1)))
-      }
+      if (attempt === 2 || /API 4(00|01|03|04)/.test((e as Error).message)) throw e
+      await new Promise(resolve => setTimeout(resolve, 2000 * (attempt + 1)))
     }
   }
-  throw lastErr ?? new Error('Génération Claude échouée')
-}
-
-// ─── NarrativeSectionEditor ────────────────────────────────────────────────
-function NarrativeSectionEditor({ section, onChange }: { section: NarrativeSection; onChange: (v: string) => void }) {
-  const [open, setOpen] = useState(true)
-  return (
-    <div style={{ borderBottom: '1px solid var(--border-color)' }}>
-      <button
-        onClick={() => setOpen(o => !o)}
-        style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.65rem 0.1rem', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}
-      >
-        <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--primary)' }}>{section.titre}</span>
-        <svg style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s', flexShrink: 0 }} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-          <polyline points="6 9 12 15 18 9"/>
-        </svg>
-      </button>
-      {open && (
-        <div style={{ paddingBottom: '0.75rem' }}>
-          <DictableTextarea
-            value={section.contenu}
-            onChange={e => onChange(e.target.value)}
-            placeholder="Aucun contenu"
-            rows={4}
-            textareaStyle={{ width: '100%', fontSize: '0.82rem', color: 'var(--text-main)', background: 'var(--input-bg)', border: '1px solid var(--border-color)', borderRadius: 10, padding: '0.6rem 0.75rem', resize: 'vertical', boxSizing: 'border-box', lineHeight: 1.55 }}
-          />
-        </div>
-      )}
-    </div>
-  )
-}
-
-function MicIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
-      <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-      <line x1="12" y1="19" x2="12" y2="23"/>
-      <line x1="8" y1="23" x2="16" y2="23"/>
-    </svg>
-  )
-}
-
-function Spinner() {
-  return (
-    <>
-      <div style={{ width: 36, height: 36, border: '3px solid var(--border-color)', borderTopColor: 'var(--primary)', borderRadius: '50%', animation: 'vocal-spin 0.75s linear infinite' }} />
-      <style>{`@keyframes vocal-spin { to { transform: rotate(360deg) } }`}</style>
-    </>
-  )
 }

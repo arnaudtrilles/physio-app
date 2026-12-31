@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { CSSProperties, Dispatch, MutableRefObject, ReactNode, SetStateAction, TouchEvent } from 'react'
+import type { Dispatch, ReactNode, SetStateAction } from 'react'
 import type {
   AICallAuditEntry,
   BilanDocument,
@@ -15,6 +15,7 @@ import type {
   PrescriptionDocument,
 } from '../../types'
 import type { NoteSeanceData } from '../NoteSeance'
+import type { PatientOverview } from '../../utils/patientOverview'
 
 export type Step =
   | 'dashboard'
@@ -80,14 +81,12 @@ export interface DatabaseContextValue {
   apiKey: string
   consultationChooserOpen: boolean
   db: BilanRecord[]
+  patients: PatientOverview[]
+  startSession: (patientKey: string) => void
   dbIntermediaires: BilanIntermediaireRecord[]
   dbNotes: NoteSeanceRecord[]
   expandedClosedEpisodes: Set<string>
   exportingRecordId: number | null
-  editingLabelBilanId: number | null
-  labelDraft: string
-  openAnalyseNoteIds: Set<number>
-  openNoteDetailIds: Set<number>
   openTimelineKey: string | null
   orphanPopupOpen: boolean
   rxDocViewer: RxDoc | null
@@ -97,10 +96,6 @@ export interface DatabaseContextValue {
   rxGroupPicker: (PrescriptionEntry & { done: number })[] | null
   searchQuery: string
   selectedPatient: string | null
-  slideEntry: 'from-left' | 'from-right' | null
-  slideEntryStyle: CSSProperties
-  swipeDragStyle: CSSProperties
-  swipedNav: MutableRefObject<boolean>
   dbObjectifs: SmartObjectif[]
   dbPatientDocs: PatientDocument[]
   dbPrescriptions: PatientPrescription[]
@@ -127,18 +122,14 @@ export interface DatabaseContextValue {
   setDeletingIntermediaireId: Dispatch<SetStateAction<number | null>>
   setDeletingNoteSeanceId: Dispatch<SetStateAction<number | null>>
   setDeletingPatientKey: Dispatch<SetStateAction<string | null>>
-  setEditingLabelBilanId: Dispatch<SetStateAction<number | null>>
   setEvolutionZoneType: Dispatch<SetStateAction<BilanType | null>>
   setExpandedClosedEpisodes: Dispatch<SetStateAction<Set<string>>>
   setFicheBackStep: Dispatch<SetStateAction<'analyse_ia' | 'database'>>
   setFicheExerciceContextOverride: Dispatch<SetStateAction<FicheExerciceContext | null>>
   setFicheExerciceSource: Dispatch<SetStateAction<FicheExerciceSource | null>>
   setFormData: Dispatch<SetStateAction<FormDataValue>>
-  setLabelDraft: Dispatch<SetStateAction<string>>
   setLetterZonePicker: Dispatch<SetStateAction<LetterZonePickerAction>>
   setNoteSeanceZone: Dispatch<SetStateAction<string | null>>
-  setOpenAnalyseNoteIds: Dispatch<SetStateAction<Set<number>>>
-  setOpenNoteDetailIds: Dispatch<SetStateAction<Set<number>>>
   setOrphanPopupOpen: Dispatch<SetStateAction<boolean>>
   setPatientDocMaskingQueue: Dispatch<SetStateAction<MaskingItem[]>>
   setPatientMode: Dispatch<SetStateAction<'new' | 'existing'>>
@@ -168,14 +159,12 @@ export interface DatabaseContextValue {
   getPatientIntermediaires: (key: string) => BilanIntermediaireRecord[]
   getPatientNotes: (key: string) => NoteSeanceRecord[]
   getTreatmentEpisodes: (patientKey: string, bilanType: BilanType) => TreatmentEpisode[]
-  improvDelta: (prev: number, curr: number) => number
   isBirthday: (dateNaissance?: string) => boolean
   isPrescriptionCurrent: (patientKey: string, pr: PrescriptionEntry) => boolean
   isTreatmentClosed: (patientKey: string, bilanType: BilanType) => boolean
   isZoneCollapsed: (patientKey: string, bilanType: BilanType) => boolean
   openNoteIntermediaire: (rec: BilanIntermediaireRecord) => void
   parseFrDate: (raw: string | undefined) => number
-  patientGeneralScore: (key: string) => number | null
   recordAIAudit: (entry: AICallAuditEntry) => void
   reopenTreatment: (_patientKey: string, _bilanType: BilanType, ep: TreatmentEpisode) => void
   showToast: (message: string, type?: 'success' | 'error' | 'info') => void
@@ -184,9 +173,6 @@ export interface DatabaseContextValue {
   toggleZoneCollapsed: (patientKey: string, bilanType: BilanType) => void
 
   // ── Touch handlers ───────────────────────────────────────────────────────
-  onTouchEnd: (e: TouchEvent) => void
-  onTouchMove: (e: TouchEvent) => void
-  onTouchStart: (e: TouchEvent) => void
 }
 
 const DatabaseContext = createContext<DatabaseContextValue | null>(null)

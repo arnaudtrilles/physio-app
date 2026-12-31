@@ -34,13 +34,13 @@ export function TreatmentBodyChart({ drawing }: TreatmentBodyChartProps) {
           <path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z" />
           <circle cx="12" cy="9" r="2.5" />
         </svg>
-        <span style={{ flex: 1, fontSize: '0.82rem', fontWeight: 700, color: 'var(--primary-dark)', letterSpacing: '0.01em' }}>
+        <span style={{ flex: 1, fontSize: '0.975rem', fontWeight: 700, color: 'var(--primary-dark)', letterSpacing: '0.01em' }}>
           Schéma corporel — bilan initial
         </span>
         <span
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 4,
-            padding: '4px 10px', fontSize: '0.72rem', fontWeight: 600,
+            padding: '4px 10px', fontSize: '0.9rem', fontWeight: 600,
             background: 'var(--surface)', color: 'var(--primary-dark)',
             border: '1px solid var(--border-color)', borderRadius: 8,
           }}

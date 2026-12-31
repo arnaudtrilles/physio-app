@@ -1,7 +1,7 @@
 import { useState, useImperativeHandle, forwardRef, useMemo } from 'react'
 import type { BilanMode, NarrativeReport } from '../../types'
 import { BilanVocalMode } from './BilanVocalMode'
-import { BilanModeToggle, SectionHeader } from './shared'
+import { ModeTabs, SectionHeader } from './shared'
 import {
   ContratKineSection, ConseilsSection, PSFSCards,
   mergeContrat, emptyPsfs, mergePsfs,
@@ -25,6 +25,9 @@ import type {
   DlmICF, DlmDxDifferentiel, DlmPlanTraitement,
   StadeISL, StadeLipo, ClasseCEAP,
 } from './drainageLymphatique/dlmTypes'
+import { voiceGuide } from '../voice/voiceGuide'
+import { useBilanLayout, type BilanSection } from './bilanLayout'
+import { SectionBody, SectionChooser } from './SectionLayout'
 
 export interface BilanDrainageLymphatiqueHandle {
   getData: () => Record<string, unknown>
@@ -34,30 +37,6 @@ export interface BilanDrainageLymphatiqueHandle {
 // Le bilan DLM est dense (9 axes cliniques). On regroupe les étapes en sections
 // collapsibles à la manière des autres bilans, pas en wizard linéaire — cohérence
 // UX avec BilanGeriatrique / BilanCheville. Le clinicien navigue librement.
-type SectionId =
-  | 'infosGenerales'
-  | 'type'
-  | 'contreIndications'
-  | 'anamnese'
-  | 'examen'
-  | 'mesures'
-  | 'stade'
-  | 'icf'
-  | 'dx'
-  | 'plan'
-  | 'psfs'
-  | 'contrat'
-  | 'conseils'
-
-type Priority = 'noyau' | 'approfondissement'
-
-interface SectionDef {
-  id: SectionId
-  title: string
-  color: string
-  priority: Priority
-}
-
 export const BilanDrainageLymphatique = forwardRef<
   BilanDrainageLymphatiqueHandle,
   { initialData?: Record<string, unknown>; patientKey: string }
@@ -65,7 +44,6 @@ export const BilanDrainageLymphatique = forwardRef<
   const [mode, setMode] = useState<BilanMode>(
     (initialData?._mode as BilanMode | undefined) ?? 'noyau'
   )
-  const coreMode = mode === 'noyau'
   const [vocalReport, setVocalReport] = useState<NarrativeReport | null>(
     (initialData?.narrativeReport as NarrativeReport) ?? null,
   )
@@ -86,13 +64,13 @@ export const BilanDrainageLymphatique = forwardRef<
   })
 
   // ─── Sections collapsibles ────────────────────────────────────────────────
-  const [open, setOpen] = useState<Record<SectionId, boolean>>({
+  const [open, setOpen] = useState<Record<string, boolean>>({
     infosGenerales: true,
     type: true, contreIndications: false, anamnese: false, examen: false,
     mesures: false, stade: false, icf: false, dx: false, plan: false,
     psfs: false, contrat: false, conseils: false,
   })
-  const toggle = (id: SectionId) => setOpen(p => ({ ...p, [id]: !p[id] }))
+  const toggle = (id: string) => setOpen(p => ({ ...p, [id]: !p[id] }))
 
   const blockingCI = hasBlockingCI(data.contreIndications)
 
@@ -115,27 +93,27 @@ export const BilanDrainageLymphatique = forwardRef<
     setData(prev => ({ ...prev, plan: { ...prev.plan, ...p } }))
 
   // ─── Sections ─── Le noyau couvre l'essentiel EBP ; ICF + dx élargi en complet ─
-  const allSections: SectionDef[] = useMemo(() => ([
-    { id: 'infosGenerales',    title: '0. Infos générales',                   color: '#1A1A1A', priority: 'noyau' },
-    { id: 'type',              title: '1. Type d\'œdème, côté & topographie', color: '#7c3aed', priority: 'noyau' },
+  const allSections: BilanSection[] = useMemo(() => ([
+    { id: 'infosGenerales',    title: '0. Infos générales',                   color: 'var(--text-main)', priority: 'noyau' },
+    { id: 'type',              title: '1. Type d\'œdème, côté & topographie', color: 'var(--seance)', priority: 'noyau' },
     { id: 'contreIndications', title: blockingCI
         ? '2. Contre-indications — ALERTE'
         : '2. Contre-indications & encadrement médical',
-      color: blockingCI ? '#dc2626' : '#1A1A1A',
-      priority: 'noyau' },
-    { id: 'anamnese',          title: '3. Anamnèse',                          color: '#1A1A1A', priority: 'noyau' },
-    { id: 'examen',            title: '4. Examen clinique',                   color: '#1A1A1A', priority: 'noyau' },
-    { id: 'mesures',           title: '5. Mesures (Kuhnke, IMC, bio-impédance)', color: '#1A1A1A', priority: 'noyau' },
-    { id: 'stade',             title: '6. Stade & classification',            color: '#1A1A1A', priority: 'noyau' },
-    { id: 'icf',               title: '7. Fonction & participation (ICF)',    color: '#1A1A1A', priority: 'approfondissement' },
-    { id: 'dx',                title: '8. Diagnostic différentiel',           color: '#1A1A1A', priority: 'approfondissement' },
-    { id: 'plan',              title: '9. Plan de traitement (CDT)',          color: '#059669', priority: 'noyau' },
-    { id: 'psfs',              title: '10. PSFS — objectifs fonctionnels',    color: '#059669', priority: 'noyau' },
-    { id: 'contrat',           title: '11. Contrat kiné & engagement',        color: '#059669', priority: 'noyau' },
-    { id: 'conseils',          title: '12. Conseils & recommandations',       color: '#059669', priority: 'noyau' },
+      color: blockingCI ? 'var(--danger)' : 'var(--text-main)',
+      priority: 'noyau', locked: true },
+    { id: 'anamnese',          title: '3. Anamnèse',                          color: 'var(--text-main)', priority: 'noyau' },
+    { id: 'examen',            title: '4. Examen clinique',                   color: 'var(--text-main)', priority: 'noyau' },
+    { id: 'mesures',           title: '5. Mesures (Kuhnke, IMC, bio-impédance)', color: 'var(--text-main)', priority: 'noyau' },
+    { id: 'stade',             title: '6. Stade & classification',            color: 'var(--text-main)', priority: 'noyau' },
+    { id: 'icf',               title: '7. Fonction & participation (ICF)',    color: 'var(--text-main)', priority: 'approfondissement' },
+    { id: 'dx',                title: '8. Diagnostic différentiel',           color: 'var(--text-main)', priority: 'approfondissement' },
+    { id: 'plan',              title: '9. Plan de traitement (CDT)',          color: 'var(--success)', priority: 'noyau' },
+    { id: 'psfs',              title: '10. PSFS — objectifs fonctionnels',    color: 'var(--success)', priority: 'noyau' },
+    { id: 'contrat',           title: '11. Contrat kiné & engagement',        color: 'var(--success)', priority: 'noyau' },
+    { id: 'conseils',          title: '12. Conseils & recommandations',       color: 'var(--success)', priority: 'noyau' },
   ]), [blockingCI])
 
-  const sections = coreMode ? allSections.filter(s => s.priority === 'noyau') : allSections
+  const layout = useBilanLayout('drainage-lymphatique', allSections, mode)
 
   // ─── Imperative API ───────────────────────────────────────────────────────
   useImperativeHandle(ref, () => ({
@@ -144,7 +122,7 @@ export const BilanDrainageLymphatique = forwardRef<
       psfs,
       contrat,
       conseils: { recos: conseils },
-      _mode: mode,
+      _mode: layout.savedMode,
       narrativeReport: vocalReport,
     }),
     setData: (raw: Record<string, unknown>) => {
@@ -190,10 +168,10 @@ export const BilanDrainageLymphatique = forwardRef<
 
   return (
     <div>
-      <BilanModeToggle mode={mode} onChange={setMode} />
+      <ModeTabs vocal={mode === 'vocal'} onChange={v => setMode(v ? 'vocal' : 'noyau')} />
 
       {mode === 'vocal' && (
-        <BilanVocalMode zone="Drainage Lymphatique" patientKey={patientKey} initialReport={vocalReport} onChange={setVocalReport} />
+        <BilanVocalMode zone="Drainage Lymphatique" patientKey={patientKey} guide={voiceGuide('bilan', 'drainage-lymphatique')} initialReport={vocalReport} onChange={setVocalReport} />
       )}
 
       {mode !== 'vocal' && (
@@ -202,14 +180,14 @@ export const BilanDrainageLymphatique = forwardRef<
           <div style={{
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
             padding: '10px 14px', borderRadius: 10, marginBottom: 12,
-            background: blockingCI ? '#fef2f2' : 'rgba(124,58,237,0.06)',
-            border: `1px solid ${blockingCI ? '#fecaca' : 'rgba(124,58,237,0.18)'}`,
-            color: blockingCI ? '#991b1b' : '#5b21b6',
-            fontSize: '0.78rem',
+            background: blockingCI ? 'var(--danger-soft)' : 'rgba(124,58,237,0.06)',
+            border: `1px solid ${blockingCI ? 'var(--danger-border)' : 'rgba(124,58,237,0.18)'}`,
+            color: blockingCI ? 'var(--danger)' : 'var(--seance)',
+            fontSize: '0.925rem',
           }}>
             <span style={{ fontWeight: 600 }}>{synthese}</span>
             {blockingCI && (
-              <span style={{ fontWeight: 700, fontSize: '0.74rem' }}>
+              <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>
                 CI absolue détectée — décision médicale requise
               </span>
             )}
@@ -223,16 +201,16 @@ export const BilanDrainageLymphatique = forwardRef<
             }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
                 <div>
-                  <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                  <div style={{ fontSize: '0.975rem', fontWeight: 700, color: 'var(--text-main)' }}>
                     Démarrer depuis un modèle clinique
                   </div>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                  <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
                     Pré-remplit le type d'œdème, l'anamnèse-cadre, les régions probables et le plan CDT par défaut. Vous validez et complétez.
                   </div>
                 </div>
                 <button type="button" onClick={() => setPresetsOpen(o => !o)}
                   style={{
-                    padding: '7px 16px', borderRadius: 8, fontSize: '0.78rem', fontWeight: 700,
+                    padding: '7px 16px', borderRadius: 8, fontSize: '0.925rem', fontWeight: 700,
                     background: 'var(--primary)', color: '#fff', border: 'none', cursor: 'pointer',
                   }}>
                   {presetsOpen ? 'Fermer' : 'Choisir un modèle'}
@@ -247,10 +225,10 @@ export const BilanDrainageLymphatique = forwardRef<
                         background: 'var(--input-bg)', border: '1px solid var(--border-color)',
                         cursor: 'pointer',
                       }}>
-                      <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--primary-dark)', marginBottom: 4 }}>
+                      <div style={{ fontSize: '0.975rem', fontWeight: 700, color: 'var(--primary-dark)', marginBottom: 4 }}>
                         {p.label}
                       </div>
-                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', lineHeight: 1.35 }}>
+                      <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', lineHeight: 1.35 }}>
                         {p.description}
                       </div>
                     </button>
@@ -260,17 +238,17 @@ export const BilanDrainageLymphatique = forwardRef<
             </div>
           )}
 
-          {sections.map(sec => (
+          {layout.sections.map(sec => {
+            return (
             <div key={sec.id} style={{ marginBottom: 4 }}>
               <SectionHeader
                 title={sec.title}
                 open={!!open[sec.id]}
                 onToggle={() => toggle(sec.id)}
                 color={sec.color}
-                badge={sec.priority === 'approfondissement' ? 'approfondissement' : undefined}
               />
               {open[sec.id] && (
-                <div style={{ paddingTop: 12, paddingBottom: 8 }}>
+                <SectionBody section={sec} layout={layout}>
                   {sec.id === 'infosGenerales' && <InfosGeneralesSection />}
                   {sec.id === 'type' && (
                     <StepTypeSelection
@@ -334,7 +312,7 @@ export const BilanDrainageLymphatique = forwardRef<
                       <ConseilsSection value={conseils} onChange={setConseils} />
                       <div style={{ marginTop: 12, padding: '10px 12px', borderRadius: 8, background: 'var(--input-bg)', border: '1px dashed var(--border-color)' }}>
                         <p style={{ ...sectionTitleStyle, marginBottom: 6 }}>Notes libres complémentaires</p>
-                        <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '0 0 6px' }}>
+                        <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: '0 0 6px' }}>
                           Tout élément de contexte non couvert par les sections précédentes (parcours coordonné, observance pressentie, accès aux soins…)
                         </p>
                         <DictableTextarea
@@ -355,10 +333,12 @@ export const BilanDrainageLymphatique = forwardRef<
                       </div>
                     </>
                   )}
-                </div>
+                </SectionBody>
               )}
             </div>
-          ))}
+            )
+          })}
+          <SectionChooser layout={layout} />
         </>
       )}
     </div>

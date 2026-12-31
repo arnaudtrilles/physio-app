@@ -7,8 +7,8 @@ const THEME_KEY = 'physio_theme'
 const DEFAULT_THEME: Theme = 'soft'
 
 const THEME_BG: Record<Theme, string> = {
-  soft: '#EDE8DC',
-  medical: '#f1f5f9',
+  soft: '#f5f4ef',
+  medical: '#f3f5f9',
 }
 
 function paintChrome(theme: Theme) {

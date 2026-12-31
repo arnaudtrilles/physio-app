@@ -263,7 +263,7 @@ export function AuthScreen() {
                   style={inputStyle}
                   onFocus={e => {
                     e.currentTarget.style.borderColor = colors.primary
-                    e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}22`
+                    e.currentTarget.style.boxShadow = `0 0 0 3px color-mix(in srgb, ${colors.primary} 13%, transparent)`
                   }}
                   onBlur={e => {
                     e.currentTarget.style.borderColor = colors.borderSoft
@@ -282,7 +282,7 @@ export function AuthScreen() {
                   style={inputStyle}
                   onFocus={e => {
                     e.currentTarget.style.borderColor = colors.primary
-                    e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}22`
+                    e.currentTarget.style.boxShadow = `0 0 0 3px color-mix(in srgb, ${colors.primary} 13%, transparent)`
                   }}
                   onBlur={e => {
                     e.currentTarget.style.borderColor = colors.borderSoft
@@ -304,7 +304,7 @@ export function AuthScreen() {
               style={inputStyle}
               onFocus={e => {
                 e.currentTarget.style.borderColor = colors.primary
-                e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}22`
+                e.currentTarget.style.boxShadow = `0 0 0 3px color-mix(in srgb, ${colors.primary} 13%, transparent)`
               }}
               onBlur={e => {
                 e.currentTarget.style.borderColor = colors.borderSoft
@@ -336,7 +336,7 @@ export function AuthScreen() {
               style={inputStyle}
               onFocus={e => {
                 e.currentTarget.style.borderColor = colors.primary
-                e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}22`
+                e.currentTarget.style.boxShadow = `0 0 0 3px color-mix(in srgb, ${colors.primary} 13%, transparent)`
               }}
               onBlur={e => {
                 e.currentTarget.style.borderColor = colors.borderSoft
@@ -363,7 +363,7 @@ export function AuthScreen() {
                 style={inputStyle}
                 onFocus={e => {
                   e.currentTarget.style.borderColor = colors.primary
-                  e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}22`
+                  e.currentTarget.style.boxShadow = `0 0 0 3px color-mix(in srgb, ${colors.primary} 13%, transparent)`
                 }}
                 onBlur={e => {
                   e.currentTarget.style.borderColor = colors.borderSoft

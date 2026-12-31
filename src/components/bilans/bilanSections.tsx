@@ -6,19 +6,19 @@ import { DictableInput, DictableTextarea } from '../VoiceMic'
 
 // ─── Common styles ─────────────────────────────────────────────────────────
 export const inputStyle: React.CSSProperties = {
-  width: '100%', padding: '0.65rem 0.9rem', fontSize: '0.92rem',
+  width: '100%', padding: '0.65rem 0.9rem', fontSize: '1rem',
   color: 'var(--text-main)', background: 'var(--input-bg)',
   border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)', marginBottom: 8,
 }
 export const lblStyle: React.CSSProperties = {
-  fontSize: '0.82rem', color: '#2A2A2A', fontWeight: 600, display: 'block', marginBottom: 4,
+  fontSize: '0.975rem', color: 'var(--text-main)', fontWeight: 600, display: 'block', marginBottom: 4,
 }
 export const sectionTitleStyle: React.CSSProperties = {
-  fontSize: '0.75rem', fontWeight: 700, color: '#2A2A2A',
-  textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8,
+  fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-main)',
+  marginBottom: 8,
 }
 export const subTitleStyle: React.CSSProperties = {
-  fontSize: '0.82rem', fontWeight: 600, color: '#1A1A1A',
+  fontSize: '0.975rem', fontWeight: 600, color: 'var(--text-main)',
   display: 'block', margin: '12px 0 6px',
 }
 
@@ -103,11 +103,11 @@ export function DouleurSection({ state, onChange, options, coreMode }: {
             <path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z" />
             <circle cx="12" cy="9" r="2.5" />
           </svg>
-          <span style={{ flex: 1, fontSize: '0.82rem', fontWeight: 700, color: 'var(--primary-dark)' }}>
+          <span style={{ flex: 1, fontSize: '0.975rem', fontWeight: 700, color: 'var(--primary-dark)' }}>
             Schéma corporel
           </span>
           {state.bodyChart && (
-            <span style={{ fontSize: '0.62rem', fontWeight: 700, background: 'var(--primary)', color: '#fff', padding: '2px 8px', borderRadius: 999, textTransform: 'uppercase', letterSpacing: '0.03em' }}>Rempli</span>
+            <span style={{ fontSize: '0.875rem', fontWeight: 700, background: 'var(--primary)', color: '#fff', padding: '2px 8px', borderRadius: 999, letterSpacing: '0.03em' }}>Rempli</span>
           )}
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--text-muted)', transform: bodyChartOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} aria-hidden="true">
             <polyline points="6 9 12 15 18 9" />
@@ -127,7 +127,7 @@ export function DouleurSection({ state, onChange, options, coreMode }: {
         </div>
       ))}
       <div style={{ marginBottom: 12, padding: '10px 12px', background: 'var(--secondary)', borderRadius: 10, border: '1px solid var(--border-color)' }}>
-        <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>EVA (0-10)</div>
+        <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: 8 }}>EVA (0-10)</div>
         <EVASlider label="EVA Max" value={state.evnPire} onChange={v => onChange({ evnPire: v })} compact />
         <div style={{ height: 8 }} />
         <EVASlider label="EVA Min" value={state.evnMieux} onChange={v => onChange({ evnMieux: v })} compact />
@@ -399,7 +399,7 @@ export function YellowFlagsSection({ state, onChange, coreMode }: {
   if (coreMode) {
     return (
       <>
-        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: 10, fontStyle: 'italic' }}>
+        <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginBottom: 10, fontStyle: 'italic' }}>
           Dépistage rapide des prédicteurs majeurs de chronicisation.
         </div>
         {([
@@ -528,7 +528,7 @@ export function BlueBlackFlagsSection({ state, onChange, coreMode }: {
         <input type="range" min="0" max="100" value={state.stressNiveau}
           onChange={e => onChange({ stressNiveau: Number(e.target.value) })}
           style={{ width: '100%', accentColor: 'var(--primary)' }} />
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 4 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: 4 }}>
           <span>0</span><span>100</span>
         </div>
       </div>
@@ -613,24 +613,24 @@ export function PSFSCards({ items, onChange }: { items: PsfsItem[]; onChange: (i
   return (
     <>
       <div style={{ margin: '14px 0 8px', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-        <label style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--primary-dark)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+        <label style={{ fontSize: '0.975rem', fontWeight: 700, color: 'var(--primary-dark)' }}>
           Patient Specific Functional Scale
         </label>
-        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 500 }}>0 = incapable · 10 = niveau normal</span>
+        <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)', fontWeight: 500 }}>0 = incapable · 10 = niveau normal</span>
       </div>
       {items.map((item, i) => {
         const scoreNum = item.score === '' ? null : Math.max(0, Math.min(10, Number(item.score)))
-        const accent = scoreNum === null ? 'var(--text-muted)' : scoreNum >= 7 ? '#059669' : scoreNum >= 4 ? '#d97706' : '#dc2626'
+        const accent = scoreNum === null ? 'var(--text-muted)' : scoreNum >= 7 ? 'var(--success)' : scoreNum >= 4 ? 'var(--warning)' : 'var(--danger)'
         return (
           <div key={i} style={{ background: 'var(--input-bg)', borderRadius: 'var(--radius-xl)', padding: '0.9rem 1rem', marginBottom: 10, border: '1px solid var(--border-color)', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-              <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.06em', flexShrink: 0 }}>0{i + 1}</span>
+              <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-muted)', flexShrink: 0 }}>0{i + 1}</span>
               <input value={item.label} onChange={e => update(i, { label: e.target.value })}
                 placeholder={`Activité ${i + 1} — ex: monter les escaliers, courir 10 min…`}
-                style={{ flex: 1, border: 'none', background: 'transparent', fontSize: '0.88rem', fontWeight: 500, color: 'var(--text-main)', outline: 'none', padding: 0, borderRadius: 0 }} />
+                style={{ flex: 1, border: 'none', background: 'transparent', fontSize: '1rem', fontWeight: 500, color: 'var(--text-main)', outline: 'none', padding: 0, borderRadius: 0 }} />
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 1, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
                 <span style={{ fontSize: '0.95rem', fontWeight: 600, color: accent, lineHeight: 1, minWidth: 18, textAlign: 'right' }}>{scoreNum ?? '—'}</span>
-                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 400 }}>/10</span>
+                <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)', fontWeight: 400 }}>/10</span>
               </div>
             </div>
             <input type="range" min={0} max={10} step={1} value={scoreNum ?? 0}
@@ -640,7 +640,7 @@ export function PSFSCards({ items, onChange }: { items: PsfsItem[]; onChange: (i
             <DictableTextarea value={item.notes} onChange={e => update(i, { notes: e.target.value })}
               placeholder="Notes (contexte, évolution, conditions…)"
               rows={1}
-              textareaStyle={{ width: '100%', marginTop: 8, padding: '0.4rem 0.6rem', fontSize: '0.78rem', color: 'var(--text-main)', background: 'transparent', border: 'none', borderTop: '1px solid var(--border-color)', borderRadius: 0, resize: 'vertical', boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none' }} />
+              textareaStyle={{ width: '100%', marginTop: 8, padding: '0.4rem 0.6rem', fontSize: '0.925rem', color: 'var(--text-main)', background: 'transparent', border: 'none', borderTop: '1px solid var(--border-color)', borderRadius: 0, resize: 'vertical', boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none' }} />
           </div>
         )
       })}
@@ -665,11 +665,11 @@ export function MobiliteRachisTable({ rows, state, onChange }: {
   const PERTE = ['Maj', 'Mod', 'Min', 'Nulle']
   return (
     <div style={{ overflowX: 'auto', marginBottom: 10 }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.925rem' }}>
         <thead>
           <tr style={{ background: 'var(--secondary)' }}>
             {['Mouvement', "Perte d'amplitude", 'Symptômes'].map(h => (
-              <th key={h} style={{ padding: '6px 8px', textAlign: 'left', fontWeight: 600, color: 'var(--text-muted)', fontSize: '0.72rem', borderBottom: '1px solid var(--border-color)', whiteSpace: 'nowrap' }}>{h}</th>
+              <th key={h} style={{ padding: '6px 8px', textAlign: 'left', fontWeight: 600, color: 'var(--text-muted)', fontSize: '0.9rem', borderBottom: '1px solid var(--border-color)', whiteSpace: 'nowrap' }}>{h}</th>
             ))}
           </tr>
         </thead>
@@ -678,19 +678,19 @@ export function MobiliteRachisTable({ rows, state, onChange }: {
             const r = state[k] ?? { perte: '', symptomes: '' }
             return (
               <tr key={k}>
-                <td style={{ padding: '5px 8px', fontSize: '0.78rem', color: 'var(--text-main)', whiteSpace: 'nowrap' }}>{lbl}</td>
+                <td style={{ padding: '5px 8px', fontSize: '0.925rem', color: 'var(--text-main)', whiteSpace: 'nowrap' }}>{lbl}</td>
                 <td style={{ padding: '3px 4px' }}>
                   <div style={{ display: 'flex', gap: 3 }}>
                     {PERTE.map(p => (
                       <button key={p} className={`choix-btn${r.perte === p ? ' active' : ''}`}
-                        style={{ fontSize: '0.7rem', padding: '2px 6px', minHeight: 'auto' }}
+                        style={{ fontSize: '0.9rem', padding: '2px 6px', minHeight: 'auto' }}
                         onClick={() => onChange(k, { perte: r.perte === p ? '' : p })}>{p}</button>
                     ))}
                   </div>
                 </td>
                 <td style={{ padding: '3px 4px' }}>
                   <input value={r.symptomes} onChange={e => onChange(k, { symptomes: e.target.value })}
-                    placeholder="—" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', fontSize: '0.78rem', color: 'var(--text-main)', padding: '2px 4px', outline: 'none' }} />
+                    placeholder="—" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', fontSize: '0.925rem', color: 'var(--text-main)', padding: '2px 4px', outline: 'none' }} />
                 </td>
               </tr>
             )
@@ -716,15 +716,15 @@ export function MvtsRepetesTable({ rows, onChange }: {
   }
   const addRow = () => onChange([...rows, { mouvement: '', avant: '', apres: '' }])
   const delRow = (i: number) => onChange(rows.filter((_, idx) => idx !== i))
-  const cellStyle: React.CSSProperties = { width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', fontSize: '0.78rem', color: 'var(--text-main)', padding: '4px 4px', outline: 'none' }
+  const cellStyle: React.CSSProperties = { width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', fontSize: '0.925rem', color: 'var(--text-main)', padding: '4px 4px', outline: 'none' }
   return (
     <div style={{ marginBottom: 10 }}>
       <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.925rem' }}>
           <thead>
             <tr style={{ background: 'var(--secondary)' }}>
               {['Mouvement répété', 'Marqueurs AVANT', 'APRÈS procédure', ''].map(h => (
-                <th key={h} style={{ padding: '6px 8px', textAlign: 'left', fontWeight: 600, color: 'var(--text-muted)', fontSize: '0.72rem', borderBottom: '1px solid var(--border-color)', whiteSpace: 'nowrap' }}>{h}</th>
+                <th key={h} style={{ padding: '6px 8px', textAlign: 'left', fontWeight: 600, color: 'var(--text-muted)', fontSize: '0.9rem', borderBottom: '1px solid var(--border-color)', whiteSpace: 'nowrap' }}>{h}</th>
               ))}
             </tr>
           </thead>
@@ -750,7 +750,7 @@ export function MvtsRepetesTable({ rows, onChange }: {
           </tbody>
         </table>
       </div>
-      <button onClick={addRow} style={{ marginTop: 8, fontSize: '0.75rem', fontWeight: 600, color: 'var(--primary)', background: 'var(--surface)', border: '1.5px solid var(--border-color)', borderRadius: 10, padding: '0.45rem 0.85rem', cursor: 'pointer', boxShadow: '0 1px 4px rgba(0,0,0,0.06)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>+ Ajouter une ligne</button>
+      <button onClick={addRow} style={{ marginTop: 8, fontSize: '0.9rem', fontWeight: 600, color: 'var(--primary)', background: 'var(--surface)', border: '1.5px solid var(--border-color)', borderRadius: 10, padding: '0.45rem 0.85rem', cursor: 'pointer', boxShadow: '0 1px 4px rgba(0,0,0,0.06)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>+ Ajouter une ligne</button>
     </div>
   )
 }

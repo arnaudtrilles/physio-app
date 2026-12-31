@@ -1,3 +1,4 @@
+import { BottomSheet } from '../../design/sheets'
 export function ZoneIcon({ zone, size = 22, color = 'currentColor' }: { zone: string; size?: number; color?: string }) {
   const s = { width: size, height: size, fill: 'none', stroke: color, strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
   switch (zone) {
@@ -45,9 +46,6 @@ export const ZONE_PICKER_ITEMS: Array<{ zone: string; label: string }> = [
 
 interface ZonePickerSheetProps {
   title: string
-  accent: string
-  accentBg: string
-  accentBorder: string
   selectedZone?: string | null
   onSelect: (zone: string) => void
   onClose: () => void
@@ -55,56 +53,15 @@ interface ZonePickerSheetProps {
 
 export function ZonePickerSheet({ title, selectedZone, onSelect, onClose }: ZonePickerSheetProps) {
   return (
-    <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.5)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 2000 }} onClick={onClose}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--base-bg)', borderRadius: '24px 24px 0 0', width: '100%', maxWidth: 430, boxShadow: '0 -8px 40px rgba(0,0,0,0.15)', padding: '0.5rem 1.1rem 2rem', maxHeight: '85vh', overflow: 'auto', animation: 'slideUp 0.32s cubic-bezier(0.32, 0.72, 0, 1)' }}>
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 14 }}>
-          <div style={{ width: 40, height: 4, borderRadius: 2, background: 'var(--border-color)' }} />
-        </div>
-        <div style={{ marginBottom: '1.1rem' }}>
-          <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: 'var(--primary-dark)', letterSpacing: '-0.01em' }}>{title}</h3>
-          <p style={{ margin: '2px 0 0', fontSize: '0.75rem', color: 'var(--text-muted)' }}>Choisissez la zone anatomique du bilan</p>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {ZONE_PICKER_ITEMS.map(({ zone, label }) => {
-            const active = selectedZone === zone
-            return (
-              <button
-                key={zone}
-                onClick={() => onSelect(zone)}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 14,
-                  padding: '0.85rem 1rem',
-                  borderRadius: 14,
-                  border: active ? '2px solid var(--primary)' : '1.5px solid transparent',
-                  background: active ? 'var(--info-soft)' : 'var(--input-bg)',
-                  color: active ? 'var(--primary-dark)' : 'var(--text-main)',
-                  fontWeight: active ? 600 : 500,
-                  fontSize: '0.88rem',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  transition: 'all 0.18s ease',
-                  boxShadow: active ? '0 2px 10px rgba(45,90,75,0.12)' : '0 1px 3px rgba(0,0,0,0.04)',
-                }}
-              >
-                <div style={{
-                  width: 42, height: 42, borderRadius: 12, flexShrink: 0,
-                  background: active ? 'var(--primary)' : 'var(--secondary)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  transition: 'all 0.18s',
-                }}>
-                  <ZoneIcon zone={zone} size={22} color={active ? 'white' : 'var(--primary)'} />
-                </div>
-                <span style={{ flex: 1 }}>{label}</span>
-                {active && (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="20 6 9 17 4 12"/>
-                  </svg>
-                )}
-              </button>
-            )
-          })}
-        </div>
+    <BottomSheet open onClose={onClose} title={title} maxHeight="88dvh">
+      <div className="zone-grid">
+        {ZONE_PICKER_ITEMS.map(({ zone, label }) => (
+          <button key={zone} type="button" aria-pressed={selectedZone === zone} onClick={() => onSelect(zone)}>
+            <ZoneIcon zone={zone} size={28} />
+            {label}
+          </button>
+        ))}
       </div>
-    </div>
+    </BottomSheet>
   )
 }

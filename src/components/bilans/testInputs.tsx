@@ -41,10 +41,10 @@ function InitialBadge({ previousValue }: { previousValue?: string }) {
   const isPos = hasStatus ? parsed.status === '+' : legacy && parsed.details === 'positif'
   const isNeg = hasStatus ? parsed.status === '-' : legacy && parsed.details === 'negatif'
   const labelStatus = isPos ? 'positif' : isNeg ? 'négatif' : null
-  const color = isPos ? '#991b1b' : isNeg ? '#166534' : 'var(--text-muted)'
+  const color = isPos ? 'var(--danger)' : isNeg ? 'var(--success)' : 'var(--text-muted)'
   const trailing = legacy ? '' : (parsed.details ? ` — ${parsed.details}` : '')
   return (
-    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: -2, marginBottom: 6, lineHeight: 1.3 }}>
+    <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: -2, marginBottom: 6, lineHeight: 1.3 }}>
       <span style={{ fontWeight: 600 }}>Initial :</span>{' '}
       {labelStatus
         ? <span style={{ color, fontWeight: 700 }}>{labelStatus}</span>
@@ -87,11 +87,11 @@ export function TestResultInput({
             type="button"
             onClick={() => setStatus('+')}
             style={{
-              padding: '6px 14px', fontSize: '0.78rem', fontWeight: 700,
-              border: `1.5px solid ${parsed.status === '+' ? '#fca5a5' : 'var(--border-color)'}`,
+              padding: '6px 14px', fontSize: '0.925rem', fontWeight: 700,
+              border: `1.5px solid ${parsed.status === '+' ? 'var(--danger-border)' : 'var(--border-color)'}`,
               borderRadius: 10, cursor: 'pointer',
-              background: parsed.status === '+' ? '#fee2e2' : 'var(--input-bg)',
-              color: parsed.status === '+' ? '#991b1b' : 'var(--text-muted)',
+              background: parsed.status === '+' ? 'var(--danger-bg)' : 'var(--input-bg)',
+              color: parsed.status === '+' ? 'var(--danger)' : 'var(--text-muted)',
               minWidth: 44,
               boxShadow: parsed.status === '+' ? '0 2px 6px rgba(153,27,27,0.15)' : '0 1px 3px rgba(0,0,0,0.06)',
               transition: 'all 0.15s',
@@ -101,11 +101,11 @@ export function TestResultInput({
             type="button"
             onClick={() => setStatus('-')}
             style={{
-              padding: '6px 14px', fontSize: '0.78rem', fontWeight: 700,
-              border: `1.5px solid ${parsed.status === '-' ? '#86efac' : 'var(--border-color)'}`,
+              padding: '6px 14px', fontSize: '0.925rem', fontWeight: 700,
+              border: `1.5px solid ${parsed.status === '-' ? 'var(--success-border)' : 'var(--border-color)'}`,
               borderRadius: 10, cursor: 'pointer',
-              background: parsed.status === '-' ? '#dcfce7' : 'var(--input-bg)',
-              color: parsed.status === '-' ? '#166534' : 'var(--text-muted)',
+              background: parsed.status === '-' ? 'var(--success-bg)' : 'var(--input-bg)',
+              color: parsed.status === '-' ? 'var(--success)' : 'var(--text-muted)',
               minWidth: 44,
               boxShadow: parsed.status === '-' ? '0 2px 6px rgba(22,101,52,0.15)' : '0 1px 3px rgba(0,0,0,0.06)',
               transition: 'all 0.15s',
@@ -119,7 +119,7 @@ export function TestResultInput({
           placeholder={placeholder ?? 'Précisions (amplitude, reproduction, côté…)'}
           style={{
             flex: 1, minWidth: 140,
-            padding: '0.5rem 0.7rem', fontSize: '0.82rem', color: 'var(--text-main)',
+            padding: '0.5rem 0.7rem', fontSize: '0.975rem', color: 'var(--text-main)',
             background: 'var(--input-bg)', border: '1px solid var(--border-color)',
             borderRadius: 'var(--radius-xl)', boxSizing: 'border-box',
           }}
@@ -176,7 +176,7 @@ function ClusterInitialBadge({ previousValue }: { previousValue?: string }) {
   const evaluated = positives + negatives
   if (evaluated === 0 && !prev.notes) {
     return (
-      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: -2, marginBottom: 6, lineHeight: 1.3 }}>
+      <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: -2, marginBottom: 6, lineHeight: 1.3 }}>
         <span style={{ fontWeight: 600 }}>Initial :</span> —
       </div>
     )
@@ -185,9 +185,9 @@ function ClusterInitialBadge({ previousValue }: { previousValue?: string }) {
   const isPositive = positives >= 3
   const isInflammatory = positives === 5
   const tag = isInflammatory ? `POSITIF (5/5)` : isPositive ? `POSITIF (${positives}/5)` : allEvaluated ? `NÉGATIF (${positives}/5)` : `${positives}/5`
-  const color = isInflammatory ? '#991b1b' : isPositive ? '#92400e' : allEvaluated ? '#166534' : 'var(--text-muted)'
+  const color = isInflammatory ? 'var(--danger)' : isPositive ? 'var(--warning)' : allEvaluated ? 'var(--success)' : 'var(--text-muted)'
   return (
-    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: -2, marginBottom: 6, lineHeight: 1.3 }}>
+    <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: -2, marginBottom: 6, lineHeight: 1.3 }}>
       <span style={{ fontWeight: 600 }}>Initial :</span>{' '}
       <span style={{ color, fontWeight: 700 }}>{tag}</span>
       {prev.notes && <span> — {prev.notes}</span>}
@@ -214,9 +214,9 @@ export function ClusterLaslettInput({ value, onChange, previousValue }: { value:
   const isPositive = positives >= 3
   const isInflammatory = positives === 5
 
-  const resultColor = isInflammatory ? '#991b1b' : isPositive ? '#92400e' : allEvaluated ? '#166534' : 'var(--text-muted)'
-  const resultBg    = isInflammatory ? '#fef2f2' : isPositive ? '#fef3c7' : allEvaluated ? '#dcfce7' : 'var(--secondary)'
-  const resultBorder = isInflammatory ? '#fca5a5' : isPositive ? '#fcd34d' : allEvaluated ? '#86efac' : 'var(--border-color)'
+  const resultColor = isInflammatory ? 'var(--danger)' : isPositive ? 'var(--warning)' : allEvaluated ? 'var(--success)' : 'var(--text-muted)'
+  const resultBg    = isInflammatory ? 'var(--danger-soft)' : isPositive ? 'var(--warning-bg)' : allEvaluated ? 'var(--success-bg)' : 'var(--secondary)'
+  const resultBorder = isInflammatory ? 'var(--danger-border)' : isPositive ? 'var(--warning-border)' : allEvaluated ? 'var(--success-border)' : 'var(--border-color)'
 
   return (
     <div style={{ marginBottom: 12 }}>
@@ -229,18 +229,18 @@ export function ClusterLaslettInput({ value, onChange, previousValue }: { value:
         {LASLETT_SUBTESTS.map(st => {
           const v = state.subtests[st.key] ?? ''
           return (
-            <div key={st.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-main)', flex: 1 }}>{st.label}</span>
+            <div key={st.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '6px 0', borderBottom: '1px solid var(--surface-muted)' }}>
+              <span style={{ fontSize: '0.975rem', color: 'var(--text-main)', flex: 1 }}>{st.label}</span>
               <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
                 <button
                   type="button"
                   onClick={() => setSub(st.key, '+')}
                   style={{
-                    padding: '4px 12px', fontSize: '0.75rem', fontWeight: 700,
-                    border: `1.5px solid ${v === '+' ? '#fca5a5' : 'var(--border-color)'}`,
+                    padding: '4px 12px', fontSize: '0.9rem', fontWeight: 700,
+                    border: `1.5px solid ${v === '+' ? 'var(--danger-border)' : 'var(--border-color)'}`,
                     borderRadius: 8, cursor: 'pointer',
-                    background: v === '+' ? '#fee2e2' : 'var(--input-bg)',
-                    color: v === '+' ? '#991b1b' : 'var(--text-muted)',
+                    background: v === '+' ? 'var(--danger-bg)' : 'var(--input-bg)',
+                    color: v === '+' ? 'var(--danger)' : 'var(--text-muted)',
                     minWidth: 36,
                     boxShadow: v === '+' ? '0 1px 4px rgba(153,27,27,0.12)' : '0 1px 2px rgba(0,0,0,0.05)',
                   }}
@@ -249,11 +249,11 @@ export function ClusterLaslettInput({ value, onChange, previousValue }: { value:
                   type="button"
                   onClick={() => setSub(st.key, '-')}
                   style={{
-                    padding: '4px 12px', fontSize: '0.75rem', fontWeight: 700,
-                    border: `1.5px solid ${v === '-' ? '#86efac' : 'var(--border-color)'}`,
+                    padding: '4px 12px', fontSize: '0.9rem', fontWeight: 700,
+                    border: `1.5px solid ${v === '-' ? 'var(--success-border)' : 'var(--border-color)'}`,
                     borderRadius: 8, cursor: 'pointer',
-                    background: v === '-' ? '#dcfce7' : 'var(--input-bg)',
-                    color: v === '-' ? '#166534' : 'var(--text-muted)',
+                    background: v === '-' ? 'var(--success-bg)' : 'var(--input-bg)',
+                    color: v === '-' ? 'var(--success)' : 'var(--text-muted)',
                     minWidth: 36,
                     boxShadow: v === '-' ? '0 1px 4px rgba(22,101,52,0.12)' : '0 1px 2px rgba(0,0,0,0.05)',
                   }}
@@ -268,14 +268,14 @@ export function ClusterLaslettInput({ value, onChange, previousValue }: { value:
           background: resultBg, border: `1px solid ${resultBorder}`,
         }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: resultColor }}>
+            <span style={{ fontSize: '0.925rem', fontWeight: 700, color: resultColor }}>
               {positives}/5 sous-tests positifs
             </span>
-            <span style={{ fontSize: '0.7rem', fontWeight: 700, color: resultColor, letterSpacing: '0.02em' }}>
+            <span style={{ fontSize: '0.9rem', fontWeight: 700, color: resultColor, letterSpacing: '0.02em' }}>
               {isInflammatory ? 'POSITIF (5/5)' : isPositive ? 'POSITIF' : allEvaluated ? 'NÉGATIF' : 'INCOMPLET'}
             </span>
           </div>
-          <div style={{ fontSize: '0.7rem', color: resultColor, marginTop: 3, lineHeight: 1.4 }}>
+          <div style={{ fontSize: '0.9rem', color: resultColor, marginTop: 3, lineHeight: 1.4 }}>
             {isInflammatory
               ? '⚠️ 5/5 positifs — suspecter une composante inflammatoire (spondylarthrite, sacro-iliite).'
               : isPositive
@@ -293,7 +293,7 @@ export function ClusterLaslettInput({ value, onChange, previousValue }: { value:
           placeholder="Notes (côté, reproduction précise…)"
           style={{
             marginTop: 8, width: '100%',
-            padding: '0.45rem 0.7rem', fontSize: '0.78rem', color: 'var(--text-main)',
+            padding: '0.45rem 0.7rem', fontSize: '0.925rem', color: 'var(--text-main)',
             background: 'var(--input-bg)', border: '1px solid var(--border-color)',
             borderRadius: 'var(--radius-xl)', boxSizing: 'border-box',
           }}

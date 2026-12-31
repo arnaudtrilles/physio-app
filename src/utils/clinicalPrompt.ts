@@ -1,3 +1,4 @@
+import { formatMeasures } from '../components/session/sessionModel'
 import type { AnalyseIAIntermediaire, EvolutionIA } from '../types'
 
 export interface TherapistProfile {
@@ -231,6 +232,7 @@ export interface EvolutionSeanceEntry {
     observance?: string
     evolution?: string
     noteSubjective?: string
+    mesures?: { nom: string; resultat: string }[]
     interventions?: string[]
     detailDosage?: string
     tolerance?: string
@@ -348,6 +350,7 @@ EVA : ${d.eva ?? 'N/R'} | Observance : ${d.observance ?? 'N/R'} | Tolérance : $
 Note subjective : ${scrub(d.noteSubjective ?? 'N/R')}
 Interventions : ${scrub(interventions)}
 Dosage : ${scrub(d.detailDosage ?? 'N/R')}
+Tests et mesures : ${scrub(formatMeasures(d.mesures) || 'N/R')}
 Prochaine étape : ${scrub(prochaines)}
 Plan : ${scrub(d.notePlan ?? 'N/R')}`
   }).join('\n\n')
@@ -537,6 +540,7 @@ export interface SeanceHistoryEntry {
   toleranceDetail?: string
   prochaineEtape: string[]
   noteSubjective?: string
+  mesures?: { nom: string; resultat: string }[]
   analyseIA?: { resume?: string; evolution?: string; focus?: string; conseil?: string } | null
   ficheExercice?: { markdown: string } | null
 }
@@ -570,6 +574,11 @@ export function buildIntermediairePrompt(
   const evn = (tc.evn                      as Record<string, unknown>) ?? {}
   const sv  = (tc.suivi                    as Record<string, unknown>) ?? {}
   const fl  = (tc.flags                    as Record<string, unknown>) ?? {}
+  const report = intermData.narrativeReport as { sections?: { titre: string; contenu: string }[] } | undefined
+  const dictatedSections = (report?.sections ?? []).filter(x => x.contenu?.trim() && !/^non renseigné/i.test(x.contenu.trim()))
+  const dictated = dictatedSections.length > 0
+    ? `\nBilan dicté (source principale, les champs « N/R » ci-dessous y sont souvent renseignés) :\n${dictatedSections.map(x => `[${x.titre}] ${scrub(x.contenu.trim())}`).join('\n')}\n`
+    : ''
   const syn = (intermData.synthese         as Record<string, unknown>) ?? {}
   const mod = (intermData.moduleSpecifique as Record<string, unknown>) ?? {}
   const sc  = (mod.scores                  as Record<string, unknown>) ?? {}
@@ -598,6 +607,7 @@ export function buildIntermediairePrompt(
       if (s.evolution) lines.push(`Évolution : ${scrub(s.evolution)}`)
       if (s.interventions?.length) lines.push(`Interventions : ${s.interventions.join(', ')}`)
       if (s.prochaineEtape?.length) lines.push(`Prochaines étapes : ${s.prochaineEtape.join(', ')}`)
+      if (formatMeasures(s.mesures)) lines.push(`Tests et mesures : ${scrub(formatMeasures(s.mesures))}`)
       if (s.noteSubjective) lines.push(`Ressenti patient : ${scrub(s.noteSubjective)}`)
       if (s.analyseIA?.resume) lines.push(`Analyse IA séance : ${scrub(s.analyseIA.resume)}`)
       if (s.analyseIA?.focus) lines.push(`Focus IA : ${scrub(s.analyseIA.focus)}`)
@@ -636,7 +646,7 @@ ZONE : ${zone} (type : ${bilanType})${antecedentsPEC}
 HISTORIQUE DES BILANS POUR CETTE ZONE :
 ${histStr}${seancesStr}${fichesStr}
 
-BILAN INTERMÉDIAIRE ACTUEL :
+BILAN INTERMÉDIAIRE ACTUEL :${dictated}
 - EVN actuelle — Pire : ${evn.pireActuel ?? 'N/R'} (Initial : ${evn.pireInitial ?? 'N/R'})
 - EVN actuelle — Mieux : ${evn.mieuxActuel ?? 'N/R'} (Initial : ${evn.mieuxInitial ?? 'N/R'})
 - EVN actuelle — Moy : ${evn.moyActuel ?? 'N/R'} (Initial : ${evn.moyInitial ?? 'N/R'})

@@ -66,7 +66,7 @@ export function SplashScreen({ onDone }: { onDone: () => void }) {
 
           {/* Tagline */}
           <div style={{
-            fontSize: 9, fontWeight: 500,
+            fontSize: 12.5, fontWeight: 500,
             color: 'rgba(255,255,255,0.38)',
             letterSpacing: 3.5, paddingTop: 3,
             fontFamily: 'Inter, sans-serif',

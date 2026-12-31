@@ -1,3 +1,8 @@
+import type { NarrativeReport } from '../../types'
+import { voiceGuide } from '../voice/voiceGuide'
+import { BilanVocalMode } from './BilanVocalMode'
+import { ModeTabs } from './shared'
+import { ZONE_NAMES } from '../../utils/patientOverview'
 import { useState, useImperativeHandle, forwardRef } from 'react'
 import { DictableInput, DictableTextarea } from '../VoiceMic'
 import type { BilanType } from '../../types'
@@ -13,7 +18,7 @@ export interface BilanIntermediaireHandle {
 function RadioGroup({ label, options, value, onChange }: { label: string; options: string[]; value: string; onChange: (v: string) => void }) {
   return (
     <div style={{ marginBottom: 10 }}>
-      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: 6 }}>{label}</div>
+      <div style={{ fontSize: '0.925rem', color: 'var(--text-muted)', marginBottom: 6 }}>{label}</div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         {options.map(o => (
           <button key={o} className={`choix-btn${value === o ? ' active' : ''}`} onClick={() => onChange(value === o ? '' : o)}>{o}</button>
@@ -24,13 +29,13 @@ function RadioGroup({ label, options, value, onChange }: { label: string; option
 }
 
 function ScoreRow({ label, actuel, initial, onActuel, onInitial }: { label: string; actuel: string; initial: string; onActuel: (v: string) => void; onInitial: (v: string) => void }) {
-  const inStyle: React.CSSProperties = { width: 70, textAlign: 'center', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', fontSize: '0.88rem', color: 'var(--text-main)', padding: '0.1rem 0.3rem', outline: 'none' }
+  const inStyle: React.CSSProperties = { width: 70, textAlign: 'center', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', fontSize: '1rem', color: 'var(--text-main)', padding: '0.1rem 0.3rem', outline: 'none' }
   return (
     <div className="oui-non-group">
-      <span className="oui-non-label" style={{ fontSize: '0.85rem' }}>{label}</span>
+      <span className="oui-non-label" style={{ fontSize: '0.975rem' }}>{label}</span>
       <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
         <input value={actuel} onChange={e => onActuel(e.target.value)} style={inStyle} placeholder="Actuel" />
-        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>/ Init :</span>
+        <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>/ Init :</span>
         <input value={initial} onChange={e => onInitial(e.target.value)} style={inStyle} placeholder="Init." />
       </div>
     </div>
@@ -43,14 +48,14 @@ function CompTable({ rows, data, onChange }: {
   data: Record<string, { initial: string; actuel: string; gain: string; sympt: string }>
   onChange: (row: string, field: string, v: string) => void
 }) {
-  const cellIn: React.CSSProperties = { width: '100%', border: 'none', background: 'transparent', fontSize: '0.78rem', color: 'var(--text-main)', padding: '2px 4px', outline: 'none', borderBottom: '1px solid var(--border-color)' }
+  const cellIn: React.CSSProperties = { width: '100%', border: 'none', background: 'transparent', fontSize: '0.925rem', color: 'var(--text-main)', padding: '2px 4px', outline: 'none', borderBottom: '1px solid var(--border-color)' }
   return (
     <div style={{ overflowX: 'auto', marginBottom: 8 }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.925rem' }}>
         <thead>
           <tr style={{ background: 'var(--secondary)' }}>
             {['Mouvement', 'Initiale (G/D)', 'Actuelle (G/D)', 'Gain', 'Symptômes'].map(h => (
-              <th key={h} style={{ padding: '6px 8px', textAlign: 'left', fontWeight: 600, color: 'var(--text-muted)', fontSize: '0.72rem', borderBottom: '1px solid var(--border-color)', whiteSpace: 'nowrap' }}>{h}</th>
+              <th key={h} style={{ padding: '6px 8px', textAlign: 'left', fontWeight: 600, color: 'var(--text-muted)', fontSize: '0.9rem', borderBottom: '1px solid var(--border-color)', whiteSpace: 'nowrap' }}>{h}</th>
             ))}
           </tr>
         </thead>
@@ -59,7 +64,7 @@ function CompTable({ rows, data, onChange }: {
             const r = data[row] ?? { initial: '', actuel: '', gain: '', sympt: '' }
             return (
               <tr key={row}>
-                <td style={{ padding: '5px 8px', fontWeight: 500, fontSize: '0.8rem', whiteSpace: 'nowrap', color: 'var(--text-main)' }}>{row}</td>
+                <td style={{ padding: '5px 8px', fontWeight: 500, fontSize: '0.975rem', whiteSpace: 'nowrap', color: 'var(--text-main)' }}>{row}</td>
                 <td style={{ padding: '3px 4px' }}><input value={r.initial} onChange={e => onChange(row, 'initial', e.target.value)} style={cellIn} placeholder="—" /></td>
                 <td style={{ padding: '3px 4px' }}><input value={r.actuel} onChange={e => onChange(row, 'actuel', e.target.value)} style={cellIn} placeholder="—" /></td>
                 <td style={{ padding: '3px 4px' }}><input value={r.gain} onChange={e => onChange(row, 'gain', e.target.value)} style={cellIn} placeholder="—" /></td>
@@ -77,8 +82,8 @@ function CompTable({ rows, data, onChange }: {
 
 export const BilanIntermediaire = forwardRef<
   BilanIntermediaireHandle,
-  { bilanType: BilanType; initialData?: Record<string, unknown> }
->(({ bilanType, initialData }, ref) => {
+  { patientKey: string; bilanType: BilanType; initialData?: Record<string, unknown> }
+>(({ patientKey, bilanType, initialData }, ref) => {
 
   const _tc  = (initialData?.troncCommun     as Record<string, unknown>) ?? {}
   const _evn = (_tc.evn                      as Record<string, unknown>) ?? {}
@@ -97,7 +102,7 @@ export const BilanIntermediaire = forwardRef<
   const toggle = (id: string) => setOpen(p => ({ ...p, [id]: !p[id] }))
 
   const inputStyle: React.CSSProperties = {
-    width: '100%', padding: '0.6rem 0.85rem', fontSize: '0.88rem',
+    width: '100%', padding: '0.6rem 0.85rem', fontSize: '1rem',
     color: 'var(--text-main)', background: 'var(--input-bg)',
     border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)', marginBottom: 8,
   }
@@ -269,8 +274,13 @@ export const BilanIntermediaire = forwardRef<
   const [exercices,     setExercices]     = useState((_syn.nouveauxExercices    as string) ?? '')
 
   // ── Expose ref ───────────────────────────────────────────────────────────
+  const [vocal, setVocal] = useState(initialData?._mode === 'vocal')
+  const [vocalReport, setVocalReport] = useState<NarrativeReport | null>((initialData?.narrativeReport as NarrativeReport | undefined) ?? null)
+
   useImperativeHandle(ref, () => ({
     getData: () => ({
+      _mode: vocal ? 'vocal' : 'complet',
+      narrativeReport: vocalReport,
       troncCommun: {
         prescripteur, nbSeances, localisation, evolutionGlobale,
         evn: { pireActuel: evnPireAct, pireInitial: evnPireInit, mieuxActuel: evnMieuxAct, mieuxInitial: evnMieuxInit, moyActuel: evnMoyAct, moyInitial: evnMoyInit },
@@ -376,20 +386,23 @@ export const BilanIntermediaire = forwardRef<
     'drainage-lymphatique': 'Drainage Lymphatique',
   }
 
-  const evnInStyle: React.CSSProperties = { width: '100%', padding: '0.5rem 0.7rem', fontSize: '0.88rem', color: 'var(--text-main)', background: 'var(--input-bg)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)', textAlign: 'center' }
-  const lblStyle: React.CSSProperties = { fontSize: '0.72rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }
+  const evnInStyle: React.CSSProperties = { width: '100%', padding: '0.5rem 0.7rem', fontSize: '1rem', color: 'var(--text-main)', background: 'var(--input-bg)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)', textAlign: 'center' }
+  const lblStyle: React.CSSProperties = { fontSize: '0.9rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }
 
   const sections = [
-    { id: 'infosGenerales',   title: 'Informations générales',          color: '#1A1A1A' },
-    { id: 'evolutionDouleur', title: 'Évolution de la douleur',         color: '#991b1b' },
-    { id: 'vigilanceFlags',   title: 'Vigilance & Drapeaux (Flags)',    color: '#d97706' },
-    { id: 'suiviTraitement',  title: 'Suivi du traitement et observance', color: '#7c3aed' },
-    { id: 'moduleSpecifique', title: `Module spécifique : ${sectionLabel[bilanType]}`, color: '#1A1A1A' },
-    { id: 'synthese',         title: 'Synthèse et objectifs',           color: '#059669' },
+    { id: 'infosGenerales',   title: 'Informations générales',          color: 'var(--text-main)' },
+    { id: 'evolutionDouleur', title: 'Évolution de la douleur',         color: 'var(--danger)' },
+    { id: 'vigilanceFlags',   title: 'Vigilance & Drapeaux (Flags)',    color: 'var(--warning)' },
+    { id: 'suiviTraitement',  title: 'Suivi du traitement et observance', color: 'var(--seance)' },
+    { id: 'moduleSpecifique', title: `Module spécifique : ${sectionLabel[bilanType]}`, color: 'var(--text-main)' },
+    { id: 'synthese',         title: 'Synthèse et objectifs',           color: 'var(--success)' },
   ]
 
   return (
     <div>
+      <ModeTabs vocal={vocal} onChange={setVocal} />
+      {vocal && <BilanVocalMode zone={`Bilan intermédiaire, ${ZONE_NAMES[bilanType]}`} patientKey={patientKey} guide={voiceGuide('intermediaire', bilanType)} initialReport={vocalReport} onChange={setVocalReport} />}
+      <div hidden={vocal}>
       {sections.map(sec => (
         <div key={sec.id} style={{ marginBottom: 4 }}>
           <SectionHeader title={sec.title} open={!!open[sec.id]} onToggle={() => toggle(sec.id)} color={sec.color} />
@@ -413,14 +426,14 @@ export const BilanIntermediaire = forwardRef<
                     options={['Idem', 'Modifiée', 'Étendue', 'Réduite']} />
 
                   <div style={{ marginBottom: 12, padding: '10px 12px', background: 'var(--secondary)', borderRadius: 10, border: '1px solid var(--border-color)' }}>
-                    <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>EVA — Actuelle vs Initiale</div>
+                    <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: 8 }}>EVA — Actuelle vs Initiale</div>
                     {([
                       ['EVA Max',  evnPireAct,  setEvnPireAct,  evnPireInit,  setEvnPireInit],
                       ['EVA Min',  evnMieuxAct, setEvnMieuxAct, evnMieuxInit, setEvnMieuxInit],
                       ['EVA Moy.', evnMoyAct,   setEvnMoyAct,   evnMoyInit,   setEvnMoyInit],
                     ] as [string, string, (v: string) => void, string, (v: string) => void][]).map(([lbl, actVal, actSet, initVal, initSet]) => (
                       <div key={lbl} style={{ marginBottom: 10 }}>
-                        <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: 4 }}>{lbl}</div>
+                        <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: 4 }}>{lbl}</div>
                         <EVASlider label="Actuelle" value={actVal} onChange={actSet} compact />
                         <div style={{ height: 6 }} />
                         <EVASlider label="Initiale" value={initVal} onChange={initSet} compact />
@@ -432,7 +445,7 @@ export const BilanIntermediaire = forwardRef<
                     options={["S'améliore", 'Stationnaire', 'Se dégrade']} />
 
                   <div style={{ marginBottom: 10 }}>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: 4 }}>Douleur nocturne</div>
+                    <div style={{ fontSize: '0.925rem', color: 'var(--text-muted)', marginBottom: 4 }}>Douleur nocturne</div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
                       <div>
                         <label style={lblStyle}>Actuelle</label>
@@ -475,8 +488,8 @@ export const BilanIntermediaire = forwardRef<
                     onChange={v => { setRedFlagNouv(v); if (v !== 'oui') setRedFlagItems({}) }} />
 
                   {redFlagNouv === 'oui' && (
-                    <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8, padding: '0.75rem', marginTop: 4, marginBottom: 10 }}>
-                      <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#991b1b', marginBottom: 8 }}>Préciser les nouveaux red flags :</div>
+                    <div style={{ background: 'var(--danger-soft)', border: '1px solid var(--danger-border)', borderRadius: 8, padding: '0.75rem', marginTop: 4, marginBottom: 10 }}>
+                      <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--danger)', marginBottom: 8 }}>Préciser les nouveaux red flags :</div>
                       {[
                         ['fievre', 'Fièvre inexpliquée'],
                         ['pertePoids', 'Perte de poids inexpliquée'],
@@ -525,7 +538,7 @@ export const BilanIntermediaire = forwardRef<
                   {tolerance !== '' && tolerance !== 'Excellente' && (
                     <DictableTextarea value={toleranceDetail} onChange={e => setToleranceDetail(e.target.value)}
                       placeholder="Préciser le problème de tolérance…" rows={2}
-                      textareaStyle={{ width: '100%', padding: '0.5rem 0.7rem', fontSize: '0.82rem', color: 'var(--text-main)', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8, resize: 'vertical', marginBottom: 10, boxSizing: 'border-box' }} />
+                      textareaStyle={{ width: '100%', padding: '0.5rem 0.7rem', fontSize: '0.975rem', color: 'var(--text-main)', background: 'var(--warning-soft)', border: '1px solid var(--warning-border)', borderRadius: 8, resize: 'vertical', marginBottom: 10, boxSizing: 'border-box' }} />
                   )}
 
                   <RadioGroup label="Observance (auto-rééducation)" value={observance} onChange={setObservance}
@@ -533,11 +546,11 @@ export const BilanIntermediaire = forwardRef<
                   {observance !== '' && observance !== 'Fait régulièrement' && (
                     <DictableTextarea value={observanceDetail} onChange={e => setObservanceDetail(e.target.value)}
                       placeholder="Préciser les difficultés d'observance…" rows={2}
-                      textareaStyle={{ width: '100%', padding: '0.5rem 0.7rem', fontSize: '0.82rem', color: 'var(--text-main)', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8, resize: 'vertical', marginBottom: 10, boxSizing: 'border-box' }} />
+                      textareaStyle={{ width: '100%', padding: '0.5rem 0.7rem', fontSize: '0.975rem', color: 'var(--text-main)', background: 'var(--warning-soft)', border: '1px solid var(--warning-border)', borderRadius: 8, resize: 'vertical', marginBottom: 10, boxSizing: 'border-box' }} />
                   )}
 
                   <div style={{ marginBottom: 10 }}>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: 6 }}>Freins éventuels (plusieurs possibles)</div>
+                    <div style={{ fontSize: '0.925rem', color: 'var(--text-muted)', marginBottom: 6 }}>Freins éventuels (plusieurs possibles)</div>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       {['Manque de temps', 'Douleur', 'Incompréhension'].map(f => (
                         <button key={f} className={`choix-btn${freins.includes(f) ? ' active' : ''}`} onClick={() => toggleFrein(f)}>{f}</button>
@@ -546,7 +559,7 @@ export const BilanIntermediaire = forwardRef<
                   </div>
 
                   <div style={{ background: 'var(--secondary)', borderRadius: 'var(--radius-md)', padding: '0.75rem', marginBottom: 8 }}>
-                    <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 8 }}>PSFS — Patient Specific Functional Scale</div>
+                    <div style={{ fontSize: '0.925rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 8 }}>PSFS — Patient Specific Functional Scale</div>
                     {[
                       ['Activité 1', psfs1Act, setPsfs1Act, psfs1Init, setPsfs1Init, psfsNom1, setPsfsNom1],
                       ['Activité 2', psfs2Act, setPsfs2Act, psfs2Init, setPsfs2Init, psfsNom2, setPsfsNom2],
@@ -555,7 +568,7 @@ export const BilanIntermediaire = forwardRef<
                       <div key={lbl as string} style={{ marginBottom: 10, padding: '0.5rem', background: 'var(--surface)', borderRadius: 8, border: '1px solid var(--border-color)' }}>
                         <input value={nomV as string} onChange={e => (nomS as (v: string) => void)(e.target.value)}
                           placeholder={`${lbl as string} — nom de l'activité (ex: monter les escaliers)`}
-                          style={{ width: '100%', padding: '0.4rem 0.6rem', fontSize: '0.82rem', fontStyle: nomV ? 'normal' : 'italic', color: 'var(--text-main)', background: 'transparent', border: 'none', borderBottom: '1px solid var(--border-color)', marginBottom: 8, boxSizing: 'border-box', outline: 'none' }} />
+                          style={{ width: '100%', padding: '0.4rem 0.6rem', fontSize: '0.975rem', fontStyle: nomV ? 'normal' : 'italic', color: 'var(--text-main)', background: 'transparent', border: 'none', borderBottom: '1px solid var(--border-color)', marginBottom: 8, boxSizing: 'border-box', outline: 'none' }} />
                         <EVASlider label="Score actuel" value={actV as string} onChange={actS as (v: string) => void} compact />
                         <div style={{ height: 6 }} />
                         <EVASlider label="Score initial" value={initV as string} onChange={initS as (v: string) => void} compact />
@@ -570,7 +583,7 @@ export const BilanIntermediaire = forwardRef<
                 <>
                   {/* Scores fonctionnels */}
                   <div style={{ marginBottom: 12 }}>
-                    <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Scores fonctionnels</div>
+                    <div style={{ fontSize: '0.925rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 6 }}>Scores fonctionnels</div>
                     {bilanType === 'cheville' && <>
                       <ScoreRow label="FAAM" actuel={scores.faamAct} initial={scores.faamInit} onActuel={v => updScore('faamAct', v)} onInitial={v => updScore('faamInit', v)} />
                       <ScoreRow label="Cumberland Ankle Instability Tool" actuel={scores.cumberlandAct} initial={scores.cumberlandInit} onActuel={v => updScore('cumberlandAct', v)} onInitial={v => updScore('cumberlandInit', v)} />
@@ -631,7 +644,7 @@ export const BilanIntermediaire = forwardRef<
                   </div>
 
                   {/* Examen clinique comparatif */}
-                  <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Examen clinique comparatif</div>
+                  <div style={{ fontSize: '0.925rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 6 }}>Examen clinique comparatif</div>
 
                   {(bilanType === 'cervical' || bilanType === 'lombaire') && (
                     <>
@@ -650,7 +663,7 @@ export const BilanIntermediaire = forwardRef<
 
                   {getMobRows().length > 0 && (
                     <>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: 6 }}>
+                      <div style={{ fontSize: '0.925rem', color: 'var(--text-muted)', marginBottom: 6 }}>
                         {(bilanType === 'cervical' || bilanType === 'lombaire') ? 'Mobilité & Perte d\'amplitude (Maj/Mod/Min/Nulle)' : 'Mobilité active / passive'}
                       </div>
                       <CompTable rows={getMobRows()} data={mob} onChange={updateMob} />
@@ -661,25 +674,25 @@ export const BilanIntermediaire = forwardRef<
                     <>
                       <label style={lblStyle}>Force musculaire (MRC) — Initial → Actuel</label>
                       <div style={{ overflowX: 'auto', marginBottom: 10 }}>
-                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.925rem' }}>
                           <thead>
                             <tr style={{ background: 'var(--secondary)' }}>
                               {['Test', 'Initial', 'Actuel'].map(h => (
-                                <th key={h} style={{ padding: '6px 8px', textAlign: 'left', fontWeight: 600, color: 'var(--text-muted)', fontSize: '0.72rem', borderBottom: '1px solid var(--border-color)', whiteSpace: 'nowrap' }}>{h}</th>
+                                <th key={h} style={{ padding: '6px 8px', textAlign: 'left', fontWeight: 600, color: 'var(--text-muted)', fontSize: '0.9rem', borderBottom: '1px solid var(--border-color)', whiteSpace: 'nowrap' }}>{h}</th>
                               ))}
                             </tr>
                           </thead>
                           <tbody>
                             {FORCE_EPAULE_KEYS.map(([k, lbl]) => (
                               <tr key={k}>
-                                <td style={{ padding: '5px 8px', fontSize: '0.78rem', color: 'var(--text-main)', whiteSpace: 'nowrap' }}>{lbl}</td>
+                                <td style={{ padding: '5px 8px', fontSize: '0.925rem', color: 'var(--text-main)', whiteSpace: 'nowrap' }}>{lbl}</td>
                                 <td style={{ padding: '3px 4px' }}>
                                   <input value={forceEpaule[k]?.initial ?? ''} onChange={e => updForceEp(k, 'initial', e.target.value)}
-                                    placeholder="—" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', fontSize: '0.78rem', color: 'var(--text-main)', padding: '2px 4px', outline: 'none', opacity: 0.7 }} />
+                                    placeholder="—" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', fontSize: '0.925rem', color: 'var(--text-main)', padding: '2px 4px', outline: 'none', opacity: 0.7 }} />
                                 </td>
                                 <td style={{ padding: '3px 4px' }}>
                                   <input value={forceEpaule[k]?.actuel ?? ''} onChange={e => updForceEp(k, 'actuel', e.target.value)}
-                                    placeholder="—" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', fontSize: '0.78rem', color: 'var(--text-main)', padding: '2px 4px', outline: 'none' }} />
+                                    placeholder="—" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', fontSize: '0.925rem', color: 'var(--text-main)', padding: '2px 4px', outline: 'none' }} />
                                 </td>
                               </tr>
                             ))}
@@ -705,25 +718,25 @@ export const BilanIntermediaire = forwardRef<
                     <>
                       <label style={lblStyle}>Force musculaire (MRC) — Initial → Actuel</label>
                       <div style={{ overflowX: 'auto', marginBottom: 10 }}>
-                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.925rem' }}>
                           <thead>
                             <tr style={{ background: 'var(--secondary)' }}>
                               {['Muscle', 'Initial', 'Actuel'].map(h => (
-                                <th key={h} style={{ padding: '6px 8px', textAlign: 'left', fontWeight: 600, color: 'var(--text-muted)', fontSize: '0.72rem', borderBottom: '1px solid var(--border-color)', whiteSpace: 'nowrap' }}>{h}</th>
+                                <th key={h} style={{ padding: '6px 8px', textAlign: 'left', fontWeight: 600, color: 'var(--text-muted)', fontSize: '0.9rem', borderBottom: '1px solid var(--border-color)', whiteSpace: 'nowrap' }}>{h}</th>
                               ))}
                             </tr>
                           </thead>
                           <tbody>
                             {getForceKeys().map(([k, lbl]) => (
                               <tr key={k}>
-                                <td style={{ padding: '5px 8px', fontSize: '0.78rem', color: 'var(--text-main)', whiteSpace: 'nowrap' }}>{lbl}</td>
+                                <td style={{ padding: '5px 8px', fontSize: '0.925rem', color: 'var(--text-main)', whiteSpace: 'nowrap' }}>{lbl}</td>
                                 <td style={{ padding: '3px 4px' }}>
                                   <input value={forceMI[k]?.initial ?? ''} onChange={e => updForceMI(k, 'initial', e.target.value)}
-                                    placeholder="—" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', fontSize: '0.78rem', color: 'var(--text-main)', padding: '2px 4px', outline: 'none', opacity: 0.7 }} />
+                                    placeholder="—" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', fontSize: '0.925rem', color: 'var(--text-main)', padding: '2px 4px', outline: 'none', opacity: 0.7 }} />
                                 </td>
                                 <td style={{ padding: '3px 4px' }}>
                                   <input value={forceMI[k]?.actuel ?? ''} onChange={e => updForceMI(k, 'actuel', e.target.value)}
-                                    placeholder="—" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', fontSize: '0.78rem', color: 'var(--text-main)', padding: '2px 4px', outline: 'none' }} />
+                                    placeholder="—" style={{ width: '100%', border: 'none', borderBottom: '1px solid var(--border-color)', background: 'transparent', fontSize: '0.925rem', color: 'var(--text-main)', padding: '2px 4px', outline: 'none' }} />
                                 </td>
                               </tr>
                             ))}
@@ -805,7 +818,7 @@ export const BilanIntermediaire = forwardRef<
                     options={['Atteints', 'Partiellement atteints', 'Non atteints']} />
 
                   <div style={{ marginBottom: 10 }}>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: 6 }}>Nouveaux objectifs SMART (court / moyen terme)</div>
+                    <div style={{ fontSize: '0.925rem', color: 'var(--text-muted)', marginBottom: 6 }}>Nouveaux objectifs SMART (court / moyen terme)</div>
                     {[[obj1, setObj1, '1'], [obj2, setObj2, '2'], [obj3, setObj3, '3']].map(([val, setter, n]) => (
                       <DictableInput key={n as string} value={val as string} onChange={e => (setter as (v: string) => void)(e.target.value)}
                         inputStyle={{ ...inputStyle, marginBottom: 6 }} placeholder={`Objectif ${n as string}…`} />
@@ -827,6 +840,7 @@ export const BilanIntermediaire = forwardRef<
           )}
         </div>
       ))}
+      </div>
     </div>
   )
 })

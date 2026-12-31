@@ -166,14 +166,14 @@ function DocViewer({ doc, onClose, onHydrated }: {
         <div
           onClick={e => e.stopPropagation()}
           style={{
-            background: 'white', borderRadius: 12, padding: '1.5rem 1.75rem',
+            background: 'var(--surface)', borderRadius: 12, padding: '1.5rem 1.75rem',
             maxWidth: 360, textAlign: 'center', boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
           }}
         >
-          <div style={{ fontSize: 15, fontWeight: 700, color: '#1e293b', marginBottom: 6 }}>
+          <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-main)', marginBottom: 6 }}>
             {showHydrating ? 'Téléchargement…' : 'Document indisponible'}
           </div>
-          <div style={{ fontSize: 13, color: '#64748b', marginBottom: 14 }}>
+          <div style={{ fontSize: 15, color: 'var(--text-muted)', marginBottom: 14 }}>
             {showHydrating
               ? `Récupération de « ${doc.name} » depuis le cloud.`
               : isOrphan
@@ -185,7 +185,7 @@ function DocViewer({ doc, onClose, onHydrated }: {
             onClick={onClose}
             style={{
               padding: '0.55rem 1rem', borderRadius: 8, border: 'none',
-              background: '#0f172a', color: 'white', fontWeight: 600, fontSize: 13, cursor: 'pointer',
+              background: 'var(--text-main)', color: 'white', fontWeight: 600, fontSize: 15, cursor: 'pointer',
             }}
           >
             Fermer
@@ -222,7 +222,7 @@ function DocViewer({ doc, onClose, onHydrated }: {
           background: 'rgba(0, 0, 0, 0.75)',
           flexShrink: 0,
         }}>
-          <div style={{ flex: 1, minWidth: 0, color: 'white', fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div style={{ flex: 1, minWidth: 0, color: 'white', fontSize: 15, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {doc.name}
           </div>
           {isPdf && url && (
@@ -276,7 +276,7 @@ function DocViewer({ doc, onClose, onHydrated }: {
             src={url}
             title={doc.name}
             style={{
-              border: 'none', background: 'white',
+              border: 'none', background: 'var(--surface)',
               width: 'min(1000px, 92vw)', height: '85vh', minHeight: 0,
             }}
           />
@@ -293,13 +293,13 @@ function DocViewer({ doc, onClose, onHydrated }: {
 function FileIcon({ mimeType }: { mimeType: string }) {
   const isPdf = mimeType === 'application/pdf'
   const isImg = mimeType.startsWith('image/')
-  const bg = isPdf ? '#fee2e2' : isImg ? '#dbeafe' : '#f1f5f9'
-  const fg = isPdf ? '#dc2626' : isImg ? '#1d4ed8' : '#64748b'
+  const bg = isPdf ? 'var(--danger-bg)' : isImg ? 'var(--info-bg)' : 'var(--surface-muted)'
+  const fg = isPdf ? 'var(--danger)' : isImg ? 'var(--primary)' : 'var(--text-muted)'
   return (
     <div style={{
       width: 34, height: 34, borderRadius: 8, background: bg, color: fg,
       display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-      fontSize: 10, fontWeight: 800, letterSpacing: '0.04em',
+      fontSize: 13, fontWeight: 800,
     }}>
       {isPdf ? 'PDF' : isImg ? 'IMG' : 'DOC'}
     </div>
@@ -315,7 +315,7 @@ function IconBtn({ onClick, title, children, danger }: { onClick: () => void; ti
       aria-label={title}
       style={{
         width: 28, height: 28, borderRadius: 6, border: '1px solid var(--border-color)',
-        background: 'white', color: danger ? '#dc2626' : 'var(--text-muted)',
+        background: 'var(--surface)', color: danger ? 'var(--danger)' : 'var(--text-muted)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
         flexShrink: 0,
       }}
@@ -417,7 +417,7 @@ export const DossierDocuments = memo(function DossierDocuments({ patientKey, bil
     <div style={{ marginTop: '0.5rem' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.2rem 0.5rem', marginBottom: '0.5rem' }}>
         <div style={{ flex: 1, height: 1, background: 'var(--border-color)' }} />
-        <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.05em' }}>
+        <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)', fontWeight: 700 }}>
           DOCUMENTS {unified.length > 0 && `· ${unified.length}`}
         </span>
         <div style={{ flex: 1, height: 1, background: 'var(--border-color)' }} />
@@ -437,7 +437,7 @@ export const DossierDocuments = memo(function DossierDocuments({ patientKey, bil
             width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
             gap: '0.35rem', padding: '0.6rem 0.5rem',
             borderRadius: 'var(--radius-lg)', border: '2px dashed var(--border-color)',
-            background: 'transparent', color: 'var(--primary)', fontWeight: 600, fontSize: '0.78rem', cursor: 'pointer',
+            background: 'transparent', color: 'var(--primary)', fontWeight: 600, fontSize: '0.925rem', cursor: 'pointer',
           }}
         >
           <span style={{ fontSize: '1rem', lineHeight: 1 }}>+</span> Ajouter un document
@@ -453,7 +453,7 @@ export const DossierDocuments = memo(function DossierDocuments({ patientKey, bil
             ].map((opt, i) => (
               <button key={i} type="button"
                 onClick={() => { setShowSourceMenu(false); opt.ref.current?.click() }}
-                style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '0.7rem 1rem', background: 'none', border: 'none', borderBottom: '1px solid var(--border-color)', cursor: 'pointer', fontSize: '0.84rem', color: 'var(--text-main)', fontWeight: 500 }}>
+                style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '0.7rem 1rem', background: 'none', border: 'none', borderBottom: '1px solid var(--border-color)', cursor: 'pointer', fontSize: '0.975rem', color: 'var(--text-main)', fontWeight: 500 }}>
                 <span style={{ color: 'var(--primary)', display: 'flex' }}>{opt.icon}</span>
                 {opt.label}
               </button>
@@ -464,7 +464,7 @@ export const DossierDocuments = memo(function DossierDocuments({ patientKey, bil
       </div>
 
       {unified.length === 0 ? (
-        <div style={{ padding: '12px 4px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 12 }}>
+        <div style={{ padding: '12px 4px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 14 }}>
           Aucun document.
         </div>
       ) : (
@@ -494,7 +494,7 @@ export const DossierDocuments = memo(function DossierDocuments({ patientKey, bil
                         if (e.key === 'Escape') setRenamingKey(null)
                       }}
                       style={{
-                        width: '100%', fontSize: 13, fontWeight: 600, color: '#0f172a',
+                        width: '100%', fontSize: 15, fontWeight: 600, color: 'var(--text-main)',
                         padding: '2px 6px', border: '1.5px solid var(--primary)',
                         borderRadius: 6, outline: 'none', boxSizing: 'border-box',
                       }}
@@ -504,7 +504,7 @@ export const DossierDocuments = memo(function DossierDocuments({ patientKey, bil
                       onDoubleClick={() => startRename(doc)}
                       title="Double-cliquez pour renommer"
                       style={{
-                        fontSize: 13, fontWeight: 600, color: '#0f172a',
+                        fontSize: 15, fontWeight: 600, color: 'var(--text-main)',
                         overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                         cursor: 'text',
                       }}
@@ -516,21 +516,21 @@ export const DossierDocuments = memo(function DossierDocuments({ patientKey, bil
                     {doc.kind === 'bilan' ? (
                       <span style={{
                         display: 'inline-block', padding: '0 6px', borderRadius: 4,
-                        fontSize: 10, fontWeight: 600, background: '#dbeafe', color: '#1e3a8a', lineHeight: '16px',
+                        fontSize: 13, fontWeight: 600, background: 'var(--info-bg)', color: 'var(--primary)', lineHeight: '16px',
                       }}>
                         {doc.bilanZone ?? 'Bilan'} · {doc.bilanDate}
                       </span>
                     ) : doc.generated ? (
                       <span style={{
                         display: 'inline-block', padding: '0 6px', borderRadius: 4,
-                        fontSize: 10, fontWeight: 600, background: '#fef3c7', color: '#92400e', lineHeight: '16px',
+                        fontSize: 13, fontWeight: 600, background: 'var(--warning-bg)', color: 'var(--warning)', lineHeight: '16px',
                       }}>
                         {sourceBadgeLabel(doc.patientDocSource, doc.mimeType) ?? 'Auto-généré'}
                       </span>
                     ) : (
                       <span style={{
                         display: 'inline-block', padding: '0 6px', borderRadius: 4,
-                        fontSize: 10, fontWeight: 600, background: '#ecfdf5', color: '#047857', lineHeight: '16px',
+                        fontSize: 13, fontWeight: 600, background: 'var(--success-soft)', color: 'var(--success)', lineHeight: '16px',
                       }}>
                         Dossier
                       </span>
@@ -538,7 +538,7 @@ export const DossierDocuments = memo(function DossierDocuments({ patientKey, bil
                     {doc.originalData && doc.masked && (
                       <span style={{
                         display: 'inline-block', padding: '0 6px', borderRadius: 4,
-                        fontSize: 10, fontWeight: 600, background: '#f5f3ff', color: '#7c3aed', lineHeight: '16px',
+                        fontSize: 13, fontWeight: 600, background: 'var(--seance-soft)', color: 'var(--seance)', lineHeight: '16px',
                       }}>
                         Anonymisé
                       </span>
@@ -548,16 +548,16 @@ export const DossierDocuments = memo(function DossierDocuments({ patientKey, bil
                         onClick={e => { e.stopPropagation(); if (doc.kind === 'standalone' && doc.docId && onRemask) onRemask(doc.docId) }}
                         style={{
                           display: 'inline-flex', alignItems: 'center', gap: 3, padding: '0 6px', borderRadius: 4,
-                          fontSize: 10, fontWeight: 600, background: '#fef2f2', color: '#dc2626', lineHeight: '16px',
+                          fontSize: 13, fontWeight: 600, background: 'var(--danger-soft)', color: 'var(--danger)', lineHeight: '16px',
                           cursor: onRemask && doc.kind === 'standalone' ? 'pointer' : 'default',
                         }}
                         title={onRemask && doc.kind === 'standalone' ? 'Cliquez pour anonymiser' : undefined}
                       >
-                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#dc2626" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                         Non anonymisé
                       </span>
                     )}
-                    <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                    <span style={{ fontSize: 13.5, color: 'var(--text-muted)' }}>
                       {formatSize(getDisplayData(doc), doc.mimeType)} · {formatDate(doc.addedAt)}
                     </span>
                   </div>

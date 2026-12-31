@@ -3,12 +3,15 @@ import type { BilanHandle, BilanMode, NarrativeReport } from '../../types'
 import { BilanVocalMode } from './BilanVocalMode'
 import { SmartObjectifsInline } from '../SmartObjectifsInline'
 import { DictableInput, DictableTextarea } from '../VoiceMic'
-import { AmplitudeInput, ForceInput, MRCInfo, OuiNon, SectionHeader, ScoreRow, BilanModeToggle } from './shared'
+import { AmplitudeInput, ForceInput, MRCInfo, OuiNon, SectionHeader, ScoreRow, ModeTabs } from './shared'
 import { inputStyle, boolToStr, DouleurSection, mergeDouleur, type DouleurState } from './bilanSections'
 import { useQuestionnaires } from './questionnaires/useQuestionnaires'
 import { TestInfoButton } from './testInfo/TestInfoButton'
 import { TestResultInput } from './testInputs'
 import { InfosGeneralesSection } from './InfosGeneralesSection'
+import { voiceGuide } from '../voice/voiceGuide'
+import { useBilanLayout, type BilanSection } from './bilanLayout'
+import { SectionBody, SectionChooser } from './SectionLayout'
 
 export type BilanEpauleHandle = BilanHandle
 
@@ -32,7 +35,6 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
   const [mode, setMode] = useState<BilanMode>(
     (initialData?._mode as BilanMode | undefined) ?? 'noyau'
   )
-  const coreMode = mode === 'noyau'
   const [vocalReport, setVocalReport] = useState<NarrativeReport | null>(
     (initialData?.narrativeReport as NarrativeReport | undefined) ?? null
   )
@@ -244,7 +246,7 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
       conseils: { conseilsRecos },
       questionnaireAnswers,
       questionnaireResults,
-      _mode: mode,
+      _mode: layout.savedMode,
       narrativeReport: vocalReport,
     }),
     setData: (data: Record<string, unknown>) => {
@@ -372,32 +374,33 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
   // examen clinique (mobilité 4-6 mouvements), force (3 tests clés coiffe), neuro bref, tests spécifiques (3 tests
   // pour rupture de coiffe), scores (PSFS seul — tous les autres scores en approfondissement), contrat, conseils.
   // Blue/Black flags → approfondissement.
-  type Priority = 'noyau' | 'approfondissement'
-  const allSections: { id: string; title: string; color: string; priority: Priority }[] = [
-    { id: 'infosGenerales',title: 'Infos générales',                      color: '#1A1A1A', priority: 'noyau' },
-    { id: 'douleur',       title: 'Douleur',                              color: '#1A1A1A', priority: 'noyau' },
-    { id: 'redFlags',      title: 'Red Flags 🚩',                          color: '#991b1b',        priority: 'noyau' },
-    { id: 'yellowFlags',   title: 'Yellow Flags 🟡',                       color: '#d97706',        priority: 'noyau' },
-    { id: 'blueBlackFlags',title: 'Blue / Black Flags',                    color: '#7c3aed',        priority: 'approfondissement' },
-    { id: 'examClinique',  title: 'Examen clinique',                       color: '#1A1A1A', priority: 'noyau' },
-    { id: 'force',         title: 'Force musculaire',                      color: '#1A1A1A', priority: 'noyau' },
-    { id: 'neuro',         title: 'Neurologique & mécanosensibilité',      color: '#1A1A1A', priority: 'noyau' },
-    { id: 'testsSpec',     title: 'Tests spécifiques',                     color: '#1A1A1A', priority: 'noyau' },
-    { id: 'scores',        title: 'Scores fonctionnels',                   color: '#1A1A1A', priority: 'noyau' },
-    { id: 'contrat',       title: 'Contrat kiné',                          color: '#059669',        priority: 'noyau' },
-    { id: 'conseils',      title: 'Conseils & recommandations',            color: '#059669',        priority: 'noyau' },
+  const allSections: BilanSection[] = [
+    { id: 'infosGenerales',title: 'Infos générales',                      color: 'var(--text-main)', priority: 'noyau' },
+    { id: 'douleur',       title: 'Douleur',                              color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'redFlags',      title: 'Red Flags',                          color: 'var(--danger)',        priority: 'noyau', more: true, locked: true },
+    { id: 'yellowFlags',   title: 'Yellow Flags',                       color: 'var(--warning)',        priority: 'noyau', more: true },
+    { id: 'blueBlackFlags',title: 'Blue / Black Flags',                    color: 'var(--seance)',        priority: 'approfondissement' },
+    { id: 'examClinique',  title: 'Examen clinique',                       color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'force',         title: 'Force musculaire',                      color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'neuro',         title: 'Neurologique & mécanosensibilité',      color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'testsSpec',     title: 'Tests spécifiques',                     color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'scores',        title: 'Scores fonctionnels',                   color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'contrat',       title: 'Contrat kiné',                          color: 'var(--success)',        priority: 'noyau' },
+    { id: 'conseils',      title: 'Conseils & recommandations',            color: 'var(--success)',        priority: 'noyau' },
   ]
-  const sectionList = coreMode ? allSections.filter(s => s.priority === 'noyau') : allSections
+  const layout = useBilanLayout('epaule', allSections, mode)
 
   return (
     <div>
-      <BilanModeToggle mode={mode} onChange={setMode} />
-      {mode === 'vocal' && <BilanVocalMode zone="Épaule" patientKey={patientKey} initialReport={vocalReport} onChange={setVocalReport} />}
-      {mode !== 'vocal' && sectionList.map(sec => (
+      <ModeTabs vocal={mode === 'vocal'} onChange={v => setMode(v ? 'vocal' : 'noyau')} />
+      {mode === 'vocal' && <BilanVocalMode zone="Épaule" patientKey={patientKey} guide={voiceGuide('bilan', 'epaule')} initialReport={vocalReport} onChange={setVocalReport} />}
+      {mode !== 'vocal' && layout.sections.map(sec => {
+        const coreMode = !layout.isDetailed(sec.id)
+        return (
         <div key={sec.id} style={{ marginBottom: 4 }}>
-          <SectionHeader title={sec.title} open={!!open[sec.id]} onToggle={() => toggle(sec.id)} color={sec.color} badge={sec.priority === 'approfondissement' ? 'approfondissement' : undefined} />
+          <SectionHeader title={sec.title} open={!!open[sec.id]} onToggle={() => toggle(sec.id)} color={sec.color} />
           {open[sec.id] && (
-            <div style={{ paddingTop: 12, paddingBottom: 8 }}>
+            <SectionBody section={sec} layout={layout}>
 
               {sec.id === 'infosGenerales' && <InfosGeneralesSection />}
               {sec.id === 'douleur' && (
@@ -424,7 +427,7 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
                       ]
                   ) as [string, string, string, (v: string) => void, string][]).map(([k, lbl, val, setter, ph]) => (
                     <div key={k} style={{ marginBottom: 8 }}>
-                      <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>{lbl}</label>
+                      <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>{lbl}</label>
                       <DictableInput value={val} onChange={e => setter(e.target.value)} placeholder={ph} inputStyle={inputStyle} />
                     </div>
                   ))}
@@ -454,7 +457,7 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
                   {/* Noyau : dépistage rapide 4 drapeaux jaunes prédictifs (catastrophisme, peur, anxiété, dépression). */}
                   {coreMode ? (
                     <>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: 10, fontStyle: 'italic' }}>
+                      <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginBottom: 10, fontStyle: 'italic' }}>
                         Dépistage rapide des prédicteurs majeurs de chronicisation.
                       </div>
                       {([
@@ -473,19 +476,19 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
                   ) : (
                     <>
                       <div style={{ marginBottom: 8 }}>
-                        <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Croyances — Origine de la douleur</label>
+                        <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Croyances — Origine de la douleur</label>
                         <DictableInput value={croyancesOrigine} onChange={e => setCroyancesOrigine(e.target.value)} placeholder="Ce que pense le patient…" inputStyle={inputStyle} />
                       </div>
                       <div style={{ marginBottom: 8 }}>
-                        <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Croyances — TTT qui serait adapté</label>
+                        <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Croyances — TTT qui serait adapté</label>
                         <DictableInput value={croyancesTtt} onChange={e => setCroyancesTtt(e.target.value)} placeholder="Selon le patient…" inputStyle={inputStyle} />
                       </div>
                       <div style={{ marginBottom: 8 }}>
-                        <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Attentes</label>
+                        <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Attentes</label>
                         <DictableTextarea value={attentes} onChange={e => setAttentes(e.target.value)} placeholder="Objectifs du patient…" rows={2} textareaStyle={{ ...inputStyle, resize: 'vertical' }} />
                       </div>
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-                        <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', width: '100%', marginBottom: 2 }}>Auto-efficacité</label>
+                        <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', width: '100%', marginBottom: 2 }}>Auto-efficacité</label>
                         {['Faible', 'Moyen', 'Fort'].map(v => (
                           <button key={v} className={`choix-btn${autoEfficacite === v.toLowerCase() ? ' active' : ''}`} onClick={() => setAutoEfficacite(autoEfficacite === v.toLowerCase() ? '' : v.toLowerCase())}>{v}</button>
                         ))}
@@ -504,11 +507,11 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
                           placeholder="Quel(s) mouvement(s) évité(s)…" inputStyle={{ ...inputStyle, marginTop: 6 }} />
                       )}
                       <div style={{ marginTop: 8, marginBottom: 8 }}>
-                        <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Stratégie(s) de Coping</label>
+                        <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Stratégie(s) de Coping</label>
                         <DictableTextarea value={strategieCoping} onChange={e => setStrategieCoping(e.target.value)} placeholder="Repos, chaleur, médicaments…" rows={2} textareaStyle={{ ...inputStyle, resize: 'vertical' }} />
                       </div>
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-                        <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', width: '100%', marginBottom: 2 }}>Flexibilité psychologique</label>
+                        <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', width: '100%', marginBottom: 2 }}>Flexibilité psychologique</label>
                         {['Faible', 'Moyenne', 'Forte'].map(v => (
                           <button key={v} className={`choix-btn${flexibilitePsy === v.toLowerCase() ? ' active' : ''}`} onClick={() => setFlexibilitePsy(flexibilitePsy === v.toLowerCase() ? '' : v.toLowerCase())}>{v}</button>
                         ))}
@@ -537,11 +540,11 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
                       onDetailChange={k === 'antecedentsAt' ? setAntecedentsAtDetails : undefined} />
                   ))}
                   <div style={{ marginTop: 12 }}>
-                    <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>
+                    <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>
                       Niveau de stress au travail (0–100) : <strong style={{ color: 'var(--danger)' }}>{stressNiveau}</strong>
                     </label>
                     <input type="range" min="0" max="100" value={stressNiveau} onChange={e => setStressNiveau(Number(e.target.value))} style={{ width: '100%', accentColor: 'var(--primary)' }} />
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: 4 }}>
                       <span>0</span><span>100</span>
                     </div>
                   </div>
@@ -565,10 +568,10 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
                       result={questionnaires.getResult(k, qId)} />
                   ))}
                   <div style={{ margin: '14px 0 8px', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-                    <label style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--primary-dark)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    <label style={{ fontSize: '0.975rem', fontWeight: 700, color: 'var(--primary-dark)' }}>
                       Patient Specific Functional Scale
                     </label>
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 500 }}>0 = incapable · 10 = niveau normal</span>
+                    <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)', fontWeight: 500 }}>0 = incapable · 10 = niveau normal</span>
                   </div>
                   {[1, 2, 3].map(i => {
                     const kScore = `psfs${i}`
@@ -576,20 +579,20 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
                     const kNotes = `psfs${i}Notes`
                     const score = scores[kScore]
                     const scoreNum = score === '' ? null : Math.max(0, Math.min(10, Number(score)))
-                    const accent = scoreNum === null ? 'var(--text-muted)' : scoreNum >= 7 ? '#059669' : scoreNum >= 4 ? '#d97706' : '#dc2626'
+                    const accent = scoreNum === null ? 'var(--text-muted)' : scoreNum >= 7 ? 'var(--success)' : scoreNum >= 4 ? 'var(--warning)' : 'var(--danger)'
                     return (
                       <div key={i} style={{ background: 'var(--secondary)', borderRadius: 'var(--radius-lg)', padding: '0.9rem 1rem', marginBottom: 10 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-                          <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.06em', flexShrink: 0 }}>0{i}</span>
+                          <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-muted)', flexShrink: 0 }}>0{i}</span>
                           <input
                             value={scores[kLabel] ?? ''}
                             onChange={e => updateScore(kLabel, e.target.value)}
                             placeholder={`Activité ${i} — ex: enfiler une veste, dormir sur le côté…`}
-                            style={{ flex: 1, border: 'none', background: 'transparent', fontSize: '0.88rem', fontWeight: 500, color: 'var(--text-main)', outline: 'none', padding: 0 }}
+                            style={{ flex: 1, border: 'none', background: 'transparent', fontSize: '1rem', fontWeight: 500, color: 'var(--text-main)', outline: 'none', padding: 0 }}
                           />
                           <div style={{ display: 'flex', alignItems: 'baseline', gap: 1, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
                             <span style={{ fontSize: '0.95rem', fontWeight: 600, color: accent, lineHeight: 1, minWidth: 18, textAlign: 'right' }}>{scoreNum ?? '—'}</span>
-                            <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 400 }}>/10</span>
+                            <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)', fontWeight: 400 }}>/10</span>
                           </div>
                         </div>
                         <input
@@ -607,14 +610,14 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
                           onChange={e => updateScore(kNotes, e.target.value)}
                           placeholder="Notes (contexte, évolution, conditions…)"
                           rows={1}
-                          textareaStyle={{ width: '100%', marginTop: 8, padding: '0.4rem 0.6rem', fontSize: '0.78rem', color: 'var(--text-main)', background: 'transparent', border: 'none', borderTop: '1px solid var(--border-color)', borderRadius: 0, resize: 'vertical', boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none' }}
+                          textareaStyle={{ width: '100%', marginTop: 8, padding: '0.4rem 0.6rem', fontSize: '0.925rem', color: 'var(--text-main)', background: 'transparent', border: 'none', borderTop: '1px solid var(--border-color)', borderRadius: 0, resize: 'vertical', boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none' }}
                         />
                       </div>
                     )
                   })}
                   {!coreMode && (
                     <div style={{ marginTop: 8 }}>
-                      <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Autre(s) Score(s)</label>
+                      <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Autre(s) Score(s)</label>
                       <DictableTextarea value={scores.autres} onChange={e => updateScore('autres', e.target.value)} placeholder="Nom et score…" rows={2} textareaStyle={{ ...inputStyle, resize: 'vertical' }} />
                     </div>
                   )}
@@ -638,21 +641,21 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
                 <>
                   {!coreMode && (
                     <>
-                      <p style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>Morphostatique</p>
+                      <p style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: 8 }}>Morphostatique</p>
                       {([
                         ['Attitude du rachis cervical',    morphoRachisCervical,   setMorphoRachisCervical,   'Antéprojection, rectitude…'],
                         ['Attitude du rachis thoracique',  morphoRachisThoracique, setMorphoRachisThoracique, 'Cyphose, rectitude…'],
                         ['Attitude de la ceinture scapulaire', morphoCeintureScap, setMorphoCeintureScap,     'Enroulement, sonnette…'],
                       ] as [string, string, (v: string) => void, string][]).map(([lbl, val, setter, ph]) => (
                         <div key={lbl} style={{ marginBottom: 8 }}>
-                          <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>{lbl}</label>
+                          <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>{lbl}</label>
                           <DictableInput value={val} onChange={e => setter(e.target.value)} placeholder={ph} inputStyle={inputStyle} />
                         </div>
                       ))}
                     </>
                   )}
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-                    <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', width: '100%', marginBottom: 2 }}>Modification de la posture</label>
+                    <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', width: '100%', marginBottom: 2 }}>Modification de la posture</label>
                     {(['Pire', 'Pareil', 'Mieux']).map(v => (
                       <button key={v} className={`choix-btn${modificationPosture === v.toLowerCase() ? ' active' : ''}`} onClick={() => setModificationPosture(modificationPosture === v.toLowerCase() ? '' : v.toLowerCase())}>{v}</button>
                     ))}
@@ -660,21 +663,21 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
 
                   {!coreMode && (
                     <>
-                      <p style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: '14px 0 8px' }}>Observation — amyotrophies</p>
+                      <p style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-muted)', margin: '14px 0 8px' }}>Observation — amyotrophies</p>
                       {([
                         ['Deltoïde',                       amyoDeltoide,        setAmyoDeltoide],
                         ['Fosse supra / infra-épineuse',   amyoFosseSupraInfra, setAmyoFosseSupraInfra],
                         ['Péri-scapulaire',                amyoPeriScapulaire,  setAmyoPeriScapulaire],
                       ] as [string, string, (v: string) => void][]).map(([lbl, val, setter]) => (
                         <div key={lbl} style={{ marginBottom: 8 }}>
-                          <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>{lbl}</label>
+                          <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>{lbl}</label>
                           <DictableInput value={val} onChange={e => setter(e.target.value)} placeholder="Observation…" inputStyle={inputStyle} />
                         </div>
                       ))}
                     </>
                   )}
 
-                  <label style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--primary-dark)', display: 'block', margin: '14px 0 6px' }}>Mobilité (°)</label>
+                  <label style={{ fontSize: '0.975rem', fontWeight: 600, color: 'var(--primary-dark)', display: 'block', margin: '14px 0 6px' }}>Mobilité (°)</label>
                   <table className="mobility-table">
                     <thead>
                       <tr>
@@ -710,15 +713,15 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
                   {!coreMode && (
                     <>
                       <div style={{ marginTop: 10 }}>
-                        <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Mobilité du rachis cervical</label>
+                        <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Mobilité du rachis cervical</label>
                         <DictableInput value={mobiliteRachisCervical} onChange={e => setMobiliteRachisCervical(e.target.value)} placeholder="Amplitudes / limitations…" inputStyle={inputStyle} />
-                        <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Mobilité du rachis thoracique</label>
+                        <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Mobilité du rachis thoracique</label>
                         <DictableInput value={mobiliteRachisThoracique} onChange={e => setMobiliteRachisThoracique(e.target.value)} placeholder="Amplitudes / limitations…" inputStyle={inputStyle} />
-                        <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Autres zones</label>
+                        <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Autres zones</label>
                         <DictableTextarea value={mobiliteAutresZones} onChange={e => setMobiliteAutresZones(e.target.value)} placeholder="Coude, poignet…" rows={2} textareaStyle={{ ...inputStyle, resize: 'vertical' }} />
                       </div>
 
-                      <p style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: '14px 0 8px' }}>Modifications des symptômes</p>
+                      <p style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-muted)', margin: '14px 0 8px' }}>Modifications des symptômes</p>
                       {([
                         ['testAssistanceScap',   "Test d'assistance scapulaire"],
                         ['stabilisationScapula', 'Stabilisation de la scapula'],
@@ -733,7 +736,7 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
                         ['modifPositionCervicale',  'Modification de la position cervicale'],
                       ] as [string, string][]).map(([k, lbl]) => (
                         <div key={k} style={{ marginBottom: 8 }}>
-                          <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>{lbl}</label>
+                          <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>{lbl}</label>
                           <DictableInput value={modifSymp[k] ?? ''} onChange={e => updateModifSymp(k, e.target.value)} placeholder="Résultat / observation…" inputStyle={inputStyle} />
                         </div>
                       ))}
@@ -744,7 +747,7 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
 
               {sec.id === 'force' && (
                 <>
-                  <label style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--primary-dark)', display: 'flex', alignItems: 'center', margin: '0 0 6px' }}>
+                  <label style={{ fontSize: '0.975rem', fontWeight: 600, color: 'var(--primary-dark)', display: 'flex', alignItems: 'center', margin: '0 0 6px' }}>
                     Force musculaire <span style={{ fontWeight: 400, color: 'var(--text-muted)', marginLeft: 4 }}>(échelle MRC)</span><MRCInfo />
                   </label>
                   <table className="mobility-table">
@@ -766,26 +769,26 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
                   </table>
                   {!coreMode && (
                     <div style={{ marginTop: 10 }}>
-                      <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Autres tests de force</label>
+                      <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Autres tests de force</label>
                       <DictableTextarea value={autresTestsForce} onChange={e => setAutresTestsForce(e.target.value)} placeholder="Préciser…" rows={2} textareaStyle={{ ...inputStyle, resize: 'vertical' }} />
                     </div>
                   )}
 
                   {/* Mouvements améliorant la symptomatologie — gardé en noyau (identification de préférence directionnelle). */}
-                  <p style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: '14px 0 8px' }}>Examen des mouvements améliorant la symptomatologie</p>
-                  <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Marqueurs avant procédure</label>
+                  <p style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-muted)', margin: '14px 0 8px' }}>Examen des mouvements améliorant la symptomatologie</p>
+                  <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Marqueurs avant procédure</label>
                   <DictableInput value={marqueursAvant} onChange={e => setMarqueursAvant(e.target.value)} placeholder="EVN, amplitude, douleur…" inputStyle={inputStyle} />
 
-                  <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Mouvement testé</label>
+                  <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Mouvement testé</label>
                   <DictableInput value={mvtAmelMouvement} onChange={e => setMvtAmelMouvement(e.target.value)} placeholder="Ex : rétraction scapulaire, RE2, flexion, abduction…" inputStyle={inputStyle} />
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: 8, marginBottom: 8 }}>
                     <div>
-                      <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Nb répétitions</label>
+                      <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Nb répétitions</label>
                       <DictableInput value={mvtAmelNbRep} onChange={e => setMvtAmelNbRep(e.target.value)} placeholder="Ex : 10" inputStyle={{ ...inputStyle, marginBottom: 0 }} />
                     </div>
                     <div>
-                      <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Type de contraction</label>
+                      <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Type de contraction</label>
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         {['Concentrique', 'Excentrique', 'Isométrique'].map(v => {
                           const key = v.toLowerCase()
@@ -795,14 +798,14 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
                     </div>
                   </div>
 
-                  <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Résultats après procédure</label>
+                  <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Résultats après procédure</label>
                   <DictableTextarea value={resultatsMvtRep} onChange={e => setResultatsMvtRep(e.target.value)} placeholder="Effet sur EVN / amplitude / douleur — centralisation, périphérisation…" rows={2} textareaStyle={{ ...inputStyle, resize: 'vertical' }} />
                 </>
               )}
 
               {sec.id === 'neuro' && (
                 <>
-                  <p style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>Examen neurologique</p>
+                  <p style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: 8 }}>Examen neurologique</p>
                   {/* Screening neuro bref (JOSPT 2025 : screening cervical recommandé). */}
                   {((coreMode
                     ? [
@@ -818,7 +821,7 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
                       ]
                   ) as [string, string, (v: string) => void, string][]).map(([lbl, val, setter, ph]) => (
                     <div key={lbl} style={{ marginBottom: 8 }}>
-                      <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>
+                      <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>
                         {lbl}
                         {lbl === 'Hoffman / Tromner' && (<><TestInfoButton testKey="hoffman" /><TestInfoButton testKey="tromner" /></>)}
                       </label>
@@ -827,24 +830,24 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
                   ))}
                   {!coreMode && (
                     <>
-                      <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Réversibilité</label>
+                      <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Réversibilité</label>
                       <DictableInput value={reversibilite} onChange={e => setReversibilite(e.target.value)} placeholder="Oui / Non — Force, Pinceau/Monofilaments…" inputStyle={inputStyle} />
-                      <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Comportement</label>
+                      <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Comportement</label>
                       <DictableInput value={comportement} onChange={e => setComportement(e.target.value)} placeholder="Utile / Inutile — Type…" inputStyle={inputStyle} />
-                      <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Palpation Nerf(s)</label>
+                      <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Palpation Nerf(s)</label>
                       <DictableInput value={palpationNerfs} onChange={e => setPalpationNerfs(e.target.value)} placeholder="Douleur, lequel…" inputStyle={inputStyle} />
-                      <p style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: '12px 0 6px' }}>Nerf / Racine</p>
+                      <p style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-muted)', margin: '12px 0 6px' }}>Nerf / Racine</p>
                       <OuiNon label="Sous pression" value={nerfSousPression} onChange={setNerfSousPression} />
                       <OuiNon label="Malade" value={nerfMalade} onChange={setNerfMalade} />
-                      <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Précision(s)</label>
+                      <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Précision(s)</label>
                       <DictableInput value={nerfPrecisions} onChange={e => setNerfPrecisions(e.target.value)} placeholder="—" inputStyle={inputStyle} />
 
-                      <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', margin: '12px 0 4px' }}>Schéma des troubles sensitifs</label>
+                      <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', margin: '12px 0 4px' }}>Schéma des troubles sensitifs</label>
                       <DictableTextarea value={troublesSensitifsNotes} onChange={e => setTroublesSensitifsNotes(e.target.value)} placeholder="Localisation, qualité (fourmillements, engourdissement…)" rows={2} textareaStyle={{ ...inputStyle, resize: 'vertical' }} />
                     </>
                   )}
 
-                  <p style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: '14px 0 8px' }}>Mécanosensibilité — ULNT</p>
+                  <p style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-muted)', margin: '14px 0 8px' }}>Mécanosensibilité — ULNT</p>
                   {/* Gardé en noyau : 3 nerfs du MS pour la neurodynamique complète (ULNT1/2b/3). */}
                   {([
                     ['Nerf médian (ULNT1)',   'nerfMedian',  nerfMedian,  setNerfMedian],
@@ -867,7 +870,7 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
                 <>
                   {/* Noyau aligné sur la catégorisation clinique EBP : syndrome sous-acromial / épaule raide / instabilité.
                       Rupture de coiffe : Bear Hug (subscap), Belly Press (subscap), ERLS (sus/infra-épineux), IRLS (subscap). */}
-                  <p style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>Rupture de coiffe (lag signs inclus)</p>
+                  <p style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: 8 }}>Rupture de coiffe (lag signs inclus)</p>
                   {([
                     ['bearHug',            'Bear Hug Test'],
                     ['bellyPress',         'Belly Press Test'],
@@ -884,7 +887,7 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
                   ))}
 
                   {/* Tests d'instabilité — GARDÉS en noyau pour la catégorisation (syndrome sous-acromial / raide / instabilité). */}
-                  <p style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: '14px 0 8px' }}>Instabilité</p>
+                  <p style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-muted)', margin: '14px 0 8px' }}>Instabilité</p>
                   {([
                     ['apprehensionRelocation', 'Apprehension / Relocation Test'],
                     ['signeSulcus',            'Test du signe du Sulcus'],
@@ -901,7 +904,7 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
 
                   {!coreMode && (
                     <>
-                      <p style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: '14px 0 8px' }}>Cluster acromio-claviculaire</p>
+                      <p style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-muted)', margin: '14px 0 8px' }}>Cluster acromio-claviculaire</p>
                       {([
                         ['obrien',            "O'Brien"],
                         ['palpationAC',       'Palpation AC'],
@@ -921,7 +924,7 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
                         </div>
                       ))}
 
-                      <p style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: '14px 0 8px' }}>Tests fonctionnels</p>
+                      <p style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-muted)', margin: '14px 0 8px' }}>Tests fonctionnels</p>
                       {([
                         ['ckcuest',     'CKCUEST'],
                         ['ulrt',        'ULRT'],
@@ -938,7 +941,7 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
                           placeholder="Score, nombre, côté…"
                         />
                       ))}
-                      <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Autres tests</label>
+                      <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Autres tests</label>
                       <DictableTextarea value={testsSpec.autresTestsFonctionnels ?? ''} onChange={e => updateTestSpec('autresTestsFonctionnels', e.target.value)} placeholder="Préciser…" rows={2} textareaStyle={{ ...inputStyle, resize: 'vertical' }} />
                     </>
                   )}
@@ -947,15 +950,17 @@ const BilanEpauleInner = forwardRef<BilanEpauleHandle, { initialData?: Record<st
 
               {sec.id === 'conseils' && (
                 <>
-                  <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Conseils & recommandations au patient</label>
+                  <label style={{ fontSize: '0.975rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Conseils & recommandations au patient</label>
                   <DictableTextarea value={conseilsRecos} onChange={e => setConseilsRecos(e.target.value)} placeholder="Hygiène de vie, gestion de la charge, exercices à privilégier, signes d'alerte…" rows={6} textareaStyle={{ ...inputStyle, resize: 'vertical', minHeight: 140 }} />
                 </>
               )}
 
-            </div>
+            </SectionBody>
           )}
         </div>
-      ))}
+        )
+      })}
+      {mode !== 'vocal' && <SectionChooser layout={layout} />}
       {questionnaires.modal}
     </div>
   )

@@ -9,13 +9,13 @@ export function RxDocViewer({ doc, onClose }: { doc: PrescriptionDocument; onClo
       onClick={onClose}>
       <div onClick={e => e.stopPropagation()} style={{ background: 'var(--surface)', borderRadius: 'var(--radius-xl)', padding: '1rem', maxWidth: '90vw', maxHeight: '90vh', overflow: 'auto', boxShadow: 'var(--shadow-2xl)', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--primary-dark)' }}>Ordonnance</span>
+          <span style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--primary-dark)' }}>Ordonnance</span>
           <button onClick={onClose} aria-label="Fermer" style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4 }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
         {!data ? (
-          <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+          <p style={{ margin: 0, fontSize: '0.975rem', color: 'var(--text-muted)' }}>
             {loading ? 'Chargement…' : 'Ce fichier n\'est pas disponible. Vérifiez votre connexion, ou ajoutez à nouveau l\'ordonnance.'}
           </p>
         ) : doc.mimeType === 'application/pdf' ? (

@@ -48,18 +48,18 @@ export function QuestionnaireModal({
         onClick={e => e.stopPropagation()}
         style={{
           width: '100%', maxWidth: 440, maxHeight: '90vh',
-          background: 'white', borderRadius: 14, boxShadow: '0 20px 50px rgba(0,0,0,0.3)',
+          background: 'var(--surface)', borderRadius: 14, boxShadow: '0 20px 50px rgba(0,0,0,0.3)',
           display: 'flex', flexDirection: 'column', overflow: 'hidden',
         }}
       >
         {/* Header */}
         <div style={{
-          padding: '12px 14px', borderBottom: '1px solid #f1f5f9',
+          padding: '12px 14px', borderBottom: '1px solid var(--surface-muted)',
           display: 'flex', alignItems: 'flex-start', gap: 10, flexShrink: 0,
         }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: '#0f172a' }}>{title}</div>
-            {subtitle && <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{subtitle}</div>}
+            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-main)' }}>{title}</div>
+            {subtitle && <div style={{ fontSize: 13.5, color: 'var(--text-muted)', marginTop: 2 }}>{subtitle}</div>}
           </div>
           <button
             type="button"
@@ -80,12 +80,12 @@ export function QuestionnaireModal({
         {/* Progress */}
         <div style={{
           padding: '8px 14px', display: 'flex', alignItems: 'center', gap: 10,
-          background: '#f8fafc', borderBottom: '1px solid #f1f5f9', flexShrink: 0,
+          background: 'var(--surface-muted)', borderBottom: '1px solid var(--surface-muted)', flexShrink: 0,
         }}>
-          <div style={{ flex: 1, height: 4, background: '#e2e8f0', borderRadius: 2, overflow: 'hidden' }}>
-            <div style={{ height: '100%', width: `${(answered / total) * 100}%`, background: isComplete ? '#16a34a' : '#2563eb', transition: 'width 0.2s' }} />
+          <div style={{ flex: 1, height: 4, background: 'var(--border-color)', borderRadius: 2, overflow: 'hidden' }}>
+            <div style={{ height: '100%', width: `${(answered / total) * 100}%`, background: isComplete ? 'var(--success)' : 'var(--primary)', transition: 'width 0.2s' }} />
           </div>
-          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', minWidth: 40, textAlign: 'right' }}>
+          <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text-muted)', minWidth: 40, textAlign: 'right' }}>
             {answered}/{total}
           </span>
         </div>
@@ -93,8 +93,8 @@ export function QuestionnaireModal({
         {/* Questions */}
         <div style={{ flex: 1, overflowY: 'auto', padding: '10px 14px' }}>
           {questions.map((q, idx) => (
-            <div key={q.id} style={{ marginBottom: 12, paddingBottom: 12, borderBottom: idx < questions.length - 1 ? '1px solid #f1f5f9' : 'none' }}>
-              <div style={{ fontSize: 12.5, color: '#0f172a', lineHeight: 1.4, marginBottom: 6, fontWeight: 500 }}>
+            <div key={q.id} style={{ marginBottom: 12, paddingBottom: 12, borderBottom: idx < questions.length - 1 ? '1px solid var(--surface-muted)' : 'none' }}>
+              <div style={{ fontSize: 12.5, color: 'var(--text-main)', lineHeight: 1.4, marginBottom: 6, fontWeight: 500 }}>
                 <span style={{ color: 'var(--text-muted)', fontWeight: 700, marginRight: 6 }}>{idx + 1}.</span>
                 {q.text}
               </div>
@@ -107,8 +107,8 @@ export function QuestionnaireModal({
                       type="button"
                       onClick={() => setAnswers(p => ({ ...p, [q.id]: opt.value }))}
                       style={{
-                        padding: '5px 10px', borderRadius: 8, border: `1.5px solid ${active ? '#2563eb' : 'var(--border-color)'}`,
-                        background: active ? '#eff6ff' : 'white', color: active ? '#1e3a8a' : 'var(--text-main)',
+                        padding: '5px 10px', borderRadius: 8, border: `1.5px solid ${active ? 'var(--primary)' : 'var(--border-color)'}`,
+                        background: active ? 'var(--info-soft)' : 'white', color: active ? 'var(--primary)' : 'var(--text-main)',
                         fontSize: 11.5, fontWeight: active ? 700 : 500, cursor: 'pointer',
                       }}
                     >
@@ -123,12 +123,12 @@ export function QuestionnaireModal({
 
         {/* Footer */}
         <div style={{
-          padding: '10px 14px', borderTop: '1px solid #f1f5f9',
-          display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, background: 'white',
+          padding: '10px 14px', borderTop: '1px solid var(--surface-muted)',
+          display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, background: 'var(--surface)',
         }}>
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: 18, fontWeight: 800, color: interp?.color ?? 'var(--primary-dark)', lineHeight: 1, letterSpacing: '-0.02em' }}>
-              {currentScore} <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>/ {maxScore}</span>
+              {currentScore} <span style={{ fontSize: 14, color: 'var(--text-muted)', fontWeight: 600 }}>/ {maxScore}</span>
             </div>
             {interp && <div style={{ fontSize: 10.5, fontWeight: 600, color: interp.color, marginTop: 2 }}>{interp.label}</div>}
           </div>
@@ -138,9 +138,9 @@ export function QuestionnaireModal({
             disabled={!isComplete}
             style={{
               padding: '8px 16px', borderRadius: 10, border: 'none',
-              background: isComplete ? 'linear-gradient(135deg, #1e3a8a, #2563eb)' : 'var(--secondary)',
+              background: isComplete ? 'var(--primary)' : 'var(--secondary)',
               color: isComplete ? 'white' : 'var(--text-muted)',
-              fontSize: 13, fontWeight: 700, cursor: isComplete ? 'pointer' : 'not-allowed',
+              fontSize: 15, fontWeight: 700, cursor: isComplete ? 'pointer' : 'not-allowed',
             }}
           >
             Valider
@@ -181,9 +181,9 @@ export const FES_I_QUESTIONS: Question[] = [
 ]
 
 export function interpretFesI(score: number): { label: string; color: string } {
-  if (score <= 22) return { label: 'Peur faible', color: '#166534' }
-  if (score <= 31) return { label: 'Peur modérée', color: '#f59e0b' }
-  return { label: 'Peur élevée — risque de chute', color: '#881337' }
+  if (score <= 22) return { label: 'Peur faible', color: 'var(--success)' }
+  if (score <= 31) return { label: 'Peur modérée', color: 'var(--warning)' }
+  return { label: 'Peur élevée — risque de chute', color: 'var(--danger)' }
 }
 
 // Mini GDS (4 items, oui/non)
@@ -204,8 +204,8 @@ export const MINI_GDS_QUESTIONS: Question[] = [
 ]
 
 export function interpretMiniGds(score: number): { label: string; color: string } {
-  if (score === 0) return { label: 'Pas de dépression suspectée', color: '#166534' }
-  return { label: 'Forte probabilité de dépression', color: '#881337' }
+  if (score === 0) return { label: 'Pas de dépression suspectée', color: 'var(--success)' }
+  return { label: 'Forte probabilité de dépression', color: 'var(--danger)' }
 }
 
 // Tinetti (16 items : 9 équilibre + 7 marche, max 28)
@@ -269,7 +269,7 @@ export const TINETTI_GAIT_QUESTIONS: Question[] = [
 export const TINETTI_QUESTIONS: Question[] = [...TINETTI_BALANCE_QUESTIONS, ...TINETTI_GAIT_QUESTIONS]
 
 export function interpretTinetti(score: number): { label: string; color: string } {
-  if (score >= 25) return { label: 'Risque de chute faible', color: '#166534' }
-  if (score >= 20) return { label: 'Risque modéré', color: '#f59e0b' }
-  return { label: 'Risque de chute élevé', color: '#881337' }
+  if (score >= 25) return { label: 'Risque de chute faible', color: 'var(--success)' }
+  if (score >= 20) return { label: 'Risque modéré', color: 'var(--warning)' }
+  return { label: 'Risque de chute élevé', color: 'var(--danger)' }
 }

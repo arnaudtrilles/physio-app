@@ -2,7 +2,7 @@ import { useState, useImperativeHandle, forwardRef } from 'react'
 import type { BilanMode, NarrativeReport } from '../../types'
 import { BilanVocalMode } from './BilanVocalMode'
 import { DictableInput, DictableTextarea } from '../VoiceMic'
-import { AmplitudeInput, ForceInput, MRCInfo, OuiNon, SectionHeader, ScoreRow, BilanModeToggle } from './shared'
+import { AmplitudeInput, ForceInput, MRCInfo, OuiNon, SectionHeader, ScoreRow, ModeTabs } from './shared'
 import { useQuestionnaires } from './questionnaires/useQuestionnaires'
 import { TestInfoButton } from './testInfo/TestInfoButton'
 import { TestResultInput, ClusterLaslettInput } from './testInputs'
@@ -23,6 +23,9 @@ import {
   type DouleurState, type RedFlagsState, type YellowFlagsState, type BlueBlackState,
   type ContratState, type PsfsItem, type MobAPGDState, type MobiliteRachisState, type MobiliteRachisRow,
 } from './bilanSections'
+import { voiceGuide } from '../voice/voiceGuide'
+import { useBilanLayout, type BilanSection } from './bilanLayout'
+import { SectionBody, SectionChooser } from './SectionLayout'
 
 export interface BilanHancheHandle {
   getData: () => Record<string, unknown>
@@ -55,7 +58,6 @@ export const BilanHanche = forwardRef<BilanHancheHandle, { initialData?: Record<
   const [mode, setMode] = useState<BilanMode>(
     (init._mode as BilanMode | undefined) ?? 'noyau'
   )
-  const coreMode = mode === 'noyau'
   const [vocalReport, setVocalReport] = useState<NarrativeReport | null>(
     (init.narrativeReport as NarrativeReport | undefined) ?? null
   )
@@ -206,7 +208,7 @@ export const BilanHanche = forwardRef<BilanHancheHandle, { initialData?: Record<
       conseils: { recos: conseils },
       questionnaireAnswers: qAnswers,
       questionnaireResults: qResults,
-      _mode: mode,
+      _mode: layout.savedMode,
       narrativeReport: vocalReport,
     }),
     setData: (d: Record<string, unknown>) => {
@@ -245,32 +247,33 @@ export const BilanHanche = forwardRef<BilanHancheHandle, { initialData?: Record<
   // Noyau EBP hanche (JOSPT Hip OA 2025 + Nonarthritic Hip 2023) : douleur, red flags, yellow flags simplifiés,
   // examen clinique (morpho simplifié + mobilité hanche 6 mouvements JOSPT imposés), force (6 mouvements hanche),
   // tests spécifiques (FABER + FADDIR obligatoires JOSPT), scores (PSFS seul), contrat, conseils.
-  type Priority = 'noyau' | 'approfondissement'
-  const allSections: { id: string; title: string; color: string; priority: Priority }[] = [
-    { id: 'infosGenerales',title: 'Infos générales',                  color: '#1A1A1A', priority: 'noyau' },
-    { id: 'douleur',       title: 'Douleur',                          color: '#1A1A1A', priority: 'noyau' },
-    { id: 'redFlags',      title: 'Red Flags 🚩',                      color: '#991b1b',        priority: 'noyau' },
-    { id: 'yellowFlags',   title: 'Yellow Flags 🟡',                   color: '#d97706',        priority: 'noyau' },
-    { id: 'blueBlackFlags',title: 'Blue / Black Flags',                color: '#7c3aed',        priority: 'approfondissement' },
-    { id: 'examClinique',  title: 'Examen clinique',                   color: '#1A1A1A', priority: 'noyau' },
-    { id: 'force',         title: 'Force musculaire',                  color: '#1A1A1A', priority: 'noyau' },
-    { id: 'neuro',         title: 'Neurologique & mécanosensibilité',  color: '#1A1A1A', priority: 'noyau' },
-    { id: 'testsSpec',     title: 'Tests spécifiques',                 color: '#1A1A1A', priority: 'noyau' },
-    { id: 'scores',        title: 'Scores fonctionnels',               color: '#1A1A1A', priority: 'noyau' },
-    { id: 'contrat',       title: 'Contrat kiné',                      color: '#059669',        priority: 'noyau' },
-    { id: 'conseils',      title: 'Conseils & recommandations',        color: '#059669',        priority: 'noyau' },
+  const allSections: BilanSection[] = [
+    { id: 'infosGenerales',title: 'Infos générales',                  color: 'var(--text-main)', priority: 'noyau' },
+    { id: 'douleur',       title: 'Douleur',                          color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'redFlags',      title: 'Red Flags',                      color: 'var(--danger)',        priority: 'noyau', more: true, locked: true },
+    { id: 'yellowFlags',   title: 'Yellow Flags',                   color: 'var(--warning)',        priority: 'noyau', more: true },
+    { id: 'blueBlackFlags',title: 'Blue / Black Flags',                color: 'var(--seance)',        priority: 'approfondissement', more: true },
+    { id: 'examClinique',  title: 'Examen clinique',                   color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'force',         title: 'Force musculaire',                  color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'neuro',         title: 'Neurologique & mécanosensibilité',  color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'testsSpec',     title: 'Tests spécifiques',                 color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'scores',        title: 'Scores fonctionnels',               color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'contrat',       title: 'Contrat kiné',                      color: 'var(--success)',        priority: 'noyau' },
+    { id: 'conseils',      title: 'Conseils & recommandations',        color: 'var(--success)',        priority: 'noyau' },
   ]
-  const sections = coreMode ? allSections.filter(s => s.priority === 'noyau') : allSections
+  const layout = useBilanLayout('hanche', allSections, mode)
 
   return (
     <div>
-      <BilanModeToggle mode={mode} onChange={setMode} />
-      {mode === 'vocal' && <BilanVocalMode zone="Hanche" patientKey={patientKey} initialReport={vocalReport} onChange={setVocalReport} />}
-      {mode !== 'vocal' && sections.map(sec => (
+      <ModeTabs vocal={mode === 'vocal'} onChange={v => setMode(v ? 'vocal' : 'noyau')} />
+      {mode === 'vocal' && <BilanVocalMode zone="Hanche" patientKey={patientKey} guide={voiceGuide('bilan', 'hanche')} initialReport={vocalReport} onChange={setVocalReport} />}
+      {mode !== 'vocal' && layout.sections.map(sec => {
+        const coreMode = !layout.isDetailed(sec.id)
+        return (
         <div key={sec.id} style={{ marginBottom: 4 }}>
-          <SectionHeader title={sec.title} open={!!open[sec.id]} onToggle={() => toggle(sec.id)} color={sec.color} badge={sec.priority === 'approfondissement' ? 'approfondissement' : undefined} />
+          <SectionHeader title={sec.title} open={!!open[sec.id]} onToggle={() => toggle(sec.id)} color={sec.color} />
           {open[sec.id] && (
-            <div style={{ paddingTop: 12, paddingBottom: 8 }}>
+            <SectionBody section={sec} layout={layout}>
 
               {sec.id === 'infosGenerales' && <InfosGeneralesSection />}
               {sec.id === 'douleur' && (
@@ -570,10 +573,12 @@ export const BilanHanche = forwardRef<BilanHancheHandle, { initialData?: Record<
                 <ConseilsSection value={conseils} onChange={setConseils} />
               )}
 
-            </div>
+            </SectionBody>
           )}
         </div>
-      ))}
+        )
+      })}
+      {mode !== 'vocal' && <SectionChooser layout={layout} />}
       {questionnaires.modal}
     </div>
   )

@@ -2,7 +2,7 @@ import { useState, useImperativeHandle, forwardRef } from 'react'
 import type { BilanMode, NarrativeReport } from '../../types'
 import { BilanVocalMode } from './BilanVocalMode'
 import { DictableInput, DictableTextarea } from '../VoiceMic'
-import { OuiNon, SectionHeader, ScoreRow, BilanModeToggle } from './shared'
+import { OuiNon, SectionHeader, ScoreRow, ModeTabs } from './shared'
 import { InfosGeneralesSection } from './InfosGeneralesSection'
 import { useQuestionnaires } from './questionnaires/useQuestionnaires'
 import { TestInfoButton } from './testInfo/TestInfoButton'
@@ -22,6 +22,9 @@ import {
   type DouleurState, type RedFlagsState, type YellowFlagsState, type BlueBlackState,
   type ContratState, type PsfsItem, type MobiliteRachisState, type MobiliteRachisRow, type MvtRepRow,
 } from './bilanSections'
+import { voiceGuide } from '../voice/voiceGuide'
+import { useBilanLayout, type BilanSection } from './bilanLayout'
+import { SectionBody, SectionChooser } from './SectionLayout'
 
 export interface BilanCervicalHandle {
   getData: () => Record<string, unknown>
@@ -42,7 +45,6 @@ export const BilanCervical = forwardRef<BilanCervicalHandle, { initialData?: Rec
   const [mode, setMode] = useState<BilanMode>(
     (init._mode as BilanMode | undefined) ?? 'noyau'
   )
-  const coreMode = mode === 'noyau'
   const [vocalReport, setVocalReport] = useState<NarrativeReport | null>(
     (init.narrativeReport as NarrativeReport | undefined) ?? null
   )
@@ -143,7 +145,7 @@ export const BilanCervical = forwardRef<BilanCervicalHandle, { initialData?: Rec
       conseils: { recos: conseils },
       questionnaireAnswers: qAnswers,
       questionnaireResults: qResults,
-      _mode: mode,
+      _mode: layout.savedMode,
       narrativeReport: vocalReport,
     }),
     setData: (d: Record<string, unknown>) => {
@@ -173,39 +175,40 @@ export const BilanCervical = forwardRef<BilanCervicalHandle, { initialData?: Rec
   // Noyau EBP cervical (JOSPT Neck Pain 2017) : red flags + 5D/3N obligatoires (sécurité vertébro-basilaire),
   // douleur, examen clinique (mobilité 6 mouvements), neuro bref, mécanosensibilité (médian),
   // mouvements répétés (McKenzie), tests spécifiques (Spurling + Distraction), NDI.
-  type Priority = 'noyau' | 'approfondissement'
-  const allSections: { id: string; title: string; color: string; priority: Priority }[] = [
-    { id: 'infosGenerales',title: 'Infos générales',                  color: '#1A1A1A', priority: 'noyau' },
-    { id: 'douleur',       title: 'Douleur',                          color: '#1A1A1A', priority: 'noyau' },
-    { id: 'redFlags',      title: 'Red Flags 🚩 + 5D 3N',              color: '#991b1b',        priority: 'noyau' },
-    { id: 'yellowFlags',   title: 'Yellow Flags 🟡',                   color: '#d97706',        priority: 'noyau' },
-    { id: 'blueBlackFlags',title: 'Blue / Black Flags',                color: '#7c3aed',        priority: 'approfondissement' },
-    { id: 'examClinique',  title: 'Examen clinique',                   color: '#1A1A1A', priority: 'noyau' },
-    { id: 'neuro',         title: 'Neurologique',                      color: '#1A1A1A', priority: 'noyau' },
-    { id: 'mecano',        title: 'Mécanosensibilité',                 color: '#1A1A1A', priority: 'noyau' },
-    { id: 'mvtRep',        title: 'Mouvements répétés',                color: '#1A1A1A', priority: 'noyau' },
-    { id: 'testsSpec',     title: 'Tests spécifiques',                 color: '#1A1A1A', priority: 'noyau' },
-    { id: 'scores',        title: 'Scores fonctionnels',               color: '#1A1A1A', priority: 'noyau' },
-    { id: 'contrat',       title: 'Contrat kiné',                      color: '#059669',        priority: 'noyau' },
-    { id: 'conseils',      title: 'Conseils & recommandations',        color: '#059669',        priority: 'noyau' },
+  const allSections: BilanSection[] = [
+    { id: 'infosGenerales',title: 'Infos générales',                  color: 'var(--text-main)', priority: 'noyau' },
+    { id: 'douleur',       title: 'Douleur',                          color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'redFlags',      title: 'Red Flags + 5D 3N',              color: 'var(--danger)',        priority: 'noyau', more: true, locked: true },
+    { id: 'yellowFlags',   title: 'Yellow Flags',                   color: 'var(--warning)',        priority: 'noyau', more: true },
+    { id: 'blueBlackFlags',title: 'Blue / Black Flags',                color: 'var(--seance)',        priority: 'approfondissement', more: true },
+    { id: 'examClinique',  title: 'Examen clinique',                   color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'neuro',         title: 'Neurologique',                      color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'mecano',        title: 'Mécanosensibilité',                 color: 'var(--text-main)', priority: 'noyau' },
+    { id: 'mvtRep',        title: 'Mouvements répétés',                color: 'var(--text-main)', priority: 'noyau' },
+    { id: 'testsSpec',     title: 'Tests spécifiques',                 color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'scores',        title: 'Scores fonctionnels',               color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'contrat',       title: 'Contrat kiné',                      color: 'var(--success)',        priority: 'noyau' },
+    { id: 'conseils',      title: 'Conseils & recommandations',        color: 'var(--success)',        priority: 'noyau' },
   ]
-  const sections = coreMode ? allSections.filter(s => s.priority === 'noyau') : allSections
+  const layout = useBilanLayout('cervical', allSections, mode)
 
   // Mobilité cervicale en noyau : 6 mouvements de base (flexion, extension, rotations D/G, inclinaisons D/G)
   // sans protrusion/rétraction (utilisés surtout pour McKenzie avancé).
-  const mobKeysDisplayed = coreMode
+  const mobKeysDisplayed = !layout.isDetailed('examClinique')
     ? MOB_CERVICAL_KEYS.filter(([k]) => ['flexion', 'extension', 'rotationD', 'rotationG', 'inclinaisonD', 'inclinaisonG'].includes(k))
     : MOB_CERVICAL_KEYS
 
   return (
     <div>
-      <BilanModeToggle mode={mode} onChange={setMode} />
-      {mode === 'vocal' && <BilanVocalMode zone="Cervical" patientKey={patientKey} initialReport={vocalReport} onChange={setVocalReport} />}
-      {mode !== 'vocal' && sections.map(sec => (
+      <ModeTabs vocal={mode === 'vocal'} onChange={v => setMode(v ? 'vocal' : 'noyau')} />
+      {mode === 'vocal' && <BilanVocalMode zone="Cervical" patientKey={patientKey} guide={voiceGuide('bilan', 'cervical')} initialReport={vocalReport} onChange={setVocalReport} />}
+      {mode !== 'vocal' && layout.sections.map(sec => {
+        const coreMode = !layout.isDetailed(sec.id)
+        return (
         <div key={sec.id} style={{ marginBottom: 4 }}>
-          <SectionHeader title={sec.title} open={!!open[sec.id]} onToggle={() => toggle(sec.id)} color={sec.color} badge={sec.priority === 'approfondissement' ? 'approfondissement' : undefined} />
+          <SectionHeader title={sec.title} open={!!open[sec.id]} onToggle={() => toggle(sec.id)} color={sec.color} />
           {open[sec.id] && (
-            <div style={{ paddingTop: 12, paddingBottom: 8 }}>
+            <SectionBody section={sec} layout={layout}>
 
               {sec.id === 'infosGenerales' && <InfosGeneralesSection />}
               {sec.id === 'douleur' && (
@@ -450,10 +453,12 @@ export const BilanCervical = forwardRef<BilanCervicalHandle, { initialData?: Rec
                 <ConseilsSection value={conseils} onChange={setConseils} />
               )}
 
-            </div>
+            </SectionBody>
           )}
         </div>
-      ))}
+        )
+      })}
+      {mode !== 'vocal' && <SectionChooser layout={layout} />}
       {questionnaires.modal}
     </div>
   )

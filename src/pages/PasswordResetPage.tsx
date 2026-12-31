@@ -116,7 +116,7 @@ export default function PasswordResetPage() {
               placeholder="8 caractères minimum"
               autoComplete="new-password"
               style={inputStyle}
-              onFocus={e => { e.currentTarget.style.borderColor = colors.primary; e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}22` }}
+              onFocus={e => { e.currentTarget.style.borderColor = colors.primary; e.currentTarget.style.boxShadow = `0 0 0 3px color-mix(in srgb, ${colors.primary} 13%, transparent)` }}
               onBlur={e => { e.currentTarget.style.borderColor = colors.borderSoft; e.currentTarget.style.boxShadow = 'none' }}
             />
           </div>
@@ -129,7 +129,7 @@ export default function PasswordResetPage() {
               placeholder="Répète le mot de passe"
               autoComplete="new-password"
               style={inputStyle}
-              onFocus={e => { e.currentTarget.style.borderColor = colors.primary; e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}22` }}
+              onFocus={e => { e.currentTarget.style.borderColor = colors.primary; e.currentTarget.style.boxShadow = `0 0 0 3px color-mix(in srgb, ${colors.primary} 13%, transparent)` }}
               onBlur={e => { e.currentTarget.style.borderColor = colors.borderSoft; e.currentTarget.style.boxShadow = 'none' }}
             />
           </div>

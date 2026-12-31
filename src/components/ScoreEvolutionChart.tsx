@@ -49,6 +49,15 @@ const SCORE_LABELS: Record<string, string> = {
   sensiC: 'CSI',
 }
 
+/**
+ * Sens d'une amélioration : 1 si un score élevé est meilleur, -1 s'il est moins bon.
+ * Absent (OSS, Oxford Hip, EFMI) quand la cotation varie selon la version : pas de couleur.
+ */
+const SCORE_DIRECTION: Record<string, 1 | -1> = {
+  ndi: -1, had: -1, dn4: -1, dash: -1, fabq: -1, eifel: -1, painDetect: -1, sensiC: -1, startBack: -1, orebro: -1,
+  koos: 1, fakps: 1, ikdc: 1, aclRsi: 1, sf36: 1, faam: 1, cumberland: 1, constantMurley: 1, rowe: 1, hoos: 1, hagos: 1,
+}
+
 // ── Helpers ─────────────────────────────────────────────────────────────
 
 function isNum(v: unknown): v is number {
@@ -146,70 +155,25 @@ function extractScores(
 
 // ── Sparkline sub-component ─────────────────────────────────────────────
 
-const SPARK_W = 160
-const SPARK_H = 60
-const SPARK_PAD = { top: 6, right: 6, bottom: 6, left: 6 }
+const SPARK_W = 120
+const SPARK_H = 40
+const PAD = 6
 
 function Sparkline({ points }: { points: DataPoint[] }) {
-  const innerW = SPARK_W - SPARK_PAD.left - SPARK_PAD.right
-  const innerH = SPARK_H - SPARK_PAD.top - SPARK_PAD.bottom
-
-  const minVal = Math.min(...points.map(p => p.value))
-  const maxVal = Math.max(...points.map(p => p.value))
-  const valRange = maxVal - minVal || 1
-
-  const minTs = points[0].ts
-  const maxTs = points[points.length - 1].ts
-  const tsRange = maxTs - minTs || 1
-
+  const values = points.map(p => p.value)
+  const min = Math.min(...values)
+  const range = Math.max(...values) - min || 1
+  const start = points[0].ts
+  const span = points[points.length - 1].ts - start || 1
   const coords = points.map(p => ({
-    x: SPARK_PAD.left + ((p.ts - minTs) / tsRange) * innerW,
-    y: SPARK_PAD.top + innerH - ((p.value - minVal) / valRange) * innerH,
+    x: PAD + ((p.ts - start) / span) * (SPARK_W - 2 * PAD),
+    y: SPARK_H - PAD - ((p.value - min) / range) * (SPARK_H - 2 * PAD),
   }))
-
-  const pathD = coords
-    .map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
-    .join(' ')
-
-  // Gradient area fill
-  const areaD =
-    pathD +
-    ` L ${coords[coords.length - 1].x.toFixed(1)} ${(SPARK_H - SPARK_PAD.bottom).toFixed(1)}` +
-    ` L ${coords[0].x.toFixed(1)} ${(SPARK_H - SPARK_PAD.bottom).toFixed(1)} Z`
-
+  const end = coords[coords.length - 1]
   return (
-    <svg
-      viewBox={`0 0 ${SPARK_W} ${SPARK_H}`}
-      style={{ width: SPARK_W, height: SPARK_H, display: 'block', flexShrink: 0 }}
-    >
-      <defs>
-        <linearGradient id="sparkFill" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="var(--primary-dark)" stopOpacity="0.2" />
-          <stop offset="100%" stopColor="var(--primary-dark)" stopOpacity="0.02" />
-        </linearGradient>
-      </defs>
-      <path d={areaD} fill="url(#sparkFill)" />
-      <path
-        d={pathD}
-        fill="none"
-        stroke="var(--primary-dark)"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      {coords.map((c, i) => (
-        <circle
-          key={i}
-          cx={c.x}
-          cy={c.y}
-          r={3}
-          fill="white"
-          stroke="var(--primary-dark)"
-          strokeWidth="1.5"
-        >
-          <title>{`${points[i].date} : ${points[i].value}`}</title>
-        </circle>
-      ))}
+    <svg width={SPARK_W} height={SPARK_H} aria-hidden="true" style={{ flexShrink: 0 }}>
+      <path d={coords.map((c, i) => `${i ? 'L' : 'M'}${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join('')} fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={end.x} cy={end.y} r={4} fill="var(--primary)" stroke="var(--surface)" strokeWidth="2" />
     </svg>
   )
 }
@@ -241,83 +205,21 @@ export const ScoreEvolutionChart = memo(function ScoreEvolutionChart({
   if (displayable.length === 0) return null
 
   return (
-    <div
-      style={{
-        background: 'var(--surface)',
-        border: '1px solid var(--border-color)',
-        borderRadius: 'var(--radius-lg)',
-        padding: '0.75rem 0.9rem',
-        marginBottom: '0.75rem',
-      }}
-    >
-      <div
-        style={{
-          fontSize: '0.75rem',
-          fontWeight: 700,
-          color: 'var(--primary-dark)',
-          letterSpacing: '0.02em',
-          marginBottom: 8,
-        }}
-      >
-        Evolution des scores fonctionnels
-      </div>
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {displayable.map(({ key, label, points }) => {
-          const first = points[0].value
-          const last = points[points.length - 1].value
-          const delta = last - first
-          const trendColor =
-            delta > 0.5 ? '#166534' : delta < -0.5 ? '#881337' : '#64748b'
-          const arrow = delta > 0.5 ? '\u2191' : delta < -0.5 ? '\u2193' : '\u2192'
-
-          return (
-            <div
-              key={key}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
-                borderBottom: '1px solid var(--border-color)',
-                paddingBottom: 8,
-              }}
-            >
-              {/* Label + values */}
-              <div style={{ minWidth: 130, flexShrink: 0 }}>
-                <div
-                  style={{
-                    fontSize: '0.72rem',
-                    fontWeight: 700,
-                    color: 'var(--text-main)',
-                    marginBottom: 2,
-                  }}
-                >
-                  {label}
-                </div>
-                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-                  <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>
-                    {first}
-                  </span>
-                  {' \u2192 '}
-                  <span style={{ fontWeight: 700, color: trendColor }}>
-                    {last}
-                  </span>
-                  {' '}
-                  <span style={{ color: trendColor, fontWeight: 600 }}>
-                    {arrow}{' '}
-                    {delta !== 0
-                      ? `${delta > 0 ? '+' : ''}${delta % 1 === 0 ? delta : delta.toFixed(1)}`
-                      : ''}
-                  </span>
-                </div>
-              </div>
-
-              {/* Sparkline */}
-              <Sparkline points={points} />
-            </div>
-          )
-        })}
-      </div>
+    <div className="chart">
+      <h4>Scores fonctionnels</h4>
+      {displayable.map(({ key, label, points }) => {
+        const first = points[0].value
+        const last = points[points.length - 1].value
+        const direction = SCORE_DIRECTION[key]
+        const color = !direction || first === last ? 'var(--text-main)' : (last - first) * direction > 0 ? 'var(--success)' : 'var(--danger)'
+        return (
+          <div key={key} className="score-row">
+            <span>{label}</span>
+            <Sparkline points={points} />
+            <b style={{ color }}>{first} → {last}</b>
+          </div>
+        )
+      })}
     </div>
   )
 })

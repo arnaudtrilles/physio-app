@@ -129,7 +129,7 @@ function calcImprovement(initial: number | undefined, final: number): number | n
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const inputStyle: React.CSSProperties = {
-  width: '100%', padding: '0.6rem 0.85rem', fontSize: '0.88rem',
+  width: '100%', padding: '0.6rem 0.85rem', fontSize: '1rem',
   color: 'var(--text-main)', background: 'var(--input-bg)',
   border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)', marginBottom: 8,
   boxSizing: 'border-box',
@@ -140,7 +140,7 @@ const taStyle: React.CSSProperties = {
 }
 
 const lblStyle: React.CSSProperties = {
-  display: 'block', fontSize: '0.82rem', fontWeight: 600,
+  display: 'block', fontSize: '0.975rem', fontWeight: 600,
   color: 'var(--text-main)', marginBottom: 4,
 }
 
@@ -404,25 +404,25 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
     <div>
       {/* Header summary */}
       <div style={{
-        background: 'linear-gradient(135deg, var(--primary), var(--primary-dark))',
+        background: 'var(--primary)',
         borderRadius: 'var(--radius-lg)', padding: '0.85rem 1rem', marginBottom: 12, color: 'white',
       }}>
-        <div style={{ fontSize: '0.78rem', opacity: 0.85, marginBottom: 2 }}>Bilan de sortie</div>
+        <div style={{ fontSize: '0.925rem', opacity: 0.85, marginBottom: 2 }}>Bilan de sortie</div>
         <div style={{ fontSize: '1.05rem', fontWeight: 700 }}>{patientName}</div>
         <div style={{ display: 'flex', gap: 12, marginTop: 8, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '0.72rem', background: 'rgba(255,255,255,0.2)', borderRadius: 6, padding: '2px 8px' }}>
+          <span style={{ fontSize: '0.9rem', background: 'rgba(255,255,255,0.2)', borderRadius: 6, padding: '2px 8px' }}>
             {zone}
           </span>
-          <span style={{ fontSize: '0.72rem', background: 'rgba(255,255,255,0.2)', borderRadius: 6, padding: '2px 8px' }}>
+          <span style={{ fontSize: '0.9rem', background: 'rgba(255,255,255,0.2)', borderRadius: 6, padding: '2px 8px' }}>
             {noteCount + (bilanCount ?? 0)} séance{(noteCount + (bilanCount ?? 0)) > 1 ? 's' : ''}
           </span>
           {prescribedSessions != null && (
-            <span style={{ fontSize: '0.72rem', background: 'rgba(255,255,255,0.2)', borderRadius: 6, padding: '2px 8px' }}>
+            <span style={{ fontSize: '0.9rem', background: 'rgba(255,255,255,0.2)', borderRadius: 6, padding: '2px 8px' }}>
               {prescribedSessions} prescrites
             </span>
           )}
           {initialBilanData?.dateBilan && (
-            <span style={{ fontSize: '0.72rem', background: 'rgba(255,255,255,0.2)', borderRadius: 6, padding: '2px 8px' }}>
+            <span style={{ fontSize: '0.9rem', background: 'rgba(255,255,255,0.2)', borderRadius: 6, padding: '2px 8px' }}>
               Depuis le {initialBilanData.dateBilan}
             </span>
           )}
@@ -440,7 +440,7 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
               {sec.id === 'motifSortie' && (
                 <>
                   <div style={{ marginBottom: 10 }}>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: 6 }}>Motif</div>
+                    <div style={{ fontSize: '0.925rem', color: 'var(--text-muted)', marginBottom: 6 }}>Motif</div>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       {MOTIFS_SORTIE.map(m => (
                         <button
@@ -477,19 +477,19 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
                   {/* EVA row */}
                   <div style={{ marginBottom: 12, padding: '10px 12px', background: 'var(--secondary)', borderRadius: 10, border: '1px solid var(--border-color)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>EVA — Initial vs Final</span>
+                      <span style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-muted)' }}>EVA — Initial vs Final</span>
                       {evnImprovement !== null && (
                         <span style={{
-                          fontSize: '0.72rem', fontWeight: 700, padding: '2px 8px', borderRadius: 4,
-                          background: evnImprovement > 0 ? '#dcfce7' : evnImprovement < 0 ? '#fef2f2' : '#f1f5f9',
-                          color: evnImprovement > 0 ? '#166534' : evnImprovement < 0 ? '#991b1b' : '#64748b',
+                          fontSize: '0.9rem', fontWeight: 700, padding: '2px 8px', borderRadius: 4,
+                          background: evnImprovement > 0 ? 'var(--success-bg)' : evnImprovement < 0 ? 'var(--danger-soft)' : 'var(--surface-muted)',
+                          color: evnImprovement > 0 ? 'var(--success)' : evnImprovement < 0 ? 'var(--danger)' : 'var(--text-muted)',
                         }}>
                           {evnImprovement > 0 ? '+' : ''}{evnImprovement}%
                         </span>
                       )}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
-                      <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', minWidth: 56 }}>INITIAL</span>
+                      <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-muted)', minWidth: 56 }}>INITIAL</span>
                       <span style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-main)', fontVariantNumeric: 'tabular-nums' }}>
                         {evnInitial != null ? evnInitial : '—'}<span style={{ fontSize: '0.65em', fontWeight: 600, color: 'var(--text-muted)', marginLeft: 2 }}>/10</span>
                       </span>
@@ -500,7 +500,7 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
                   {/* Score comparisons with interactive questionnaires */}
                   {scores.length > 0 && (
                     <div style={{ marginTop: 10 }}>
-                      <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 6 }}>
                         Scores fonctionnels (final)
                       </div>
                       {scores.filter(sc => !['sppbEquilibre', 'sppbVitesse', 'sppbLever'].includes(sc.name)).map((sc, idx) => {
@@ -516,14 +516,14 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
                         // Chrono-based scores (TUG, 5 levers)
                         if (isChrono) return (
                           <div key={idx} style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: 8, marginBottom: 6 }}>
-                            <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-main)', marginBottom: 4 }}>{SCORE_LABELS[sc.name] ?? sc.name}</div>
+                            <div style={{ fontSize: '0.975rem', fontWeight: 600, color: 'var(--text-main)', marginBottom: 4 }}>{SCORE_LABELS[sc.name] ?? sc.name}</div>
                             <Chrono value={sc.final} onChange={v => updateScore(realIdx, 'final', v)} compact />
                             {sc.initial && (
-                              <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                              <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: 4 }}>
                                 Initial : {sc.initial}s
                                 {sc.final && Number(sc.initial) !== 0 && (() => {
                                   const delta = Math.round(((Number(sc.initial) - Number(sc.final)) / Number(sc.initial)) * 100)
-                                  const color = delta > 0 ? '#166534' : delta < 0 ? '#881337' : '#64748b'
+                                  const color = delta > 0 ? 'var(--success)' : delta < 0 ? 'var(--danger)' : 'var(--text-muted)'
                                   return <span style={{ fontWeight: 700, color, marginLeft: 6 }}>({delta > 0 ? '+' : ''}{delta}%)</span>
                                 })()}
                               </div>
@@ -534,13 +534,13 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
                         // Double tâche (Oui/Non)
                         if (isDoubleTache) return (
                           <div key={idx} style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: 8, marginBottom: 6 }}>
-                            <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-main)', marginBottom: 2 }}>Double tâche</div>
-                            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginBottom: 6 }}>Le patient s'arrête de marcher pour parler ?</div>
+                            <div style={{ fontSize: '0.975rem', fontWeight: 600, color: 'var(--text-main)', marginBottom: 2 }}>Double tâche</div>
+                            <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginBottom: 6 }}>Le patient s'arrête de marcher pour parler ?</div>
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                              <button className={`choix-btn${sc.final === 'oui' ? ' active' : ''}`} onClick={() => updateScore(realIdx, 'final', sc.final === 'oui' ? '' : 'oui')} style={sc.final === 'oui' ? { background: '#fee2e2', color: '#991b1b', borderColor: '#fca5a5' } : undefined}>Oui — haut risque</button>
+                              <button className={`choix-btn${sc.final === 'oui' ? ' active' : ''}`} onClick={() => updateScore(realIdx, 'final', sc.final === 'oui' ? '' : 'oui')} style={sc.final === 'oui' ? { background: 'var(--danger-bg)', color: 'var(--danger)', borderColor: 'var(--danger-border)' } : undefined}>Oui — haut risque</button>
                               <button className={`choix-btn${sc.final === 'non' ? ' active' : ''}`} onClick={() => updateScore(realIdx, 'final', sc.final === 'non' ? '' : 'non')}>Non</button>
                             </div>
-                            {sc.initial && <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: 4 }}>Initial : {sc.initial}</div>}
+                            {sc.initial && <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: 4 }}>Initial : {sc.initial}</div>}
                           </div>
                         )
 
@@ -559,11 +559,11 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
                               result={isTinetti && tinettiResult ? { display: `${sc.final} / 28`, interpretation: tinettiResult.label, color: tinettiResult.color as 'green' | 'orange' | 'red' } : result}
                             />
                             {sc.initial && (
-                              <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', paddingLeft: 2, marginTop: -2, marginBottom: 6 }}>
+                              <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)', paddingLeft: 2, marginTop: -2, marginBottom: 6 }}>
                                 Initial : {sc.initial}
                                 {sc.final && sc.initial && Number(sc.initial) !== 0 && (() => {
                                   const delta = Math.round(((Number(sc.final) - Number(sc.initial)) / Math.abs(Number(sc.initial))) * 100)
-                                  const color = delta > 0 ? '#166534' : delta < 0 ? '#881337' : '#64748b'
+                                  const color = delta > 0 ? 'var(--success)' : delta < 0 ? 'var(--danger)' : 'var(--text-muted)'
                                   return <span style={{ fontWeight: 700, color, marginLeft: 6 }}>({delta > 0 ? '+' : ''}{delta}%)</span>
                                 })()}
                               </div>
@@ -581,7 +581,7 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
                     const hasInitial = Object.keys(initialTests).length > 0
                     return (
                       <div style={{ marginTop: 14 }}>
-                        <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                        <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 8 }}>
                           Tests spécifiques (final)
                         </div>
                         <NoyauTestsFinal
@@ -601,9 +601,9 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
                 <>
                   {objectifs.map((obj, idx) => {
                     const statusStyle: Record<StatutObjectif, { activeBg: string; activeShadow: string }> = {
-                      'Atteint':                { activeBg: '#166534', activeShadow: '0 1px 3px rgba(22,101,52,0.25)' },
-                      'Partiellement atteint':  { activeBg: '#b45309', activeShadow: '0 1px 3px rgba(180,83,9,0.25)' },
-                      'Non atteint':            { activeBg: '#881337', activeShadow: '0 1px 3px rgba(136,19,55,0.25)' },
+                      'Atteint':                { activeBg: 'var(--success)', activeShadow: '0 1px 3px rgba(22,101,52,0.25)' },
+                      'Partiellement atteint':  { activeBg: 'var(--warning)', activeShadow: '0 1px 3px rgba(180,83,9,0.25)' },
+                      'Non atteint':            { activeBg: 'var(--danger)', activeShadow: '0 1px 3px rgba(136,19,55,0.25)' },
                     }
                     return (
                       <div key={idx} style={{
@@ -618,7 +618,7 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
                               onChange={e => updateObjectif(idx, 'label', e.target.value)}
                               placeholder="Titre de l'objectif (ex: Récupérer la flexion complète)"
                               inputStyle={{
-                                width: '100%', padding: '0.55rem 0.75rem', fontSize: '0.85rem',
+                                width: '100%', padding: '0.55rem 0.75rem', fontSize: '0.975rem',
                                 border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)',
                                 boxSizing: 'border-box', color: 'var(--text-main)', background: 'var(--input-bg)',
                                 marginBottom: 0,
@@ -656,7 +656,7 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
                                   border: active ? 'none' : '1px solid var(--border-color)',
                                   background: active ? c.activeBg : 'var(--surface)',
                                   color: active ? 'white' : 'var(--text-muted)',
-                                  fontWeight: 700, fontSize: '0.78rem',
+                                  fontWeight: 700, fontSize: '0.925rem',
                                   cursor: 'pointer',
                                   boxShadow: active ? c.activeShadow : 'none',
                                   transition: 'all 0.15s',
@@ -674,7 +674,7 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
                           placeholder="Commentaire (optionnel)…"
                           rows={2}
                           textareaStyle={{
-                            width: '100%', padding: '0.55rem 0.75rem', fontSize: '0.82rem',
+                            width: '100%', padding: '0.55rem 0.75rem', fontSize: '0.975rem',
                             border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)',
                             boxSizing: 'border-box', color: 'var(--text-main)', background: 'var(--input-bg)',
                             resize: 'vertical', minHeight: 48, lineHeight: 1.5, marginBottom: 0,
@@ -691,7 +691,7 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
                         width: '100%', padding: '0.55rem', borderRadius: 10,
                         border: '1.5px solid var(--border-color)',
                         background: 'var(--input-bg)', color: 'var(--primary-dark)',
-                        fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer',
+                        fontWeight: 600, fontSize: '0.975rem', cursor: 'pointer',
                         boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
                         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
                       }}
@@ -782,8 +782,8 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
                   {/* Suivi ultérieur */}
                   <div style={{
                     padding: '0.65rem 0.8rem', borderRadius: 'var(--radius-md)',
-                    border: `1.5px solid ${suiviUlterieur ? '#fde68a' : 'var(--border-color)'}`,
-                    background: suiviUlterieur ? '#fffbeb' : 'var(--secondary)', marginBottom: 10,
+                    border: `1.5px solid ${suiviUlterieur ? 'var(--warning-border)' : 'var(--border-color)'}`,
+                    background: suiviUlterieur ? 'var(--warning-soft)' : 'var(--secondary)', marginBottom: 10,
                   }}>
                     <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                       <input
@@ -792,7 +792,7 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
                         onChange={e => setSuiviUlterieur(e.target.checked)}
                         style={{ width: 18, height: 18, accentColor: 'var(--primary)', cursor: 'pointer' }}
                       />
-                      <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-main)' }}>
+                      <span style={{ fontSize: '0.975rem', fontWeight: 600, color: 'var(--text-main)' }}>
                         Nécessité d'un suivi ultérieur
                       </span>
                     </label>
@@ -802,7 +802,7 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
                         onChange={e => setSuiviDetails(e.target.value)}
                         placeholder="Motif du suivi, délai, fréquence suggérée..."
                         rows={2}
-                        textareaStyle={{ ...taStyle, marginTop: 8, fontSize: '0.82rem' }}
+                        textareaStyle={{ ...taStyle, marginTop: 8, fontSize: '0.975rem' }}
                       />
                     )}
                   </div>
@@ -831,10 +831,10 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
           background: 'var(--input-bg)', border: '1px solid var(--border-color)',
           borderRadius: 'var(--radius-xl)',
         }}>
-          <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--primary)', marginBottom: 4 }}>
+          <div style={{ fontSize: '0.975rem', fontWeight: 700, color: 'var(--primary)', marginBottom: 4 }}>
             Courrier de sortie
           </div>
-          <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0 0 12px', lineHeight: 1.5 }}>
+          <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: '0 0 12px', lineHeight: 1.5 }}>
             Les informations de ce bilan seront reprises automatiquement dans le courrier.
           </p>
           <div style={{ display: 'flex', gap: 10 }}>
@@ -842,7 +842,7 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
               style={{
                 flex: 1, padding: '0.75rem 0.75rem', borderRadius: 'var(--radius-xl)',
                 background: 'var(--primary)', border: '1px solid var(--primary)',
-                color: 'white', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer',
+                color: 'white', fontWeight: 700, fontSize: '0.975rem', cursor: 'pointer',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
                 boxShadow: '0 1px 2px rgba(0,0,0,0.06)',
               }}>
@@ -852,8 +852,8 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
             <button type="button" onClick={() => onGenerateLetter('fin_anticipee')}
               style={{
                 flex: 1, padding: '0.75rem 0.75rem', borderRadius: 'var(--radius-xl)',
-                background: 'white', border: '1.5px solid var(--primary)',
-                color: 'var(--primary)', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer',
+                background: 'var(--surface)', border: '1.5px solid var(--primary)',
+                color: 'var(--primary)', fontWeight: 700, fontSize: '0.975rem', cursor: 'pointer',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
               }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>

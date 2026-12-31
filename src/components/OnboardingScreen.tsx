@@ -102,10 +102,10 @@ export function OnboardingScreen({ initialProfile, onComplete }: OnboardingScree
     padding: '0.45rem 0.75rem',
     borderRadius: radius.full,
     border: active ? `2px solid ${colors.primary}` : `1.5px solid ${colors.borderSoft}`,
-    background: active ? '#eff6ff' : 'transparent',
+    background: active ? 'var(--info-soft)' : 'transparent',
     color: active ? colors.primary : colors.textMuted,
     fontWeight: active ? 600 : 400,
-    fontSize: '0.78rem',
+    fontSize: '0.925rem',
     cursor: 'pointer' as const,
   })
 
@@ -155,7 +155,7 @@ export function OnboardingScreen({ initialProfile, onComplete }: OnboardingScree
                 onClick={() => photoRef.current?.click()}
                 style={{
                   width: 90, height: 90, borderRadius: '50%', overflow: 'hidden',
-                  background: `linear-gradient(135deg, ${colors.primary}, #8b5cf6)`,
+                  background: `linear-gradient(135deg, ${colors.primary}, var(--seance))`,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   cursor: 'pointer', position: 'relative',
                 }}
@@ -165,7 +165,7 @@ export function OnboardingScreen({ initialProfile, onComplete }: OnboardingScree
                   : <span style={{ fontSize: '2rem', fontWeight: 700, color: 'white' }}>{(draft.nom || '?')[0]}</span>}
               </div>
               <input ref={photoRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handlePhotoUpload} />
-              <span style={{ fontSize: '0.75rem', color: colors.textMuted }}>Appuyez pour ajouter une photo</span>
+              <span style={{ fontSize: '0.9rem', color: colors.textMuted }}>Appuyez pour ajouter une photo</span>
             </div>
 
             {/* Nom */}
@@ -206,15 +206,15 @@ export function OnboardingScreen({ initialProfile, onComplete }: OnboardingScree
                       padding: '0.6rem 0.5rem',
                       borderRadius: radius.md,
                       border: draft.profession === opt ? `2px solid ${colors.primary}` : `1.5px solid ${colors.borderSoft}`,
-                      background: draft.profession === opt ? '#eff6ff' : colors.surface,
+                      background: draft.profession === opt ? 'var(--info-soft)' : colors.surface,
                       color: draft.profession === opt ? colors.primary : colors.text,
                       fontWeight: draft.profession === opt ? 700 : 500,
-                      fontSize: '0.82rem',
+                      fontSize: '0.975rem',
                       cursor: 'pointer',
                     }}
                   >
                     {opt}
-                    <div style={{ fontSize: '0.65rem', color: colors.textMuted, fontWeight: 400, marginTop: 2 }}>
+                    <div style={{ fontSize: '0.875rem', color: colors.textMuted, fontWeight: 400, marginTop: 2 }}>
                       {opt === 'Kinésithérapeute' ? 'France' : 'Suisse / Belgique'}
                     </div>
                   </button>
@@ -239,7 +239,7 @@ export function OnboardingScreen({ initialProfile, onComplete }: OnboardingScree
         {/* Step 2: Skills & Equipment */}
         {step === 2 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.lg }}>
-            <p style={{ fontSize: '0.75rem', color: colors.textMuted, margin: 0, lineHeight: 1.5 }}>
+            <p style={{ fontSize: '0.9rem', color: colors.textMuted, margin: 0, lineHeight: 1.5 }}>
               Les propositions de prise en charge seront adaptées en fonction de vos compétences et équipements.
             </p>
 
@@ -289,7 +289,7 @@ export function OnboardingScreen({ initialProfile, onComplete }: OnboardingScree
         {/* Step 3: Contact & Address */}
         {step === 3 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.md }}>
-            <p style={{ fontSize: '0.75rem', color: colors.textMuted, margin: 0, lineHeight: 1.5 }}>
+            <p style={{ fontSize: '0.9rem', color: colors.textMuted, margin: 0, lineHeight: 1.5 }}>
               Ces informations apparaîtront en en-tête de vos courriers PDF.
             </p>
 
@@ -353,7 +353,7 @@ export function OnboardingScreen({ initialProfile, onComplete }: OnboardingScree
 
         {step === 2 && (
           <button type="button" onClick={() => setStep(3)}
-            style={{ background: 'none', border: 'none', color: colors.textMuted, fontSize: '0.78rem', cursor: 'pointer', textDecoration: 'underline' }}>
+            style={{ background: 'none', border: 'none', color: colors.textMuted, fontSize: '0.925rem', cursor: 'pointer', textDecoration: 'underline' }}>
             Passer cette étape
           </button>
         )}
@@ -363,7 +363,7 @@ export function OnboardingScreen({ initialProfile, onComplete }: OnboardingScree
               if (Date.now() - stepChangedAt.current < 400) return
               onComplete(draft)
             }}
-            style={{ background: 'none', border: 'none', color: colors.textMuted, fontSize: '0.78rem', cursor: 'pointer', textDecoration: 'underline' }}>
+            style={{ background: 'none', border: 'none', color: colors.textMuted, fontSize: '0.925rem', cursor: 'pointer', textDecoration: 'underline' }}>
             Remplir plus tard
           </button>
         )}

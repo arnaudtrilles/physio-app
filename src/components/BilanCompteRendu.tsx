@@ -1,3 +1,5 @@
+import { ScreenHeader } from '../design/ui'
+import { IconClose } from '../design/icons'
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import type { CompteRendu, CompteRenduData } from '../types'
 import { computeAge } from '../utils/clinicalPrompt'
@@ -95,61 +97,17 @@ export function BilanCompteRendu({
 
   return (
     <div className="general-info-screen slide-in-left">
-      <header className="screen-header">
-        <button className="btn-back" onClick={onBack} aria-label="Retour">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="15 18 9 12 15 6"/>
-          </svg>
-        </button>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <h2 className="title-section" style={{ marginBottom: 0 }}>Compte rendu</h2>
-          <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {headerSubParts.join(' · ')}
-          </p>
-        </div>
-        {hasContent && (
-          <button
-            onClick={handleCopy}
-            aria-label="Copier"
-            title={copied ? 'Copié !' : 'Copier le compte rendu'}
-            style={iconBtnStyle}
-          >
-            {copied ? (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="20 6 9 17 4 12"/>
-              </svg>
-            ) : (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-              </svg>
-            )}
-          </button>
-        )}
-        {onClose && (
-          <button onClick={onClose} style={iconBtnStyle} aria-label="Fermer">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-            </svg>
-          </button>
-        )}
-      </header>
+      <ScreenHeader title="Compte rendu" subtitle={headerSubParts.join(', ')} onBack={onBack}
+        actions={<>
+          {hasContent && <button type="button" className="ui-btn small" onClick={handleCopy}>{copied ? 'Copié' : 'Copier'}</button>}
+          {onClose && <button type="button" className="ui-icon-btn" onClick={onClose} aria-label="Revenir au dossier"><IconClose size={20} /></button>}
+        </>} />
 
       <div className="scroll-area" style={{ paddingBottom: '5.5rem' }}>
 
         {/* Hero — bandeau introductif style Niveau 1 */}
         <div className="ai-hero">
-          <div className="ai-hero-icon">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-              <polyline points="14 2 14 8 20 8"/>
-              <line x1="16" y1="13" x2="8" y2="13"/>
-              <line x1="16" y1="17" x2="8" y2="17"/>
-              <line x1="10" y1="9" x2="8" y2="9"/>
-            </svg>
-          </div>
           <div className="ai-hero-text">
-            <h4>Compte rendu clinique</h4>
             <p>Reformulation et structuration des données saisies. Aucune inférence clinique — le diagnostic et les décisions restent à votre charge.</p>
           </div>
         </div>
@@ -157,8 +115,8 @@ export function BilanCompteRendu({
         {/* Pas d'API key */}
         {!apiKey && (
           <div style={warnCardStyle}>
-            <div style={{ fontWeight: 700, color: '#92400e', fontSize: '0.9rem', marginBottom: 4 }}>Service IA indisponible</div>
-            <p style={{ fontSize: '0.82rem', color: '#78350f', margin: '0 0 10px' }}>Configurez votre accès dans le profil pour activer la rédaction.</p>
+            <div style={{ fontWeight: 700, color: 'var(--warning)', fontSize: '1rem', marginBottom: 4 }}>Service IA indisponible</div>
+            <p style={{ fontSize: '0.975rem', color: 'var(--warning)', margin: '0 0 10px' }}>Configurez votre accès dans le profil pour activer la rédaction.</p>
             <button onClick={onGoToProfile} className="btn-primary-luxe" style={{ marginBottom: 0 }}>Configurer</button>
           </div>
         )}
@@ -166,10 +124,10 @@ export function BilanCompteRendu({
         {/* Erreur */}
         {compteRenduError && !generating && (
           <div style={errorCardStyle}>
-            <div style={{ fontWeight: 700, color: '#991b1b', marginBottom: 4 }}>Rédaction indisponible</div>
-            <p style={{ fontSize: '0.8rem', color: '#7f1d1d', margin: 0 }}>{compteRenduError}</p>
+            <div style={{ fontWeight: 700, color: 'var(--danger)', marginBottom: 4 }}>Rédaction indisponible</div>
+            <p style={{ fontSize: '0.975rem', color: 'var(--danger)', margin: 0 }}>{compteRenduError}</p>
             {onRegenerate && (
-              <button onClick={() => onRegenerate()} style={{ marginTop: 8, fontSize: '0.82rem', color: 'var(--primary)', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+              <button onClick={() => onRegenerate()} style={{ marginTop: 8, fontSize: '0.975rem', color: 'var(--primary)', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
                 Réessayer
               </button>
             )}
@@ -258,7 +216,7 @@ export function BilanCompteRendu({
           {onFicheExercice && (
             <button
               onClick={onFicheExercice}
-              style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-lg)', background: '#f0fdf4', border: '1.5px solid #bbf7d0', color: '#15803d', fontSize: '0.9rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+              style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-lg)', background: 'var(--success-soft)', border: '1.5px solid var(--success-border)', color: 'var(--success)', fontSize: '1rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
@@ -272,7 +230,7 @@ export function BilanCompteRendu({
           {hasContent && onRegenerate && generating && (
             <button
               disabled
-              style={{ width: '100%', padding: '0.65rem', borderRadius: 'var(--radius-lg)', border: '1.5px solid var(--border-color)', background: 'white', color: 'var(--text-muted)', fontSize: '0.82rem', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: 0.8, cursor: 'wait' }}
+              style={{ width: '100%', padding: '0.65rem', borderRadius: 'var(--radius-lg)', border: '1.5px solid var(--border-color)', background: 'var(--surface)', color: 'var(--text-muted)', fontSize: '0.975rem', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: 0.8, cursor: 'wait' }}
             >
               <div className="spinner" />
               Régénération en cours…
@@ -311,7 +269,7 @@ function RegenerateControl({ onRegenerate }: { onRegenerate: (instructions?: str
     return (
       <button
         onClick={() => setOpen(true)}
-        style={{ width: '100%', padding: '0.65rem', borderRadius: 'var(--radius-lg)', border: '1.5px solid var(--border-color)', background: 'white', color: 'var(--text-muted)', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+        style={{ width: '100%', padding: '0.65rem', borderRadius: 'var(--radius-lg)', border: '1.5px solid var(--border-color)', background: 'var(--surface)', color: 'var(--text-muted)', fontSize: '0.975rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
       >
         <RefreshIcon size={15} color="var(--text-muted)" />
         Regénérer
@@ -325,7 +283,7 @@ function RegenerateControl({ onRegenerate }: { onRegenerate: (instructions?: str
       style={{
         borderRadius: 'var(--radius-lg)',
         border: '1.5px solid var(--border-color)',
-        background: 'white',
+        background: 'var(--surface)',
         padding: '0.9rem',
         boxShadow: '0 10px 30px rgba(15, 23, 42, 0.10)',
       }}
@@ -334,7 +292,7 @@ function RegenerateControl({ onRegenerate }: { onRegenerate: (instructions?: str
         <div style={{ width: 28, height: 28, borderRadius: 8, background: 'var(--secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'var(--primary)' }}>
           <WandIcon size={15} />
         </div>
-        <div style={{ flex: 1, minWidth: 0, fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-main)' }}>
+        <div style={{ flex: 1, minWidth: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)' }}>
           Modifier le compte rendu
         </div>
         <button onClick={close} aria-label="Fermer" style={{ ...iconBtnStyle, width: 26, height: 26 }}>
@@ -344,8 +302,8 @@ function RegenerateControl({ onRegenerate }: { onRegenerate: (instructions?: str
         </button>
       </div>
 
-      <p style={{ margin: '0 0 10px', fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
-        Indiquez les ajustements souhaités — vous pouvez les <strong style={{ fontWeight: 600, color: '#475569' }}>dicter</strong> ou les écrire. Le compte rendu sera regénéré en tenant compte de vos remarques.
+      <p style={{ margin: '0 0 10px', fontSize: '0.925rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
+        Indiquez les ajustements souhaités — vous pouvez les <strong style={{ fontWeight: 600, color: 'var(--text-soft)' }}>dicter</strong> ou les écrire. Le compte rendu sera regénéré en tenant compte de vos remarques.
       </p>
 
       <DictableTextarea
@@ -358,10 +316,10 @@ function RegenerateControl({ onRegenerate }: { onRegenerate: (instructions?: str
           padding: '0.6rem 0.7rem',
           borderRadius: 10,
           border: '1.5px solid var(--border-color)',
-          fontSize: '0.85rem',
+          fontSize: '0.975rem',
           lineHeight: 1.5,
           color: 'var(--text-main)',
-          background: '#f8fafc',
+          background: 'var(--surface-muted)',
           fontFamily: 'inherit',
         }}
       />
@@ -369,7 +327,7 @@ function RegenerateControl({ onRegenerate }: { onRegenerate: (instructions?: str
       <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
         <button
           onClick={close}
-          style={{ flex: '0 0 auto', padding: '0.65rem 1rem', borderRadius: 'var(--radius-lg)', border: '1.5px solid var(--border-color)', background: 'white', color: 'var(--text-muted)', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}
+          style={{ flex: '0 0 auto', padding: '0.65rem 1rem', borderRadius: 'var(--radius-lg)', border: '1.5px solid var(--border-color)', background: 'var(--surface)', color: 'var(--text-muted)', fontSize: '0.975rem', fontWeight: 600, cursor: 'pointer' }}
         >
           Annuler
         </button>
@@ -453,19 +411,19 @@ function AnamneseSection({ data }: { data: CompteRenduData['anamnese'] }) {
       )}
       {hasCtxPro && (
         <Accordion title="Contexte professionnel">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.86rem', color: '#334155', lineHeight: 1.5 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '1rem', color: 'var(--text-soft)', lineHeight: 1.5 }}>
             {data.contextePro?.actuel && (
-              <div><strong style={{ color: '#475569', fontWeight: 600 }}>Actuel :</strong> {data.contextePro.actuel}</div>
+              <div><strong style={{ color: 'var(--text-soft)', fontWeight: 600 }}>Actuel :</strong> {data.contextePro.actuel}</div>
             )}
             {data.contextePro?.anterieur && (
-              <div><strong style={{ color: '#475569', fontWeight: 600 }}>Antérieur :</strong> {data.contextePro.anterieur}</div>
+              <div><strong style={{ color: 'var(--text-soft)', fontWeight: 600 }}>Antérieur :</strong> {data.contextePro.anterieur}</div>
             )}
           </div>
         </Accordion>
       )}
       {hasCtxSport && (
         <Accordion title="Contexte sportif">
-          <p style={{ margin: 0, fontSize: '0.86rem', color: '#334155', lineHeight: 1.5 }}>{data.contexteSportif}</p>
+          <p style={{ margin: 0, fontSize: '1rem', color: 'var(--text-soft)', lineHeight: 1.5 }}>{data.contexteSportif}</p>
         </Accordion>
       )}
       {hasAtcd && (
@@ -475,12 +433,12 @@ function AnamneseSection({ data }: { data: CompteRenduData['anamnese'] }) {
               <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
                 <span aria-hidden style={{ fontSize: '0.95rem', flexShrink: 0, marginTop: 1 }}>{ANTECEDENT_ICON[a.type] ?? '📌'}</span>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: '0.86rem', color: '#0f172a' }}>
+                  <div style={{ fontSize: '1rem', color: 'var(--text-main)' }}>
                     <span style={{ fontWeight: 600 }}>{ANTECEDENT_LABEL[a.type] ?? 'Autre'} :</span> {a.libelle}
                   </div>
-                  {a.detail && <div style={{ fontSize: '0.8rem', color: '#475569', lineHeight: 1.5, marginTop: 2 }}>{a.detail}</div>}
+                  {a.detail && <div style={{ fontSize: '0.975rem', color: 'var(--text-soft)', lineHeight: 1.5, marginTop: 2 }}>{a.detail}</div>}
                   {a.lienAvecPlainte && (
-                    <div style={{ fontSize: '0.78rem', color: '#a16207', marginTop: 4, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    <div style={{ fontSize: '0.925rem', color: 'var(--warning)', marginTop: 4, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                       <span aria-hidden>💡</span>{a.lienAvecPlainte}
                     </div>
                   )}
@@ -529,8 +487,8 @@ function SymptomatologieSection({ data }: { data: CompteRenduData['symptomatolog
                 <EVNBadge value={score} />
                 {context && (
                   <span style={{
-                    fontSize: '0.74rem',
-                    color: '#64748b',
+                    fontSize: '0.9rem',
+                    color: 'var(--text-muted)',
                     fontWeight: 500,
                     lineHeight: 1.3,
                     paddingLeft: 4,
@@ -544,12 +502,12 @@ function SymptomatologieSection({ data }: { data: CompteRenduData['symptomatolog
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8, justifyContent: 'center' }}>
             {data.caractere && (
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '0.72rem', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Caractère</span>
+                <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-faint)' }}>Caractère</span>
                 <Badge variant="neutral">{data.caractere}</Badge>
               </div>
             )}
             {data.retentissement && (
-              <div style={{ display: 'inline-flex', alignItems: 'flex-start', gap: 6, fontSize: '0.82rem', color: '#a16207', lineHeight: 1.4 }}>
+              <div style={{ display: 'inline-flex', alignItems: 'flex-start', gap: 6, fontSize: '0.975rem', color: 'var(--warning)', lineHeight: 1.4 }}>
                 <SubIcon name="zap" size={13} />
                 <span>{data.retentissement}</span>
               </div>
@@ -562,10 +520,10 @@ function SymptomatologieSection({ data }: { data: CompteRenduData['symptomatolog
       {hasTopo && (
         <div>
           <div style={subLabelStyle}>📍 Topographie</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: '0.86rem', color: '#334155', lineHeight: 1.5 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: '1rem', color: 'var(--text-soft)', lineHeight: 1.5 }}>
             {data.topographie.principale && <div>{data.topographie.principale}</div>}
-            {data.topographie.predominance && <div style={{ color: '#475569' }}>Prédominance : {data.topographie.predominance}</div>}
-            {data.topographie.irradiation && <div style={{ color: '#475569' }}>Irradiation : {data.topographie.irradiation}</div>}
+            {data.topographie.predominance && <div style={{ color: 'var(--text-soft)' }}>Prédominance : {data.topographie.predominance}</div>}
+            {data.topographie.irradiation && <div style={{ color: 'var(--text-soft)' }}>Irradiation : {data.topographie.irradiation}</div>}
           </div>
         </div>
       )}
@@ -598,7 +556,7 @@ function SymptomatologieSection({ data }: { data: CompteRenduData['symptomatolog
 
       {data.evolutionTemporelle && (
         <Accordion title="Évolution temporelle">
-          <p style={{ margin: 0, fontSize: '0.86rem', color: '#334155', lineHeight: 1.5 }}>{data.evolutionTemporelle}</p>
+          <p style={{ margin: 0, fontSize: '1rem', color: 'var(--text-soft)', lineHeight: 1.5 }}>{data.evolutionTemporelle}</p>
         </Accordion>
       )}
     </div>
@@ -611,9 +569,9 @@ function FactorGroup({ title, items, variant }: {
   variant: 'aggravant' | 'soulageant' | 'tolere'
 }) {
   const palette = {
-    aggravant:  { bg: '#fef2f2', border: '#fecaca', fg: '#b91c1c' },
-    soulageant: { bg: '#f0fdf4', border: '#bbf7d0', fg: '#15803d' },
-    tolere:     { bg: '#eff6ff', border: '#bfdbfe', fg: '#1d4ed8' },
+    aggravant:  { bg: 'var(--danger-soft)', border: 'var(--danger-border)', fg: 'var(--danger)' },
+    soulageant: { bg: 'var(--success-soft)', border: 'var(--success-border)', fg: 'var(--success)' },
+    tolere:     { bg: 'var(--info-soft)', border: 'var(--info-bg)', fg: 'var(--primary)' },
   }[variant]
   return (
     <div style={{
@@ -622,10 +580,10 @@ function FactorGroup({ title, items, variant }: {
       borderRadius: 10,
       padding: '10px 12px',
     }}>
-      <div style={{ fontSize: '0.78rem', fontWeight: 700, color: palette.fg, marginBottom: 6 }}>
+      <div style={{ fontSize: '0.925rem', fontWeight: 700, color: palette.fg, marginBottom: 6 }}>
         {title}
       </div>
-      <ul style={{ margin: 0, paddingLeft: 18, fontSize: '0.86rem', color: '#1e293b', lineHeight: 1.55 }}>
+      <ul style={{ margin: 0, paddingLeft: 18, fontSize: '1rem', color: 'var(--text-main)', lineHeight: 1.55 }}>
         {items.map((label, i) => (
           <li key={i}>{label}</li>
         ))}
@@ -666,14 +624,14 @@ function ExamenSection({ data }: { data: CompteRenduData['examenClinique'] }) {
           <div style={{ ...subLabelStyle, display: 'flex', alignItems: 'center', gap: 6 }}>
             <SubIcon name="user-stand" /> Morphostatique
           </div>
-          <p style={{ margin: 0, fontSize: '0.86rem', color: '#334155', lineHeight: 1.55 }}>{data.morphostatique}</p>
+          <p style={{ margin: 0, fontSize: '1rem', color: 'var(--text-soft)', lineHeight: 1.55 }}>{data.morphostatique}</p>
         </div>
       )}
 
       {hasPalp && (
         <div>
           <div style={{ ...subLabelStyle, display: 'flex', alignItems: 'center', gap: 6 }}>
-            <SubIcon name="hand" /> Palpation <span style={{ fontWeight: 500, color: '#64748b', textTransform: 'none', letterSpacing: 0 }}>(reproduction des symptômes)</span>
+            <SubIcon name="hand" /> Palpation <span style={{ fontWeight: 500, color: 'var(--text-muted)', textTransform: 'none', letterSpacing: 0 }}>(reproduction des symptômes)</span>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {data.palpation.positifs.map((p, i) => (
@@ -696,9 +654,9 @@ function ExamenSection({ data }: { data: CompteRenduData['examenClinique'] }) {
             {data.mobilite.items.map((item, i) => (
               <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <MobilityStatus statut={item.statut} />
-                <div style={{ flex: 1, minWidth: 0, fontSize: '0.86rem', color: '#334155', lineHeight: 1.4 }}>
-                  <span style={{ fontWeight: 600, color: '#0f172a' }}>{item.mouvement}</span>
-                  {item.detail && <span style={{ color: '#64748b' }}> — {item.detail}</span>}
+                <div style={{ flex: 1, minWidth: 0, fontSize: '1rem', color: 'var(--text-soft)', lineHeight: 1.4 }}>
+                  <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>{item.mouvement}</span>
+                  {item.detail && <span style={{ color: 'var(--text-muted)' }}> — {item.detail}</span>}
                 </div>
               </div>
             ))}
@@ -708,7 +666,7 @@ function ExamenSection({ data }: { data: CompteRenduData['examenClinique'] }) {
 
       {complementaire.length > 0 && (
         <Accordion title="Examen complémentaire" rightHint={`${complementaire.length} NR`}>
-          <ul style={{ margin: 0, paddingLeft: 16, fontSize: '0.82rem', color: '#64748b', lineHeight: 1.6 }}>
+          <ul style={{ margin: 0, paddingLeft: 16, fontSize: '0.975rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>
             {complementaire.map((c, i) => <li key={i}>{c}</li>)}
           </ul>
         </Accordion>
@@ -756,11 +714,11 @@ function ProjetSection({ data }: { data: CompteRenduData['projetTherapeutique'] 
                 style={{
                   display: 'flex', alignItems: 'flex-start', gap: 8,
                   padding: '7px 10px', borderRadius: 8,
-                  background: '#f8fafc', border: '1px solid #e2e8f0',
-                  fontSize: '0.86rem', color: '#0f172a', lineHeight: 1.4,
+                  background: 'var(--surface-muted)', border: '1px solid var(--border-color)',
+                  fontSize: '1rem', color: 'var(--text-main)', lineHeight: 1.4,
                 }}
               >
-                <span aria-hidden style={{ color: '#15803d', fontWeight: 700, flexShrink: 0 }}>✓</span>
+                <span aria-hidden style={{ color: 'var(--success)', fontWeight: 700, flexShrink: 0 }}>✓</span>
                 <span>{t}</span>
               </div>
             ))}
@@ -798,9 +756,9 @@ function parseHypothesesBlocks(description: string): {
 
 function HypothesisColoredBlock({ label, text, accent }: { label: string; text: string; accent: 'green' | 'orange' | 'red' }) {
   const palette = {
-    green:  { bg: '#f0fdf4', border: '#bbf7d0', text: '#166534', iconBg: '#dcfce7', iconStroke: '#16a34a' },
-    orange: { bg: '#fff7ed', border: '#fed7aa', text: '#9a3412', iconBg: '#ffedd5', iconStroke: '#c2410c' },
-    red:    { bg: '#fff1f2', border: '#fecdd3', text: '#9f1239', iconBg: '#ffe4e6', iconStroke: '#e11d48' },
+    green:  { bg: 'var(--success-soft)', border: 'var(--success-border)', text: 'var(--success)', iconBg: 'var(--success-bg)', iconStroke: 'var(--success)' },
+    orange: { bg: 'var(--interm-soft)', border: 'var(--interm-border)', text: 'var(--interm)', iconBg: 'var(--interm-bg)', iconStroke: 'var(--interm)' },
+    red:    { bg: 'var(--danger-soft)', border: 'var(--danger-border)', text: 'var(--danger)', iconBg: 'var(--danger-bg)', iconStroke: 'var(--danger)' },
   }[accent]
   return (
     <div style={{ background: palette.bg, border: `1.5px solid ${palette.border}`, borderRadius: 12, padding: '0.85rem', marginBottom: 10 }}>
@@ -808,9 +766,9 @@ function HypothesisColoredBlock({ label, text, accent }: { label: string; text: 
         <div style={{ width: 28, height: 28, borderRadius: 8, background: palette.iconBg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
           <BookIcon size={16} color={palette.iconStroke} />
         </div>
-        <div style={{ fontSize: '0.82rem', fontWeight: 700, color: palette.text }}>{label}</div>
+        <div style={{ fontSize: '0.975rem', fontWeight: 700, color: palette.text }}>{label}</div>
       </div>
-      <p style={{ margin: 0, fontSize: '0.85rem', lineHeight: 1.55, color: 'var(--text-main)', whiteSpace: 'pre-wrap' }}>{text}</p>
+      <p style={{ margin: 0, fontSize: '0.975rem', lineHeight: 1.55, color: 'var(--text-main)', whiteSpace: 'pre-wrap' }}>{text}</p>
     </div>
   )
 }
@@ -844,11 +802,11 @@ function HypothesisBlock({ text }: { text: string }) {
     <div
       style={{
         padding: '12px 14px',
-        background: '#fff7ed',
-        border: '1px solid #fed7aa',
+        background: 'var(--interm-soft)',
+        border: '1px solid var(--interm-border)',
         borderRadius: 10,
-        fontSize: '0.86rem',
-        color: '#1e293b',
+        fontSize: '1rem',
+        color: 'var(--text-main)',
         lineHeight: 1.6,
         whiteSpace: 'pre-wrap',
       }}
@@ -863,9 +821,9 @@ function HypothesisBlock({ text }: { text: string }) {
             marginTop: 6,
             background: 'none',
             border: 'none',
-            color: '#c2410c',
+            color: 'var(--interm)',
             fontWeight: 600,
-            fontSize: '0.78rem',
+            fontSize: '0.925rem',
             cursor: 'pointer',
             padding: 0,
           }}
@@ -889,12 +847,12 @@ function ConseilsSection({ data }: { data: CompteRenduData['conseilsPatient'] })
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {hasExos && (
         <div>
-          <div style={subLabelStyle}>🏋️ Exercices enseignés <span style={{ color: '#94a3b8', fontWeight: 500 }}>({data.exercicesEnseignes.length})</span></div>
+          <div style={subLabelStyle}>🏋️ Exercices enseignés <span style={{ color: 'var(--text-faint)', fontWeight: 500 }}>({data.exercicesEnseignes.length})</span></div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {data.exercicesEnseignes.map((e, i) => (
               <Accordion key={i} title={e.nom}>
-                <p style={{ margin: 0, fontSize: '0.84rem', color: '#334155', lineHeight: 1.55 }}>
-                  {e.detail ? e.detail : <em style={{ color: '#94a3b8' }}>Pas de modalité détaillée renseignée</em>}
+                <p style={{ margin: 0, fontSize: '0.975rem', color: 'var(--text-soft)', lineHeight: 1.55 }}>
+                  {e.detail ? e.detail : <em style={{ color: 'var(--text-faint)' }}>Pas de modalité détaillée renseignée</em>}
                 </p>
               </Accordion>
             ))}
@@ -904,15 +862,15 @@ function ConseilsSection({ data }: { data: CompteRenduData['conseilsPatient'] })
 
       {hasEdu && (
         <div style={{
-          background: '#eff6ff',
-          border: '1px solid #bfdbfe',
+          background: 'var(--info-soft)',
+          border: '1px solid var(--info-bg)',
           borderRadius: 10,
           padding: '10px 12px',
         }}>
-          <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#1d4ed8', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div style={{ fontSize: '0.925rem', fontWeight: 700, color: 'var(--primary)', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
             <SubIcon name="book-open" /> Éducation thérapeutique
           </div>
-          <ul style={{ margin: 0, paddingLeft: 18, fontSize: '0.86rem', color: '#1e293b', lineHeight: 1.55 }}>
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: '1rem', color: 'var(--text-main)', lineHeight: 1.55 }}>
             {data.educationTherapeutique.map((c, i) => (
               <li key={i}>{c}</li>
             ))}
@@ -927,8 +885,8 @@ function ConseilsSection({ data }: { data: CompteRenduData['conseilsPatient'] })
 
 function HighlightBox({ pictogram, label, children, tint = 'blue' }: { pictogram?: SubIconName; label: string; children: ReactNode; tint?: 'blue' | 'amber' }) {
   const palette = tint === 'amber'
-    ? { bg: '#fffbeb', border: '#fde68a', labelFg: '#a16207' }
-    : { bg: '#eff6ff', border: '#bfdbfe', labelFg: '#1d4ed8' }
+    ? { bg: 'var(--warning-soft)', border: 'var(--warning-border)', labelFg: 'var(--warning)' }
+    : { bg: 'var(--info-soft)', border: 'var(--info-bg)', labelFg: 'var(--primary)' }
   return (
     <div
       style={{
@@ -938,10 +896,10 @@ function HighlightBox({ pictogram, label, children, tint = 'blue' }: { pictogram
         borderRadius: 10,
       }}
     >
-      <div style={{ fontSize: '0.78rem', fontWeight: 700, color: palette.labelFg, marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
+      <div style={{ fontSize: '0.925rem', fontWeight: 700, color: palette.labelFg, marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
         {pictogram && <SubIcon name={pictogram} size={14} />}{label}
       </div>
-      <div style={{ fontSize: '0.86rem', color: '#1e293b', lineHeight: 1.5, fontWeight: 400 }}>
+      <div style={{ fontSize: '1rem', color: 'var(--text-main)', lineHeight: 1.5, fontWeight: 400 }}>
         {children}
       </div>
     </div>
@@ -1017,16 +975,16 @@ function SubIcon({ name, size = 14, color = 'currentColor' }: { name: SubIconNam
 
 function EmptyState({ message }: { message: string }) {
   return (
-    <p style={{ margin: 0, fontSize: '0.82rem', color: '#94a3b8', fontStyle: 'italic', lineHeight: 1.5 }}>
+    <p style={{ margin: 0, fontSize: '0.975rem', color: 'var(--text-faint)', fontStyle: 'italic', lineHeight: 1.5 }}>
       {message}
     </p>
   )
 }
 
 const subLabelStyle = {
-  fontSize: '0.78rem',
+  fontSize: '0.925rem',
   fontWeight: 700,
-  color: '#475569',
+  color: 'var(--text-soft)',
   marginBottom: 6,
   letterSpacing: '0.02em',
 } as const
@@ -1036,13 +994,13 @@ const subLabelStyle = {
 type Accent = 'red' | 'rose' | 'green' | 'orange' | 'indigo' | 'purple' | 'cyan'
 
 const ACCENT_META: Record<Accent, { fg: string; bgIcon: string }> = {
-  red:    { fg: '#dc2626', bgIcon: '#fee2e2' },
-  rose:   { fg: '#e11d48', bgIcon: '#ffe4e6' },
-  green:  { fg: '#16a34a', bgIcon: '#dcfce7' },
-  orange: { fg: '#ea580c', bgIcon: '#ffedd5' },
-  indigo: { fg: '#4f46e5', bgIcon: '#e0e7ff' },
-  purple: { fg: '#9333ea', bgIcon: '#f3e8ff' },
-  cyan:   { fg: '#0891b2', bgIcon: '#cffafe' },
+  red:    { fg: 'var(--danger)', bgIcon: 'var(--danger-bg)' },
+  rose:   { fg: 'var(--danger)', bgIcon: 'var(--danger-bg)' },
+  green:  { fg: 'var(--success)', bgIcon: 'var(--success-bg)' },
+  orange: { fg: 'var(--interm)', bgIcon: 'var(--interm-bg)' },
+  indigo: { fg: 'var(--seance)', bgIcon: 'var(--seance-bg)' },
+  purple: { fg: '#9333ea', bgIcon: 'var(--seance-bg)' },
+  cyan:   { fg: 'var(--primary)', bgIcon: '#cffafe' },
 }
 
 function SectionCard({ title, icon, accent, children }: { title: string; icon: ReactElement; accent: Accent; children: ReactNode }) {
@@ -1100,7 +1058,7 @@ function SkeletonBlock({ h, w, r = 4 }: { h: number; w: string; r?: number }) {
       height: h,
       width: w,
       borderRadius: r,
-      background: 'linear-gradient(90deg, #e2e8f0 0%, #f1f5f9 50%, #e2e8f0 100%)',
+      background: 'linear-gradient(90deg, var(--border-color) 0%, var(--surface-muted) 50%, var(--border-color) 100%)',
       backgroundSize: '200% 100%',
       animation: 'skeleton-pulse 1.5s ease-in-out infinite',
       marginTop: 6,
@@ -1243,16 +1201,16 @@ const warnCardStyle: React.CSSProperties = {
   marginBottom: 12,
   padding: 14,
   borderRadius: 12,
-  background: '#fffbeb',
-  border: '1px solid #fde68a',
+  background: 'var(--warning-soft)',
+  border: '1px solid var(--warning-border)',
 }
 
 const errorCardStyle: React.CSSProperties = {
   marginBottom: 12,
   padding: 14,
   borderRadius: 12,
-  background: '#fef2f2',
-  border: '1px solid #fecaca',
+  background: 'var(--danger-soft)',
+  border: '1px solid var(--danger-border)',
 }
 
 export type { CompteRendu }

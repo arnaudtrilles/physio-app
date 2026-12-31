@@ -31,7 +31,7 @@ const BilanNoteIntermediaire = lazy(() => import('./components/BilanNoteIntermed
 const BilanEvolutionIA = lazy(() => import('./components/BilanEvolutionIA').then(m => ({ default: m.BilanEvolutionIA })))
 const LetterGenerator = lazy(() => import('./components/letters/LetterGenerator').then(m => ({ default: m.LetterGenerator })))
 import { generatePDF } from './utils/pdfGenerator'
-import { getBilanType, BODY_ZONES, BILAN_ZONE_LABELS, DEFAULT_ZONE_FOR_BILAN } from './utils/bilanRouter'
+import { getBilanType, BILAN_ZONE_LABELS, DEFAULT_ZONE_FOR_BILAN } from './utils/bilanRouter'
 import { buildPDFReportPrompt, buildSortiePDFPrompt, computeAge } from './utils/clinicalPrompt'
 import { hashInputs, documentFingerprint, getCachedBilanPDF, setCachedBilanPDF, getCachedAnalysePDF, setCachedAnalysePDF } from './utils/pdfCache'
 import { buildVerbalConsentDoc } from './utils/pdfPersistence'
@@ -49,6 +49,7 @@ const BilanSortie = lazy(() => import('./components/BilanSortie').then(m => ({ d
 // pdfToImages tire pdfjs-dist (~976 Ko) : import dynamique au point d'appel
 // (upload d'un PDF) pour le sortir du chunk principal. Voir handler onChange.
 import { NoteSeance } from './components/NoteSeance'
+import { previousSessions } from './components/session/sessionModel'
 import type { NoteSeanceHandle, NoteSeanceData, ExerciceDomicile } from './components/NoteSeance'
 import { DictableTextarea } from './components/VoiceMic'
 import { PDFPreview } from './components/PDFPreview'
@@ -90,15 +91,22 @@ import { colors as c } from './design/tokens'
 import { ProfilePage } from './components/profile/ProfilePage'
 import { PricingPage } from './components/pricing/PricingPage'
 import { SettingsPage } from './components/settings/SettingsPage'
+import { AppNav, type NavTab } from './components/AppNav'
+import { ConfirmDialog, ScreenHeader } from './design/ui'
+import { ActionSheet, BottomSheet } from './design/sheets'
+import { IconAlertTriangle, IconClipboard, IconClose, IconFileText, IconUser } from './design/icons'
 import { DashboardPage } from './components/home/DashboardPage'
+import { QuickAddPatientSheet } from './components/patient/QuickAddPatientSheet'
+import { buildPatientOverviews, isEmptyBilan, ZONE_NAMES } from './utils/patientOverview'
 import { DatabaseProvider } from './components/database/DatabaseContext'
 import { DatabasePage } from './components/database/DatabasePage'
-import { ZonePickerSheet } from './components/shared/ZonePicker'
+import { ZoneIcon, ZonePickerSheet } from './components/shared/ZonePicker'
 import { IdentityStep } from './components/wizard/IdentityStep'
 import { VerbalConsentStep } from './components/consent/VerbalConsentStep'
 import { GeneralInfoProvider } from './components/bilans/InfosGeneralesSection'
 import { DocumentAttachmentSection } from './components/DocumentAttachmentSection'
 import './App.css'
+import './design/ui.css'
 import { phCapture, phIdentify, phReset, phOptIn, phOptOut, phIsOptedIn } from './lib/posthog'
 
 type Step = 'dashboard' | 'database' | 'profile' | 'settings' | 'pricing' | 'identity' | 'consent' | 'bilan_zone' | 'bilan_intermediaire' | 'note_intermediaire' | 'note_seance' | 'pdf_preview' | 'analyse_ia' | 'evolution_ia' | 'fiche_exercice' | 'letter' | 'bilan_sortie'
@@ -112,8 +120,8 @@ class ErrorBoundary extends Component<{ children: ReactNode; onReset?: () => voi
     if (this.state.error) {
       return (
         <div style={{ padding: '2rem', textAlign: 'center' }}>
-          <p style={{ fontSize: '1rem', fontWeight: 700, color: '#dc2626', marginBottom: 8 }}>Une erreur est survenue</p>
-          <p style={{ fontSize: '0.82rem', color: '#78716c', marginBottom: 16 }}>{this.state.error.message}</p>
+          <p style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--danger)', marginBottom: 8 }}>Une erreur est survenue</p>
+          <p style={{ fontSize: '0.975rem', color: 'var(--text-muted)', marginBottom: 16 }}>{this.state.error.message}</p>
           <button onClick={() => { this.setState({ error: null }); this.props.onReset?.() }}
             style={{ padding: '0.5rem 1.2rem', borderRadius: 8, border: 'none', background: 'var(--primary)', color: 'white', fontWeight: 600, cursor: 'pointer' }}>
             Revenir
@@ -133,16 +141,16 @@ const DEMO_DB: BilanRecord[] = [
   { id:3,  nom:'BERGER',   prenom:'Thomas', dateNaissance:'12/05/1982', dateBilan:'12/11/2025', zoneCount:1, evn:5, zone:'Épaule Droite', pathologie:'Tendinite de la coiffe des rotateurs', avatarBg:'var(--primary-light)', bilanType:'epaule', status:'complet', sexe:'masculin' },
   { id:4,  nom:'BERGER',   prenom:'Thomas', dateNaissance:'12/05/1982', dateBilan:'26/11/2025', zoneCount:1, evn:4, zone:'Épaule Droite', pathologie:'Tendinite de la coiffe des rotateurs', avatarBg:'var(--primary-light)', bilanType:'epaule', status:'complet', sexe:'masculin' },
   { id:5,  nom:'BERGER',   prenom:'Thomas', dateNaissance:'12/05/1982', dateBilan:'10/12/2025', zoneCount:1, evn:3, zone:'Épaule Droite', pathologie:'Tendinite de la coiffe des rotateurs', avatarBg:'var(--primary-light)', bilanType:'epaule', status:'complet', sexe:'masculin' },
-  { id:6,  nom:'MARCHAND', prenom:'Sophie', dateNaissance:'03/08/1990', dateBilan:'01/10/2025', zoneCount:1, evn:7, zone:'Genou Droit',   pathologie:'Syndrome fémoro-patellaire',           avatarBg:'#8b5cf6', bilanType:'genou',  status:'complet', sexe:'feminin' },
-  { id:7,  nom:'MARCHAND', prenom:'Sophie', dateNaissance:'03/08/1990', dateBilan:'15/10/2025', zoneCount:1, evn:5, zone:'Genou Droit',   pathologie:'Syndrome fémoro-patellaire',           avatarBg:'#8b5cf6', bilanType:'genou',  status:'complet', sexe:'feminin' },
-  { id:8,  nom:'MARCHAND', prenom:'Sophie', dateNaissance:'03/08/1990', dateBilan:'29/10/2025', zoneCount:1, evn:6, zone:'Genou Droit',   pathologie:'Syndrome fémoro-patellaire',           avatarBg:'#8b5cf6', bilanType:'genou',  status:'complet', sexe:'feminin' },
-  { id:9,  nom:'MARCHAND', prenom:'Sophie', dateNaissance:'03/08/1990', dateBilan:'12/11/2025', zoneCount:1, evn:4, zone:'Genou Droit',   pathologie:'Syndrome fémoro-patellaire',           avatarBg:'#8b5cf6', bilanType:'genou',  status:'complet', sexe:'feminin' },
-  { id:10, nom:'MARCHAND', prenom:'Sophie', dateNaissance:'03/08/1990', dateBilan:'26/11/2025', zoneCount:1, evn:3, zone:'Genou Droit',   pathologie:'Syndrome fémoro-patellaire',           avatarBg:'#8b5cf6', bilanType:'genou',  status:'complet', sexe:'feminin' },
-  { id:11, nom:'MARCHAND', prenom:'Sophie', dateNaissance:'03/08/1990', dateBilan:'10/12/2025', zoneCount:1, evn:2, zone:'Genou Droit',   pathologie:'Syndrome fémoro-patellaire',           avatarBg:'#8b5cf6', bilanType:'genou',  status:'complet', sexe:'feminin' },
-  { id:12, nom:'PETIT',    prenom:'Lucas',  dateNaissance:'22/11/1975', dateBilan:'05/11/2025', zoneCount:2, evn:9, zone:'Rachis Lombaire',pathologie:'Lombalgie chronique commune',          avatarBg:'#f97316', bilanType:'lombaire',status:'complet', sexe:'masculin' },
-  { id:13, nom:'PETIT',    prenom:'Lucas',  dateNaissance:'22/11/1975', dateBilan:'19/11/2025', zoneCount:2, evn:7, zone:'Rachis Lombaire',pathologie:'Lombalgie chronique commune',          avatarBg:'#f97316', bilanType:'lombaire',status:'complet', sexe:'masculin' },
-  { id:14, nom:'PETIT',    prenom:'Lucas',  dateNaissance:'22/11/1975', dateBilan:'03/12/2025', zoneCount:2, evn:8, zone:'Rachis Lombaire',pathologie:'Lombalgie chronique commune',          avatarBg:'#f97316', bilanType:'lombaire',status:'complet', sexe:'masculin' },
-  { id:15, nom:'PETIT',    prenom:'Lucas',  dateNaissance:'22/11/1975', dateBilan:'17/12/2025', zoneCount:2, evn:6, zone:'Rachis Lombaire',pathologie:'Lombalgie chronique commune',          avatarBg:'#f97316', bilanType:'lombaire',status:'complet', sexe:'masculin' },
+  { id:6,  nom:'MARCHAND', prenom:'Sophie', dateNaissance:'03/08/1990', dateBilan:'01/10/2025', zoneCount:1, evn:7, zone:'Genou Droit',   pathologie:'Syndrome fémoro-patellaire',           avatarBg:'var(--seance)', bilanType:'genou',  status:'complet', sexe:'feminin' },
+  { id:7,  nom:'MARCHAND', prenom:'Sophie', dateNaissance:'03/08/1990', dateBilan:'15/10/2025', zoneCount:1, evn:5, zone:'Genou Droit',   pathologie:'Syndrome fémoro-patellaire',           avatarBg:'var(--seance)', bilanType:'genou',  status:'complet', sexe:'feminin' },
+  { id:8,  nom:'MARCHAND', prenom:'Sophie', dateNaissance:'03/08/1990', dateBilan:'29/10/2025', zoneCount:1, evn:6, zone:'Genou Droit',   pathologie:'Syndrome fémoro-patellaire',           avatarBg:'var(--seance)', bilanType:'genou',  status:'complet', sexe:'feminin' },
+  { id:9,  nom:'MARCHAND', prenom:'Sophie', dateNaissance:'03/08/1990', dateBilan:'12/11/2025', zoneCount:1, evn:4, zone:'Genou Droit',   pathologie:'Syndrome fémoro-patellaire',           avatarBg:'var(--seance)', bilanType:'genou',  status:'complet', sexe:'feminin' },
+  { id:10, nom:'MARCHAND', prenom:'Sophie', dateNaissance:'03/08/1990', dateBilan:'26/11/2025', zoneCount:1, evn:3, zone:'Genou Droit',   pathologie:'Syndrome fémoro-patellaire',           avatarBg:'var(--seance)', bilanType:'genou',  status:'complet', sexe:'feminin' },
+  { id:11, nom:'MARCHAND', prenom:'Sophie', dateNaissance:'03/08/1990', dateBilan:'10/12/2025', zoneCount:1, evn:2, zone:'Genou Droit',   pathologie:'Syndrome fémoro-patellaire',           avatarBg:'var(--seance)', bilanType:'genou',  status:'complet', sexe:'feminin' },
+  { id:12, nom:'PETIT',    prenom:'Lucas',  dateNaissance:'22/11/1975', dateBilan:'05/11/2025', zoneCount:2, evn:9, zone:'Rachis Lombaire',pathologie:'Lombalgie chronique commune',          avatarBg:'var(--interm)', bilanType:'lombaire',status:'complet', sexe:'masculin' },
+  { id:13, nom:'PETIT',    prenom:'Lucas',  dateNaissance:'22/11/1975', dateBilan:'19/11/2025', zoneCount:2, evn:7, zone:'Rachis Lombaire',pathologie:'Lombalgie chronique commune',          avatarBg:'var(--interm)', bilanType:'lombaire',status:'complet', sexe:'masculin' },
+  { id:14, nom:'PETIT',    prenom:'Lucas',  dateNaissance:'22/11/1975', dateBilan:'03/12/2025', zoneCount:2, evn:8, zone:'Rachis Lombaire',pathologie:'Lombalgie chronique commune',          avatarBg:'var(--interm)', bilanType:'lombaire',status:'complet', sexe:'masculin' },
+  { id:15, nom:'PETIT',    prenom:'Lucas',  dateNaissance:'22/11/1975', dateBilan:'17/12/2025', zoneCount:2, evn:6, zone:'Rachis Lombaire',pathologie:'Lombalgie chronique commune',          avatarBg:'var(--interm)', bilanType:'lombaire',status:'complet', sexe:'masculin' },
 ]
 
 // Avec un vrai compte, des patients fictifs seraient envoyés dans son dossier cloud.
@@ -167,8 +175,6 @@ async function eraseDeviceAndReload(): Promise<void> {
 function App() {
   const { user, loading: authLoading, signOut } = useAuth()
   const [theme, setTheme] = useTheme()
-  const [language, setLanguage] = useLocalStorage<'fr' | 'de' | 'en'>('physio_lang', 'fr')
-  const [notificationsEnabled, setNotificationsEnabled] = useLocalStorage<boolean>('physio_notif', true)
   const [analyticsEnabled, setAnalyticsEnabled] = useState(() => phIsOptedIn())
 
   // Verrou applicatif (D6). Le flag est persistant (opt-in, défaut désactivé →
@@ -199,80 +205,6 @@ function App() {
   const [tutorialIdx, setTutorialIdx] = useState(0)
 
   const [step, setStep] = useState<Step>('dashboard')
-  // ── iOS-style swipe navigation ──────────────────────────────────────────────
-  const swipeRef = useRef<{ x: number; y: number; dir: 'h' | 'v' | null } | null>(null)
-  const [swipeDragX, setSwipeDragX] = useState(0)
-  const [slideEntry, setSlideEntry] = useState<'from-left' | 'from-right' | null>(null)
-  const [slideReady, setSlideReady] = useState(false)
-  const swipedNav = useRef(false) // prevents fade-in after swipe
-
-  const onTouchStart = (e: React.TouchEvent) => {
-    if (slideEntry) return
-    swipeRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, dir: null }
-  }
-  const onTouchMove = (e: React.TouchEvent) => {
-    if (!swipeRef.current || slideEntry) return
-    const dx = e.touches[0].clientX - swipeRef.current.x
-    const dy = e.touches[0].clientY - swipeRef.current.y
-    if (!swipeRef.current.dir) {
-      if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
-        swipeRef.current.dir = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v'
-      }
-      return
-    }
-    if (swipeRef.current.dir !== 'h') return
-    if (step === 'dashboard' && dx > 0) setSwipeDragX(dx)
-    else if (step === 'database' && !selectedPatient && dx < 0) setSwipeDragX(dx)
-    else if (step === 'database' && selectedPatient && dx > 0) setSwipeDragX(dx)
-  }
-  const onTouchEnd = (e: React.TouchEvent) => {
-    if (!swipeRef.current || swipeRef.current.dir !== 'h' || slideEntry) {
-      swipeRef.current = null
-      setSwipeDragX(0)
-      return
-    }
-    const dx = e.changedTouches[0].clientX - swipeRef.current.x
-    swipeRef.current = null
-
-    if (step === 'dashboard' && dx > 80) {
-      setSwipeDragX(0)
-      swipedNav.current = true
-      setSlideEntry('from-left'); setSlideReady(false)
-      setSelectedPatient(null); setSearchQuery(''); setStep('database')
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        setSlideReady(true)
-        setTimeout(() => { setSlideEntry(null); setSlideReady(false) }, 420)
-      }))
-    } else if (step === 'database' && selectedPatient && dx > 80) {
-      setSwipeDragX(0)
-      swipedNav.current = true
-      setSlideEntry('from-left'); setSlideReady(false)
-      setSelectedPatient(null)
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        setSlideReady(true)
-        setTimeout(() => { setSlideEntry(null); setSlideReady(false) }, 420)
-      }))
-    } else if (step === 'database' && !selectedPatient && dx < -80) {
-      setSwipeDragX(0)
-      swipedNav.current = true
-      setSlideEntry('from-right'); setSlideReady(false)
-      setStep('dashboard')
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        setSlideReady(true)
-        setTimeout(() => { setSlideEntry(null); setSlideReady(false) }, 420)
-      }))
-    } else {
-      setSwipeDragX(0)
-    }
-  }
-  const swipeDragStyle: React.CSSProperties = swipeDragX ? {
-    transform: `translateX(${swipeDragX}px)`,
-    opacity: Math.max(0.3, 1 - Math.abs(swipeDragX) / 400),
-  } : {}
-  const slideEntryStyle: React.CSSProperties = slideEntry ? {
-    transform: slideReady ? 'translateX(0)' : `translateX(${slideEntry === 'from-left' ? '-100%' : '100%'})`,
-    transition: slideReady ? 'transform 0.38s cubic-bezier(0.32, 0.72, 0, 1)' : 'none',
-  } : {}
   const [initialLetterType, setInitialLetterType] = useState<string | null>(null)
   const [bilanSortieForLetter, setBilanSortieForLetter] = useState<Record<string, unknown> | null>(null)
   const { toasts, showToast, removeToast } = useToast()
@@ -470,8 +402,6 @@ function App() {
   const [ficheExerciceSource, setFicheExerciceSource] = useState<{ type: 'note' | 'intermediaire'; id: number } | null>(null)
   const [bilanZoneBackStep, setBilanZoneBackStep] = useState<'identity' | 'database'>('identity')
   const [deletingBilanId, setDeletingBilanId] = useState<number | null>(null)
-  const [editingLabelBilanId, setEditingLabelBilanId] = useState<number | null>(null)
-  const [labelDraft, setLabelDraft] = useState('')
   const [resumeBilan, setResumeBilan] = useState<{ record: BilanRecord; bilanNum: number } | null>(null)
   // testingApiKey / apiKeyStatus removed — Vertex AI, no client key needed
   const [selectedPatient, setSelectedPatient] = useState<string | null>(null)
@@ -493,17 +423,17 @@ function App() {
   const [currentBilanIntermediaireId, setCurrentBilanIntermediaireId] = useState<number | null>(null)
   const [currentBilanIntermediaireData, setCurrentBilanIntermediaireData] = useState<Record<string, unknown> | null>(null)
   const [bilanIntermediaireZone, setBilanIntermediaireZone] = useState<string | null>(null)
-  const [showIntermediaireZoneSelector, setShowIntermediaireZoneSelector] = useState(false)
   const [deletingIntermediaireId, setDeletingIntermediaireId] = useState<number | null>(null)
   const [currentIntermediaireForNote, setCurrentIntermediaireForNote] = useState<BilanIntermediaireRecord | null>(null)
   const [currentIntermediaireHistorique, setCurrentIntermediaireHistorique] = useState<BilanIntermediaireEntry[]>([])
   const [currentNoteSeanceId, setCurrentNoteSeanceId] = useState<number | null>(null)
   const [currentNoteSeanceData, setCurrentNoteSeanceData] = useState<NoteSeanceData | null>(null)
   const [noteSeanceZone, setNoteSeanceZone] = useState<string | null>(null)
-  const [showNoteSeanceZoneSelector, setShowNoteSeanceZoneSelector] = useState(false)
+  // Date choisie dans la note ouverte (AAAA-MM-JJ) ; null = date d'origine, ou aujourd'hui.
+  const [noteSeanceDate, setNoteSeanceDate] = useState<string | null>(null)
+  const [noteVocal, setNoteVocal] = useState(false)
+  const [leavingNote, setLeavingNote] = useState(false)
   const [deletingNoteSeanceId, setDeletingNoteSeanceId] = useState<number | null>(null)
-  const [openAnalyseNoteIds, setOpenAnalyseNoteIds] = useState<Set<number>>(new Set())
-  const [openNoteDetailIds, setOpenNoteDetailIds] = useState<Set<number>>(new Set())
   // Timeline compacte : une seule ligne dépliée à la fois (clé = `bilan-${id}` | `note-${id}` | `interm-${id}`).
   // Ouvrir une autre ligne replie la courante — évite le scroll infini quand le patient a beaucoup d'éléments.
   const [openTimelineKey, setOpenTimelineKey] = useState<string | null>(null)
@@ -626,7 +556,6 @@ function App() {
   // ── UI state for Command Center refonte ───────────────────────────────────
   const [consultationChooserOpen, setConsultationChooserOpen] = useState(false)
   const [showQuickAddPatient, setShowQuickAddPatient] = useState(false)
-  const [quickAddData, setQuickAddData] = useState({ nom: '', prenom: '', dateNaissance: '', sexe: '' as '' | 'masculin' | 'feminin', zone: '', evn: '', pathologie: '', notes: '' })
   const [pdfPreviewMarkdown, setPdfPreviewMarkdown] = useState('')
   const [pdfPreviewZone, setPdfPreviewZone] = useState('')
   const [pdfPreviewTitle, setPdfPreviewTitle] = useState('')
@@ -920,7 +849,7 @@ Règles :
   const handleSaveNote = () => {
     const data = noteSeanceRef.current?.getData()
     if (!data) return
-    const now = new Date().toLocaleDateString('fr-FR')
+    const pickedDate = noteSeanceDate?.split('-').reverse().join('/')
     const patKey = pk(formData.nom || 'Anonyme', formData.prenom)
     const avatarBg = db.find(r => pk(r.nom || 'Anonyme', r.prenom || '') === patKey)?.avatarBg
     const bilanType = getBilanType(noteSeanceZone ?? '')
@@ -929,7 +858,7 @@ Règles :
       : String(getPatientNotes(patKey).filter(r => (r.bilanType ?? getBilanType(r.zone ?? '')) === bilanType).length + 1)
     if (currentNoteSeanceId !== null) {
       setDbNotes(prev => prev.map(r =>
-        r.id === currentNoteSeanceId ? { ...r, data, dateSeance: now, numSeance } : r
+        r.id === currentNoteSeanceId ? { ...r, data, dateSeance: pickedDate || r.dateSeance, numSeance } : r
       ))
     } else {
       setDbNotes(prev => [...prev, {
@@ -939,7 +868,7 @@ Règles :
         nom: formData.nom,
         prenom: formData.prenom,
         dateNaissance: formData.dateNaissance,
-        dateSeance: now,
+        dateSeance: pickedDate || new Date().toLocaleDateString('fr-FR'),
         numSeance,
         zone: noteSeanceZone ?? '',
         bilanType,
@@ -950,10 +879,11 @@ Règles :
     setCurrentNoteSeanceId(null)
     setCurrentNoteSeanceData(null)
     setNoteSeanceZone(null)
+    setNoteSeanceDate(null)
     phCapture('note_seance_saved', { zone: noteSeanceZone, bilanType })
     setSelectedPatient(patKey)
     setStep('database')
-    showToast('Note de séance enregistrée ✓', 'success')
+    showToast('Séance enregistrée', 'success')
   }
 
   const openNoteIntermediaire = (rec: BilanIntermediaireRecord) => {
@@ -1804,6 +1734,40 @@ Règles :
 
   // Patients archivés : données conservées, masquées dans l'UI
   const visibleDb = db.filter(r => !r.archivedAt)
+  const patients = buildPatientOverviews({ db: visibleDb, dbIntermediaires, dbNotes, dbClosedTreatments, dbPrescriptions })
+
+  const openPatientList = () => { setSelectedPatient(null); setSearchQuery(''); setStep('database') }
+  const startNewPatient = () => { resetForm(); setSelectedBodyZone(null); setPatientMode('new'); setStep('identity') }
+
+  const zoneRecordFor = (patKey: string, type: BilanType): string =>
+    [...getPatientBilans(patKey), ...getPatientIntermediaires(patKey), ...getPatientNotes(patKey)]
+      .find(r => (r.bilanType ?? getBilanType(r.zone ?? '')) === type)?.zone ?? DEFAULT_ZONE_FOR_BILAN[type] ?? ''
+
+  const openSessionNote = (patKey: string, type: BilanType) => {
+    const who = getPatientBilans(patKey)[0] ?? getPatientNotes(patKey)[0] ?? getPatientIntermediaires(patKey)[0]
+    setFormData(prev => ({ ...prev, nom: who?.nom ?? '', prenom: who?.prenom ?? '', dateNaissance: who?.dateNaissance ?? '' }))
+    setNoteSeanceZone(zoneRecordFor(patKey, type))
+    setCurrentNoteSeanceId(null)
+    setCurrentNoteSeanceData(null)
+    setStep('note_seance')
+  }
+
+  /** Nouvelle séance en un geste : la zone n'est demandée que s'il y en a plusieurs en cours. */
+  const startSession = (patKey: string) => {
+    setSelectedPatient(patKey)
+    const open = getPatientBilanTypes(patKey).filter(t => !isTreatmentClosed(patKey, t))
+    if (open.length === 1) openSessionNote(patKey, open[0])
+    else if (open.length > 1) setLetterZonePicker({ action: 'seance' })
+    else setStep('database')
+  }
+
+  // Les formulaires occupent tout l'écran : pas de navigation qui ferait perdre une saisie.
+  const NAV_TABS: Partial<Record<Step, NavTab>> = { dashboard: 'home', database: 'patients', settings: 'settings', pricing: 'settings' }
+  const navTab = NAV_TABS[step]
+  const goToTab = (tab: NavTab) => {
+    if (tab === 'patients') openPatientList()
+    else setStep(tab === 'home' ? 'dashboard' : 'settings')
+  }
 
   // Auth gate: loading → login → app
   if (authLoading) {
@@ -1862,7 +1826,7 @@ Règles :
 
   return (
     <VoicePatientProvider value={voicePatientRef}>
-    <div className="app-container" ref={appContainerRef}>
+    <div className={`app-container${navTab ? ' with-nav' : ''}${step === 'database' && selectedPatient ? ' detail-open' : ''}`} ref={appContainerRef}>
       {showSplash && <SplashScreen onDone={() => { sessionStorage.setItem('splash_ts', Date.now().toString()); setShowSplash(false) }} />}
       {tutorialActive && !showSplash && (
         <Tutorial
@@ -1878,26 +1842,24 @@ Règles :
         />
       )}
       <ToastContainer toasts={toasts} onRemove={removeToast} />
+      {navTab && <AppNav current={navTab} onSelect={goToTab} />}
+      <main className={`app-main${step === 'dashboard' ? ' wide' : step === 'database' ? ' full' : ''}`}>
 
       {/* ── Dashboard ──────────────────────────────────────────────────────────── */}
       {step === 'dashboard' && (
         <DashboardPage
           profile={profile}
-          db={visibleDb}
-          dbIntermediaires={dbIntermediaires}
-          dbNotes={dbNotes}
-          dbClosedTreatments={dbClosedTreatments}
-          slideEntry={slideEntry}
-          swipedNav={swipedNav}
-          swipeDragStyle={swipeDragStyle}
-          slideEntryStyle={slideEntryStyle}
-          onTouchStart={onTouchStart}
-          onTouchMove={onTouchMove}
-          onTouchEnd={onTouchEnd}
-          onOpenSettings={() => setStep('settings')}
+          patients={patients}
+          visits={[
+            ...visibleDb.filter(r => !isEmptyBilan(r)).map(r => parseFrDate(r.dateBilan)),
+            ...dbIntermediaires.map(r => parseFrDate(r.dateBilan)),
+            ...dbNotes.map(r => parseFrDate(r.dateSeance)),
+          ]}
+          onOpenProfile={() => setStep('profile')}
           onOpenPatient={(key) => { setSelectedPatient(key); setStep('database') }}
-          onAllPatients={() => { swipedNav.current = false; setSelectedPatient(null); setSearchQuery(''); setStep('database') }}
-          onNewPatient={() => { resetForm(); setSelectedBodyZone(null); setPatientMode('new'); setStep('identity') }}
+          onAllPatients={openPatientList}
+          onNewPatient={startNewPatient}
+          onNewSession={startSession}
         />
       )}
 
@@ -1907,6 +1869,8 @@ Règles :
           apiKey,
           consultationChooserOpen,
           db: visibleDb,
+          patients,
+          startSession,
           dbIntermediaires,
           dbNotes,
           dbObjectifs,
@@ -1914,10 +1878,6 @@ Règles :
           dbPrescriptions,
           expandedClosedEpisodes,
           exportingRecordId,
-          editingLabelBilanId,
-          labelDraft,
-          openAnalyseNoteIds,
-          openNoteDetailIds,
           openTimelineKey,
           orphanPopupOpen,
           rxDocViewer,
@@ -1927,10 +1887,6 @@ Règles :
           rxGroupPicker,
           searchQuery,
           selectedPatient,
-          slideEntry,
-          slideEntryStyle,
-          swipeDragStyle,
-          swipedNav,
           setBilanDocuments,
           setBilanIntermediaireZone,
           setBilanNotes,
@@ -1952,18 +1908,14 @@ Règles :
           setDeletingIntermediaireId,
           setDeletingNoteSeanceId,
           setDeletingPatientKey,
-          setEditingLabelBilanId,
           setEvolutionZoneType,
           setExpandedClosedEpisodes,
           setFicheBackStep,
           setFicheExerciceContextOverride,
           setFicheExerciceSource,
           setFormData,
-          setLabelDraft,
           setLetterZonePicker,
           setNoteSeanceZone,
-          setOpenAnalyseNoteIds,
-          setOpenNoteDetailIds,
           setOrphanPopupOpen,
           setPatientDocMaskingQueue,
           setPatientMode,
@@ -1991,23 +1943,18 @@ Règles :
           getPatientIntermediaires,
           getPatientNotes,
           getTreatmentEpisodes,
-          improvDelta,
           isBirthday,
           isPrescriptionCurrent,
           isTreatmentClosed,
           isZoneCollapsed,
           openNoteIntermediaire,
           parseFrDate,
-          patientGeneralScore,
           recordAIAudit,
           reopenTreatment,
           showToast,
           stripMd,
           toggleTimeline,
           toggleZoneCollapsed,
-          onTouchEnd,
-          onTouchMove,
-          onTouchStart,
         }}>
           <DatabasePage />
         </DatabaseProvider>
@@ -2043,74 +1990,39 @@ Règles :
 
       {/* ── Delete patient confirmation ─────────────────────────────────────────── */}
       {deletingPatientKey && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: '1.5rem' }}>
-          <div style={{ background: 'var(--surface)', padding: '1.5rem', borderRadius: 'var(--radius-xl)', width: '100%', maxWidth: '360px', boxShadow: 'var(--shadow-2xl)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
-              <div style={{ width: 40, height: 40, borderRadius: '50%', background: '#fef2f2', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#dc2626" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-              </div>
-              <div>
-                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--primary-dark)' }}>Archiver le patient</h3>
-                <p style={{ margin: '0.25rem 0 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>{deletingPatientKey}</p>
-              </div>
-            </div>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-main)', lineHeight: 1.5, margin: '0 0 1.25rem' }}>
-              Ce patient n'apparaîtra plus dans l'application. Ses bilans, séances et documents restent <strong>conservés</strong>.
-            </p>
-            <div style={{ display: 'flex', gap: '0.75rem' }}>
-              <button
-                onClick={() => setDeletingPatientKey(null)}
-                style={{ flex: 1, padding: '0.7rem', borderRadius: 'var(--radius-lg)', background: 'var(--secondary)', border: '1px solid var(--border-color)', color: 'var(--text-main)', fontWeight: 600, fontSize: '0.88rem', cursor: 'pointer' }}>
-                Annuler
-              </button>
-              <button
-                onClick={() => {
-                  const patKey = deletingPatientKey
-                  // Soft delete : on conserve les données, on masque juste le patient
-                  const archivedAt = new Date().toISOString()
-                  setDb(prev => prev.map(b => (pk(b.nom || 'Anonyme', b.prenom || '') === patKey ? { ...b, archivedAt } : b)))
-                  phCapture('patient_deleted')
-                  setDeletingPatientKey(null)
-                  setSelectedPatient(null)
-                  showToast('Patient archivé (données conservées)', 'success')
-                }}
-                style={{ flex: 1, padding: '0.7rem', borderRadius: 'var(--radius-lg)', background: '#dc2626', border: 'none', color: 'white', fontWeight: 700, fontSize: '0.88rem', cursor: 'pointer' }}>
-                Archiver
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmDialog
+          danger
+          title={`Archiver ${deletingPatientKey} ?`}
+          confirmLabel="Archiver"
+          onCancel={() => setDeletingPatientKey(null)}
+          onConfirm={() => {
+            const patKey = deletingPatientKey
+            // Soft delete : on conserve les données, on masque juste le patient
+            const archivedAt = new Date().toISOString()
+            setDb(prev => prev.map(b => (pk(b.nom || 'Anonyme', b.prenom || '') === patKey ? { ...b, archivedAt } : b)))
+            phCapture('patient_deleted')
+            setDeletingPatientKey(null)
+            setSelectedPatient(null)
+            showToast('Patient archivé', 'success')
+          }}
+        >
+          Ce patient n’apparaîtra plus dans l’application. Ses bilans, séances et documents restent conservés.
+        </ConfirmDialog>
       )}
 
       {/* ── Migration sexe : complétion obligatoire à l'ouverture d'une ancienne fiche patient ── */}
       {sexeMigrationTarget && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2100, padding: '1.5rem' }}>
-          <div style={{ background: 'var(--surface)', padding: '1.5rem', borderRadius: 'var(--radius-xl)', width: '100%', maxWidth: '380px', boxShadow: 'var(--shadow-2xl)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem' }}>
-              <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary-light)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-              </div>
-              <div>
-                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--primary-dark)' }}>Complétion requise</h3>
-                <p style={{ margin: '0.2rem 0 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>{sexeMigrationTarget.prenom} {sexeMigrationTarget.nom}</p>
-              </div>
-            </div>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-main)', lineHeight: 1.5, margin: '0 0 1rem' }}>
-              Cette fiche patient a été créée avant l'ajout du champ <strong>Sexe</strong>. Merci de le renseigner pour permettre un accord grammatical correct dans les bilans envoyés aux médecins.
-            </p>
-            <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem' }}>
-              {([
-                { value: 'masculin', label: 'Masculin' },
-                { value: 'feminin', label: 'Féminin' },
-              ] as const).map(opt => (
-                <button key={opt.value} type="button"
-                  onClick={() => setSexeMigrationChoice(opt.value)}
-                  style={{ flex: 1, padding: '0.7rem 0.85rem', borderRadius: 'var(--radius-full)', border: sexeMigrationChoice === opt.value ? '2px solid var(--primary)' : '1.5px solid var(--border-color)', background: sexeMigrationChoice === opt.value ? 'var(--secondary)' : 'var(--input-bg)', color: sexeMigrationChoice === opt.value ? 'var(--primary-dark)' : 'var(--text-muted)', fontWeight: sexeMigrationChoice === opt.value ? 600 : 400, fontSize: '0.88rem', cursor: 'pointer' }}>
-                  {opt.label}
-                </button>
-              ))}
+        <div className="ui-dialog-backdrop">
+          <div role="dialog" aria-modal="true" aria-label="Sexe du patient" className="ui-dialog">
+            <h2>Sexe de {sexeMigrationTarget.prenom} {sexeMigrationTarget.nom}</h2>
+            <div className="ui-dialog-body">Il manque dans ce dossier et sert à accorder correctement les courriers et les comptes rendus.</div>
+            <div className="ui-tabs">
+              <button type="button" aria-selected={sexeMigrationChoice === 'masculin'} onClick={() => setSexeMigrationChoice('masculin')}>Masculin</button>
+              <button type="button" aria-selected={sexeMigrationChoice === 'feminin'} onClick={() => setSexeMigrationChoice('feminin')}>Féminin</button>
             </div>
             <button
+              type="button"
+              className="ui-btn primary"
               disabled={!sexeMigrationChoice}
               onClick={() => {
                 if (sexeMigrationChoice !== 'masculin' && sexeMigrationChoice !== 'feminin') return
@@ -2129,7 +2041,7 @@ Règles :
                 setSexeMigrationChoice('')
                 showToast('Sexe enregistré', 'success')
               }}
-              style={{ width: '100%', padding: '0.8rem', borderRadius: 'var(--radius-lg)', background: !sexeMigrationChoice ? 'var(--border-color)' : 'var(--primary)', color: !sexeMigrationChoice ? 'var(--text-muted)' : 'white', fontWeight: 700, fontSize: '0.9rem', border: 'none', cursor: !sexeMigrationChoice ? 'not-allowed' : 'pointer' }}>
+              style={{ width: '100%', marginTop: 16 }}>
               Valider
             </button>
           </div>
@@ -2157,7 +2069,7 @@ Règles :
       {step === 'pricing' && (
         <PricingPage
           currentPlan={profile.plan}
-          onClose={() => setStep('profile')}
+          onClose={() => setStep('settings')}
         />
       )}
 
@@ -2165,16 +2077,11 @@ Règles :
         <SettingsPage
           theme={theme}
           onChangeTheme={setTheme}
-          language={language}
-          onChangeLanguage={setLanguage}
-          notificationsEnabled={notificationsEnabled}
-          onToggleNotifications={setNotificationsEnabled}
           syncStatus={syncStatus}
           isOnline={isOnline}
           cloudDocsPending={cloudDocsPending}
           onRepairDocuments={repairDocuments}
           onDeleteLostDocuments={deleteLostDocuments}
-          onBack={() => setStep('dashboard')}
           onProfile={() => setStep('profile')}
           onPricing={() => setStep('pricing')}
           onRelaunchTutorial={() => { setTutorialIdx(0); setTutorialActive(true); localStorage.removeItem('physio_tutorial_done'); setStep('dashboard') }}
@@ -2201,76 +2108,36 @@ Règles :
         </ErrorBoundary>
       )}
 
-      {/* ── Delete confirmation dialog ─────────────────────────────────────────── */}
+      {/* ── Suppressions ───────────────────────────────────────────────────────── */}
       {deletingBilanId !== null && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 3000, padding: '1.5rem' }}>
-          <div style={{ background: 'var(--surface)', padding: '1.5rem', borderRadius: 'var(--radius-xl)', width: '100%', maxWidth: '360px', boxShadow: 'var(--shadow-2xl)' }}>
-            <div style={{ fontWeight: 700, color: '#dc2626', fontSize: '1rem', marginBottom: '0.5rem' }}>Supprimer ce bilan ?</div>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 1.25rem', lineHeight: 1.5 }}>
-              Cette action est irréversible. L'analyse et la fiche d'exercices associées seront également supprimées.
-            </p>
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={() => setDeletingBilanId(null)}
-                style={{ flex: 1, padding: '0.7rem', borderRadius: 10, background: 'var(--secondary)', border: '1px solid var(--border-color)', color: 'var(--text-main)', fontWeight: 600, fontSize: '0.9rem', cursor: 'pointer' }}>
-                Annuler
-              </button>
-              <button onClick={() => {
-                  setDb(prev => prev.filter(r => r.id !== deletingBilanId))
-                  setDeletingBilanId(null)
-                  showToast('Bilan supprimé', 'success')
-                }}
-                style={{ flex: 1, padding: '0.7rem', borderRadius: 10, background: '#dc2626', border: 'none', color: 'white', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer' }}>
-                Supprimer
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmDialog danger title="Supprimer ce bilan ?" confirmLabel="Supprimer" onCancel={() => setDeletingBilanId(null)}
+          onConfirm={() => {
+            setDb(prev => prev.filter(r => r.id !== deletingBilanId))
+            setDeletingBilanId(null)
+            showToast('Bilan supprimé', 'success')
+          }}>
+          Son compte rendu et sa fiche d’exercices seront perdus aussi. Cette action est définitive.
+        </ConfirmDialog>
       )}
-
-      {/* ── Delete intermédiaire confirmation ─────────────────────────────────── */}
       {deletingIntermediaireId !== null && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 3000, padding: '1.5rem' }}>
-          <div style={{ background: 'var(--surface)', padding: '1.5rem', borderRadius: 'var(--radius-xl)', width: '100%', maxWidth: '360px', boxShadow: 'var(--shadow-2xl)' }}>
-            <div style={{ fontWeight: 700, color: '#c2410c', fontSize: '1rem', marginBottom: '0.5rem' }}>Supprimer ce bilan intermédiaire ?</div>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 1.25rem', lineHeight: 1.5 }}>Cette action est irréversible.</p>
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={() => setDeletingIntermediaireId(null)}
-                style={{ flex: 1, padding: '0.7rem', borderRadius: 10, background: 'var(--secondary)', border: '1px solid var(--border-color)', color: 'var(--text-main)', fontWeight: 600, fontSize: '0.9rem', cursor: 'pointer' }}>
-                Annuler
-              </button>
-              <button onClick={() => {
-                  setDbIntermediaires(prev => prev.filter(r => r.id !== deletingIntermediaireId))
-                  setDeletingIntermediaireId(null)
-                  showToast('Bilan intermédiaire supprimé', 'success')
-                }}
-                style={{ flex: 1, padding: '0.7rem', borderRadius: 10, background: '#c2410c', border: 'none', color: 'white', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer' }}>
-                Supprimer
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmDialog danger title="Supprimer ce bilan ?" confirmLabel="Supprimer" onCancel={() => setDeletingIntermediaireId(null)}
+          onConfirm={() => {
+            setDbIntermediaires(prev => prev.filter(r => r.id !== deletingIntermediaireId))
+            setDeletingIntermediaireId(null)
+            showToast('Bilan supprimé', 'success')
+          }}>
+          Cette action est définitive.
+        </ConfirmDialog>
       )}
-
-      {/* ── Zone selector for intermédiaire ────────────────────────────────────── */}
-      {showIntermediaireZoneSelector && selectedPatient && (
-        <ZonePickerSheet
-          title="Zone du bilan intermédiaire"
-          accent="#c2410c"
-          accentBg="#fff7ed"
-          accentBorder="#fed7aa"
-          onSelect={(zone) => {
-            if (!requirePlan('bilans_intermediaires')) { setShowIntermediaireZoneSelector(false); return }
-            const bilans = getPatientBilans(selectedPatient)
-            const firstRec = bilans[0]
-            setFormData(prev => ({ ...prev, nom: firstRec?.nom ?? '', prenom: firstRec?.prenom ?? '', dateNaissance: firstRec?.dateNaissance ?? '' }))
-            setBilanIntermediaireZone(zone)
-            setCurrentBilanIntermediaireId(null)
-            setCurrentBilanIntermediaireData(getIntermediairePreFill(selectedPatient, zone))
-            setShowIntermediaireZoneSelector(false)
-            setStep('bilan_intermediaire')
-          }}
-          onClose={() => setShowIntermediaireZoneSelector(false)}
-        />
+      {deletingNoteSeanceId !== null && (
+        <ConfirmDialog danger title="Supprimer cette séance ?" confirmLabel="Supprimer" onCancel={() => setDeletingNoteSeanceId(null)}
+          onConfirm={() => {
+            setDbNotes(prev => prev.filter(r => r.id !== deletingNoteSeanceId))
+            setDeletingNoteSeanceId(null)
+            showToast('Séance supprimée', 'success')
+          }}>
+          Cette action est définitive.
+        </ConfirmDialog>
       )}
 
       {/* ── Zone selector pour les 4 actions du ConsultationChooser ──────────── */}
@@ -2286,27 +2153,17 @@ Règles :
           if (action === 'bilan_sortie') return allTypes.filter(t => !isTreatmentClosed(patKey, t) && typesWithBilans.has(t))
           return allTypes // 'letter' : rétrospectif autorisé sur les PEC clôturées
         })()
-        const zoneLabelForType = (t: BilanType): string => BILAN_ZONE_LABELS[t]
-        const firstZoneForType = (t: BilanType): string => {
-          const firstRec = [...getPatientBilans(patKey), ...getPatientIntermediaires(patKey), ...getPatientNotes(patKey)].find(r => (r.bilanType ?? getBilanType(r.zone ?? '')) === t)
-          return firstRec?.zone ?? DEFAULT_ZONE_FOR_BILAN[t] ?? ''
-        }
         const titleForAction: Record<typeof action, string> = {
-          seance: 'Séance — quelle PEC ?',
-          intermediaire: 'Bilan intermédiaire — quelle PEC ?',
-          bilan_sortie: 'Bilan de sortie — quelle PEC ?',
-          letter: 'Courrier — quelle PEC ?',
+          seance: 'Séance pour quelle zone ?',
+          intermediaire: 'Bilan intermédiaire de quelle zone ?',
+          bilan_sortie: 'Bilan de sortie de quelle zone ?',
+          letter: 'Courrier pour quelle zone ?',
         }
         const runAction = (t: BilanType) => {
-          const zone = firstZoneForType(t)
+          const zone = zoneRecordFor(patKey, t)
           setLetterZonePicker(null)
           if (action === 'seance') {
-            const firstRec = getPatientBilans(patKey)[0] ?? getPatientNotes(patKey)[0] ?? getPatientIntermediaires(patKey)[0]
-            setFormData(prev => ({ ...prev, nom: firstRec?.nom ?? '', prenom: firstRec?.prenom ?? '', dateNaissance: firstRec?.dateNaissance ?? '' }))
-            setNoteSeanceZone(zone)
-            setCurrentNoteSeanceId(null)
-            setCurrentNoteSeanceData(null)
-            setStep('note_seance')
+            openSessionNote(patKey, t)
           } else if (action === 'intermediaire') {
             if (!requirePlan('bilans_intermediaires')) { setLetterZonePicker(null); return }
             const firstRec = getPatientBilans(patKey)[0] ?? getPatientNotes(patKey)[0] ?? getPatientIntermediaires(patKey)[0]
@@ -2329,87 +2186,17 @@ Règles :
           }
         }
         return (
-          <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 3000 }}
-               onClick={() => setLetterZonePicker(null)}>
-            <div onClick={e => e.stopPropagation()}
-                 style={{ background: 'var(--surface)', padding: '1.5rem 1.25rem 2rem', borderRadius: '20px 20px 0 0', width: '100%', maxWidth: 480, boxShadow: 'var(--shadow-2xl)' }}>
-              <div style={{ width: 40, height: 4, background: 'var(--border-color)', borderRadius: 2, margin: '0 auto 1rem' }} />
-              <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--primary-dark)', marginBottom: 4 }}>
-                {titleForAction[action]}
-              </div>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '0 0 1rem' }}>
-                Ce patient a plusieurs prises en charge. Choisis celle à inclure.
-              </p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {typesForAction.map(t => {
-                  const closed = isTreatmentClosed(patKey, t)
-                  return (
-                    <button
-                      key={t}
-                      onClick={() => runAction(t)}
-                      style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0.85rem 1rem', borderRadius: 12, border: `1.5px solid ${closed ? '#86efac' : 'var(--border-color)'}`, background: closed ? '#f0fdf4' : 'var(--surface)', color: 'var(--text-main)', fontWeight: 600, fontSize: '0.88rem', cursor: 'pointer', textAlign: 'left' }}>
-                      <div style={{ width: 4, height: 22, background: closed ? '#16a34a' : 'var(--primary)', borderRadius: 2 }} />
-                      <span style={{ flex: 1 }}>{zoneLabelForType(t)}</span>
-                      {closed && <span style={{ fontSize: '0.62rem', fontWeight: 700, background: '#16a34a', color: 'white', padding: '2px 8px', borderRadius: 999, textTransform: 'uppercase' }}>Terminée</span>}
-                    </button>
-                  )
-                })}
-              </div>
-              <button onClick={() => setLetterZonePicker(null)}
-                style={{ marginTop: 12, width: '100%', padding: '0.75rem', borderRadius: 12, background: 'var(--secondary)', border: '1px solid var(--border-color)', color: 'var(--text-muted)', fontWeight: 600, fontSize: '0.88rem', cursor: 'pointer' }}>
-                Annuler
+          <BottomSheet open onClose={() => setLetterZonePicker(null)} title={titleForAction[action]}>
+            {typesForAction.map(t => (
+              <button key={t} type="button" className="choice" onClick={() => runAction(t)}>
+                <span className="entry-icon tone-primary"><ZoneIcon zone={DEFAULT_ZONE_FOR_BILAN[t]} size={21} /></span>
+                <span className="ui-row-text ui-row-title">{ZONE_NAMES[t]}</span>
+                {isTreatmentClosed(patKey, t) && <span className="ui-badge tone-muted">Terminée</span>}
               </button>
-            </div>
-          </div>
+            ))}
+          </BottomSheet>
         )
       })()}
-
-      {/* ── Zone selector for note de séance ──────────────────────────────────── */}
-      {showNoteSeanceZoneSelector && selectedPatient && (
-        <ZonePickerSheet
-          title="Zone de la note de séance"
-          accent="#6d28d9"
-          accentBg="#f5f3ff"
-          accentBorder="#ddd6fe"
-          onSelect={(zone) => {
-            const bilans = getPatientBilans(selectedPatient)
-            const firstRec = bilans[0]
-            setFormData(prev => ({ ...prev, nom: firstRec?.nom ?? '', prenom: firstRec?.prenom ?? '', dateNaissance: firstRec?.dateNaissance ?? '' }))
-            setNoteSeanceZone(zone)
-            setCurrentNoteSeanceId(null)
-            setCurrentNoteSeanceData(null)
-            setShowNoteSeanceZoneSelector(false)
-            setStep('note_seance')
-          }}
-          onClose={() => setShowNoteSeanceZoneSelector(false)}
-        />
-      )}
-
-      {/* ── Delete note de séance confirmation ─────────────────────────────────── */}
-      {deletingNoteSeanceId !== null && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 3000, padding: '1.5rem' }}>
-          <div style={{ background: 'var(--surface)', padding: '1.5rem', borderRadius: 'var(--radius-xl)', width: '100%', maxWidth: '360px', boxShadow: 'var(--shadow-2xl)' }}>
-            <div style={{ fontWeight: 700, color: '#dc2626', fontSize: '1rem', marginBottom: '0.5rem' }}>Supprimer cette note ?</div>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 1.25rem', lineHeight: 1.5 }}>
-              Cette action est irréversible.
-            </p>
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={() => setDeletingNoteSeanceId(null)}
-                style={{ flex: 1, padding: '0.7rem', borderRadius: 10, background: 'var(--secondary)', border: '1px solid var(--border-color)', color: 'var(--text-main)', fontWeight: 600, fontSize: '0.9rem', cursor: 'pointer' }}>
-                Annuler
-              </button>
-              <button onClick={() => {
-                  setDbNotes(prev => prev.filter(r => r.id !== deletingNoteSeanceId))
-                  setDeletingNoteSeanceId(null)
-                  showToast('Note supprimée', 'info')
-                }}
-                style={{ flex: 1, padding: '0.7rem', borderRadius: 10, background: '#dc2626', border: 'none', color: 'white', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer' }}>
-                Supprimer
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ── Document Masker (traite la queue) ─────────────────────────────────── */}
       {maskingQueue.length > 0 && (() => {
@@ -2481,190 +2268,60 @@ Règles :
         </Suspense>
       )}
 
-      {/* ── Zone popup — grille compacte ───────────────────────────────────── */}
       {showZonePopup && (
         <ZonePickerSheet
-          title="Zone du bilan"
-          accent="var(--primary)"
-          accentBg="var(--info-soft)"
-          accentBorder="var(--border-color)"
+          title="Quelle zone ?"
           selectedZone={selectedBodyZone}
           onSelect={(zone) => { setSelectedBodyZone(zone); setShowZonePopup(false) }}
           onClose={() => setShowZonePopup(false)}
         />
       )}
 
-      {/* ── Add patient choice popup ──────────────────────────────────────────── */}
-      {showAddPatientChoice && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: '1.5rem' }}>
-          <div style={{ background: 'var(--surface)', padding: '1.5rem', borderRadius: 'var(--radius-xl)', width: '100%', maxWidth: '380px', boxShadow: 'var(--shadow-2xl)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-              <h3 className="title-section" style={{ margin: 0, fontSize: '1.05rem' }}>Ajouter un patient</h3>
-              <button onClick={() => setShowAddPatientChoice(false)} style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', border: 'none', cursor: 'pointer' }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-              </button>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              <button
-                onClick={() => { setShowAddPatientChoice(false); resetForm(); setSelectedBodyZone(null); setPatientMode('new'); setStep('identity') }}
-                style={{ padding: '1rem', borderRadius: 'var(--radius-lg)', border: '2px solid var(--primary)', background: 'var(--secondary)', cursor: 'pointer', textAlign: 'left' }}>
-                <div style={{ fontWeight: 700, color: 'var(--primary-dark)', fontSize: '0.95rem', marginBottom: '0.3rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                  Bilan initial complet
-                </div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>Nouveau patient vu pour la première fois — parcours complet avec bilan</div>
-              </button>
-              <button
-                onClick={() => { setShowAddPatientChoice(false); setQuickAddData({ nom: '', prenom: '', dateNaissance: '', sexe: '', zone: '', evn: '', pathologie: '', notes: '' }); setShowQuickAddPatient(true) }}
-                style={{ padding: '1rem', borderRadius: 'var(--radius-lg)', border: '1.5px solid var(--border-color)', background: 'var(--surface)', cursor: 'pointer', textAlign: 'left' }}>
-                <div style={{ fontWeight: 700, color: 'var(--primary-dark)', fontSize: '0.95rem', marginBottom: '0.3rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
-                  Patient existant (sans bilan)
-                </div>
-                <div style={{ fontSize: '0.78rem', color: '#6b7280', lineHeight: 1.4 }}>Patient déjà suivi — ajout rapide pour notes de séance</div>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Quick-add patient bottom sheet ──────────────────────────────────────── */}
+      <ActionSheet
+        open={showAddPatientChoice}
+        onClose={() => setShowAddPatientChoice(false)}
+        title="Ajouter un patient"
+        actions={[
+          { label: 'Commencer un bilan initial', description: 'Première consultation, bilan complet', icon: <IconClipboard size={20} />, tone: 'primary', onClick: startNewPatient },
+          { label: 'Patient déjà suivi', description: 'Ajout rapide, sans bilan, pour noter ses séances', icon: <IconUser size={20} />, onClick: () => setShowQuickAddPatient(true) },
+        ]}
+      />
       {showQuickAddPatient && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 2000 }}>
-          <div style={{ background: 'var(--surface)', padding: '1.5rem', borderRadius: 'var(--radius-xl) var(--radius-xl) 0 0', width: '100%', maxWidth: '430px', boxShadow: 'var(--shadow-2xl)', maxHeight: '85vh', overflow: 'auto' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-              <h3 className="title-section" style={{ margin: 0, fontSize: '1.05rem' }}>Ajout rapide</h3>
-              <button onClick={() => setShowQuickAddPatient(false)} style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', border: 'none', cursor: 'pointer' }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              {/* Nom & Prénom */}
-              <div style={{ display: 'flex', gap: '0.75rem' }}>
-                <div className="form-group" style={{ flex: 1, margin: 0 }}>
-                  <label style={{ fontSize: '0.82rem', fontWeight: 600 }}>Nom *</label>
-                  <input type="text" className="input-luxe" placeholder="Ex: Dupont"
-                    value={quickAddData.nom} onChange={(e) => setQuickAddData(prev => ({ ...prev, nom: e.target.value }))} />
-                </div>
-                <div className="form-group" style={{ flex: 1, margin: 0 }}>
-                  <label style={{ fontSize: '0.82rem', fontWeight: 600 }}>Prénom *</label>
-                  <input type="text" className="input-luxe" placeholder="Ex: Jean"
-                    value={quickAddData.prenom} onChange={(e) => setQuickAddData(prev => ({ ...prev, prenom: e.target.value }))} />
-                </div>
-              </div>
-
-              {/* Date de naissance (optionnel) */}
-              <div className="form-group" style={{ margin: 0 }}>
-                <label style={{ fontSize: '0.82rem', fontWeight: 600 }}>Date de naissance <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>(optionnel)</span></label>
-                <input type="date" className="input-luxe"
-                  value={quickAddData.dateNaissance} onChange={(e) => setQuickAddData(prev => ({ ...prev, dateNaissance: e.target.value }))} />
-              </div>
-
-              {/* Sexe (obligatoire — utilisé pour l'accord grammatical des bilans PDF) */}
-              <div className="form-group" style={{ margin: 0 }}>
-                <label style={{ fontSize: '0.82rem', fontWeight: 600 }}>Sexe *</label>
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  {([
-                    { value: 'masculin', label: 'Masculin' },
-                    { value: 'feminin', label: 'Féminin' },
-                  ] as const).map(opt => (
-                    <button key={opt.value} type="button"
-                      onClick={() => setQuickAddData(prev => ({ ...prev, sexe: opt.value }))}
-                      style={{ flex: 1, padding: '0.55rem 0.85rem', borderRadius: 'var(--radius-full)', border: quickAddData.sexe === opt.value ? '2px solid var(--primary)' : '1.5px solid var(--border-color)', background: quickAddData.sexe === opt.value ? 'var(--secondary)' : 'transparent', color: quickAddData.sexe === opt.value ? 'var(--primary-dark)' : 'var(--text-muted)', fontWeight: quickAddData.sexe === opt.value ? 600 : 400, fontSize: '0.82rem', cursor: 'pointer' }}>
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Zone corporelle */}
-              <div className="form-group" style={{ margin: 0 }}>
-                <label style={{ fontSize: '0.82rem', fontWeight: 600 }}>Zone corporelle *</label>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-                  {BODY_ZONES.map(zone => (
-                    <button key={zone}
-                      onClick={() => setQuickAddData(prev => ({ ...prev, zone }))}
-                      style={{ padding: '0.45rem 0.85rem', borderRadius: 'var(--radius-full)', border: quickAddData.zone === zone ? '2px solid var(--primary)' : '1.5px solid var(--border-color)', background: quickAddData.zone === zone ? 'var(--secondary)' : 'transparent', color: quickAddData.zone === zone ? 'var(--primary-dark)' : 'var(--text-muted)', fontWeight: quickAddData.zone === zone ? 600 : 400, fontSize: '0.78rem', cursor: 'pointer' }}>
-                      {zone}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* EVN Slider */}
-              <div className="form-group" style={{ margin: 0 }}>
-                <label style={{ fontSize: '0.82rem', fontWeight: 600 }}>
-                  Douleur (EVN) <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>(optionnel)</span>
-                  {quickAddData.evn && <strong style={{ color: 'var(--danger)', fontSize: '1.1rem', marginLeft: 8 }}>{quickAddData.evn}/10</strong>}
-                </label>
-                <input type="range" min="0" max="10" step="1"
-                  value={quickAddData.evn || '0'}
-                  onChange={(e) => setQuickAddData(prev => ({ ...prev, evn: e.target.value }))}
-                  style={{ width: '100%', accentColor: 'var(--danger)', marginTop: '0.25rem' }} />
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
-                  <span>0 — Aucune</span>
-                  <span>10 — Maximale</span>
-                </div>
-              </div>
-
-              {/* Pathologie */}
-              <div className="form-group" style={{ margin: 0 }}>
-                <label style={{ fontSize: '0.82rem', fontWeight: 600 }}>Pathologie / Motif <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>(optionnel)</span></label>
-                <input type="text" className="input-luxe" placeholder="Ex: Tendinopathie coiffe des rotateurs"
-                  value={quickAddData.pathologie} onChange={(e) => setQuickAddData(prev => ({ ...prev, pathologie: e.target.value }))} />
-              </div>
-
-              {/* Notes complémentaires */}
-              <div className="form-group" style={{ margin: 0 }}>
-                <label style={{ fontSize: '0.82rem', fontWeight: 600 }}>Notes complémentaires <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>(optionnel)</span></label>
-                <DictableTextarea className="input-luxe" rows={3} placeholder="Contexte, antécédents, où en est le traitement..."
-                  value={quickAddData.notes} onChange={(e) => setQuickAddData(prev => ({ ...prev, notes: e.target.value }))}
-                  textareaStyle={{ resize: 'vertical' }} />
-              </div>
-            </div>
-
-            {/* Bouton valider */}
-            <button
-              disabled={!quickAddData.nom.trim() || !quickAddData.prenom.trim() || !quickAddData.zone || !quickAddData.sexe}
-              onClick={() => {
-                const AVATAR_COLORS = ['var(--primary-light)', '#8b5cf6', '#f97316', '#10b981', '#ef4444', '#ec4899', '#14b8a6', '#f59e0b', '#6366f1']
-                const avatarBg = AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)]
-                const newId = Math.max(0, ...db.map(r => r.id)) + 1
-                const sexeQA = (quickAddData.sexe === 'masculin' || quickAddData.sexe === 'feminin') ? quickAddData.sexe : undefined
-                // Normalisation cohérente avec `pk()` (cloud canonical) — évite la
-                // divergence local/cloud après round-trip qui dédoublait le profil.
-                const nomNorm = quickAddData.nom.trim().toUpperCase()
-                const prenomNorm = formatPrenom(quickAddData.prenom)
-                const record: BilanRecord = {
-                  id: newId,
-                  createdAt: new Date().toISOString(),
-                  nom: nomNorm,
-                  prenom: prenomNorm,
-                  dateBilan: new Date().toLocaleDateString('fr-FR'),
-                  dateNaissance: quickAddData.dateNaissance || '',
-                  sexe: sexeQA,
-                  zoneCount: 1,
-                  zone: quickAddData.zone,
-                  pathologie: quickAddData.pathologie.trim() || undefined,
-                  avatarBg,
-                  status: 'incomplet',
-                  bilanType: getBilanType(quickAddData.zone),
-                  evn: quickAddData.evn ? Number(quickAddData.evn) : undefined,
-                  notes: quickAddData.notes.trim() || undefined,
-                }
-                setDb(prev => [...prev, record])
-                setShowQuickAddPatient(false)
-                const patKey = `${nomNorm} ${prenomNorm}`.trim()
-                if (sexeQA) setDbPatientSexe(prev => ({ ...prev, [patKey]: sexeQA }))
-                setSelectedPatient(patKey)
-                showToast('Patient ajouté', 'success')
-              }}
-              style={{ width: '100%', padding: '0.85rem', borderRadius: 'var(--radius-lg)', background: (!quickAddData.nom.trim() || !quickAddData.prenom.trim() || !quickAddData.zone || !quickAddData.sexe) ? '#d1d5db' : '#10b981', color: 'white', fontWeight: 700, fontSize: '0.95rem', border: 'none', cursor: (!quickAddData.nom.trim() || !quickAddData.prenom.trim() || !quickAddData.zone || !quickAddData.sexe) ? 'not-allowed' : 'pointer', marginTop: '1.25rem' }}>
-              Ajouter le patient
-            </button>
-          </div>
-        </div>
+        <QuickAddPatientSheet
+          onClose={() => setShowQuickAddPatient(false)}
+          onAdd={(patient) => {
+            const AVATAR_COLORS = ['var(--primary-light)', 'var(--seance)', 'var(--interm)', 'var(--success)', 'var(--danger)', '#ec4899', '#14b8a6', 'var(--warning)', 'var(--seance)']
+            const avatarBg = AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)]
+            const newId = Math.max(0, ...db.map(r => r.id)) + 1
+            // Normalisation cohérente avec `pk()` (cloud canonical) — évite la
+            // divergence local/cloud après round-trip qui dédoublait le profil.
+            const nomNorm = patient.nom.trim().toUpperCase()
+            const prenomNorm = formatPrenom(patient.prenom)
+            const record: BilanRecord = {
+              id: newId,
+              createdAt: new Date().toISOString(),
+              nom: nomNorm,
+              prenom: prenomNorm,
+              dateBilan: new Date().toLocaleDateString('fr-FR'),
+              dateNaissance: patient.dateNaissance || '',
+              sexe: patient.sexe,
+              zoneCount: 1,
+              zone: patient.zone,
+              pathologie: patient.pathologie.trim() || undefined,
+              avatarBg,
+              status: 'incomplet',
+              bilanType: getBilanType(patient.zone),
+              evn: patient.evn ? Number(patient.evn) : undefined,
+              notes: patient.notes.trim() || undefined,
+            }
+            setDb(prev => [...prev, record])
+            setShowQuickAddPatient(false)
+            const patKey = pk(nomNorm, prenomNorm)
+            setDbPatientSexe(prev => ({ ...prev, [patKey]: patient.sexe }))
+            setSelectedPatient(patKey)
+            showToast('Patient ajouté', 'success')
+          }}
+        />
       )}
 
       {/* ── Identity step ──────────────────────────────────────────────────────── */}
@@ -2679,7 +2336,7 @@ Règles :
           selectedBodyZone={selectedBodyZone}
           setShowZonePopup={setShowZonePopup}
           stepProgress={stepProgress}
-          db={visibleDb}
+          patients={patients}
           onBack={() => setStep('dashboard')}
           onQuit={handleQuitBilan}
           onNext={() => {
@@ -2706,11 +2363,6 @@ Règles :
             nom: formData.nom,
             prenom: formData.prenom,
             dateNaissance: formData.dateNaissance,
-          }}
-          therapist={{
-            nom: profile.nom,
-            prenom: profile.prenom,
-            profession: profile.profession === 'Physiothérapeute' ? 'Physiothérapeute' : 'Kinésithérapeute',
           }}
           onConfirm={({ consentedAt, scriptVersion }) => {
             const patKey = pk(formData.nom || 'Anonyme', formData.prenom)
@@ -2740,21 +2392,15 @@ Règles :
           updateField: (field, value) => updateField(field, value),
         }}>
         <div className="general-info-screen" style={{ display: step === 'bilan_zone' ? 'flex' : 'none', flexDirection: 'column' }}>
-          <header className="screen-header">
-            <button className="btn-back" onClick={() => { if (bilanZoneBackStep === 'database') { setCurrentBilanId(null); setCurrentBilanDataOverride(null) } setStep(bilanZoneBackStep) }}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-            </button>
-            <div style={{ flex: 1 }}>
-              <h2 className="title-section" style={{ marginBottom: 0 }}>{BILAN_ZONE_LABELS[getBilanType(selectedBodyZone ?? '')]}</h2>
-              <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)' }}>{selectedBodyZone} · {formData.prenom} {formData.nom}{(() => { const a = formData.dateNaissance ? computeAge(formData.dateNaissance) : null; return a !== null ? ` · ${a} ans` : '' })()}</p>
-            </div>
-            <button onClick={handleQuitBilan} style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', border: 'none', cursor: 'pointer', flexShrink: 0 }} aria-label="Quitter le bilan">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </button>
-          </header>
+          <ScreenHeader
+            title={BILAN_ZONE_LABELS[getBilanType(selectedBodyZone ?? '')]}
+            subtitle={<>{selectedBodyZone} · {formData.prenom} {formData.nom}{(() => { const a = formData.dateNaissance ? computeAge(formData.dateNaissance) : null; return a !== null ? ` · ${a} ans` : '' })()}</>}
+            onBack={() => { if (bilanZoneBackStep === 'database') { setCurrentBilanId(null); setCurrentBilanDataOverride(null) } setStep(bilanZoneBackStep) }}
+            actions={<button type="button" className="ui-icon-btn" onClick={handleQuitBilan} aria-label="Quitter le bilan"><IconClose size={20} /></button>}
+          />
           <div className="progress-bar-wrap"><div className="progress-bar-fill" style={{ width: `${stepProgress}%` }} /></div>
 
-          <div className="scroll-area" style={{ paddingBottom: '5.5rem' }}>
+          <div className="scroll-area" style={{ paddingBottom: 32 }}>
             <BilanZoneForms
               bilanType={getBilanType(selectedBodyZone ?? '')}
               bilanId={currentBilanId}
@@ -2775,10 +2421,10 @@ Règles :
 
             {/* ── Note de fin de bilan ── */}
             <div style={{ marginTop: 20, borderTop: '1px solid var(--border-color)', paddingTop: 16 }}>
-              <label style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--primary-dark)', display: 'block', marginBottom: 6 }}>
+              <label style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--primary-dark)', display: 'block', marginBottom: 6 }}>
                 Note clinique complémentaire
               </label>
-              <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0 0 8px' }}>
+              <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: '0 0 8px' }}>
                 Observations libres, contexte supplémentaire… Ces notes seront incluses dans l'analyse et le PDF.
               </p>
               <DictableTextarea
@@ -2786,16 +2432,16 @@ Règles :
                 onChange={e => setBilanNotes(e.target.value)}
                 rows={4}
                 placeholder="Ex : Patient stressé, travail physique intensifié ce mois-ci, essai de 3 séances de kiné il y a 6 mois sans succès…"
-                textareaStyle={{ width: '100%', padding: '0.65rem 0.9rem', fontSize: '0.88rem', color: 'var(--text-main)', background: 'var(--input-bg)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)', resize: 'vertical', boxSizing: 'border-box' }}
+                textareaStyle={{ width: '100%', padding: '0.65rem 0.9rem', fontSize: '1rem', color: 'var(--text-main)', background: 'var(--input-bg)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)', resize: 'vertical', boxSizing: 'border-box' }}
               />
             </div>
 
             {/* ── Diagnostic en ${profession} (optionnel — saisie thérapeute) ── */}
             <div style={{ marginTop: 16, borderTop: '1px solid var(--border-color)', paddingTop: 16 }}>
-              <label style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--primary-dark)', display: 'block', marginBottom: 6 }}>
+              <label style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--primary-dark)', display: 'block', marginBottom: 6 }}>
                 Diagnostic en {profile.profession === 'Physiothérapeute' ? 'physiothérapie' : 'kinésithérapie'} <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>(optionnel)</span>
               </label>
-              <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0 0 8px' }}>
+              <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: '0 0 8px' }}>
                 Votre diagnostic clinique en quelques mots. Repris quasi textuellement dans le compte rendu.
               </p>
               <DictableTextarea
@@ -2803,7 +2449,7 @@ Règles :
                 onChange={e => setDiagnosticPhysio(e.target.value)}
                 rows={3}
                 placeholder="Ex : Tendinopathie de la coiffe des rotateurs avec impingement sous-acromial, sans signe d'atteinte capsulaire."
-                textareaStyle={{ width: '100%', padding: '0.65rem 0.9rem', fontSize: '0.88rem', color: 'var(--text-main)', background: 'var(--input-bg)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)', resize: 'vertical', boxSizing: 'border-box' }}
+                textareaStyle={{ width: '100%', padding: '0.65rem 0.9rem', fontSize: '1rem', color: 'var(--text-main)', background: 'var(--input-bg)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)', resize: 'vertical', boxSizing: 'border-box' }}
               />
             </div>
 
@@ -2815,40 +2461,15 @@ Règles :
               showToast={showToast}
             />
 
-            {/* ── Actions (fin de page) ── */}
-            <div style={{ marginTop: 24, paddingTop: 16, borderTop: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            <button className="btn-primary-luxe" style={{ marginBottom: 0, background: 'linear-gradient(135deg, var(--primary), var(--primary-light))' }}
-              onClick={handleSaveAndAnalyse}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                  <polyline points="14 2 14 8 20 8"/>
-                  <line x1="16" y1="13" x2="8" y2="13"/>
-                  <line x1="16" y1="17" x2="8" y2="17"/>
-                  <polyline points="10 9 9 9 8 9"/>
-                </svg>
-                Compte rendu
+            <div style={{ marginTop: 28, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <button type="button" className="ui-btn primary" onClick={handleSaveAndAnalyse}><IconFileText size={19} />Enregistrer et rédiger le compte rendu</button>
+              <div className="ui-row-actions">
+                <button type="button" className="ui-btn grow"
+                  onClick={() => { saveBilan('complet'); setCurrentBilanId(null); setCurrentBilanDataOverride(null); setBilanZoneBackStep('identity'); goToPatientRecord() }}>
+                  Enregistrer seulement
+                </button>
+                <button type="button" className="ui-btn grow" onClick={handleExportPDF} disabled={exportingPDF}>{exportingPDF ? 'Création du PDF…' : 'Télécharger le PDF'}</button>
               </div>
-            </button>
-            <button className="btn-primary-luxe"
-              style={{ marginBottom: 0, background: 'var(--primary-dark)' }}
-              onClick={() => { saveBilan('complet'); setCurrentBilanId(null); setCurrentBilanDataOverride(null); setBilanZoneBackStep('identity'); goToPatientRecord() }}>
-              Enregistrer uniquement
-            </button>
-            <button className="btn-primary-luxe"
-              style={{ marginBottom: 0, background: 'linear-gradient(to right, #059669, #047857)', opacity: exportingPDF ? 0.7 : 1 }}
-              onClick={handleExportPDF}
-              disabled={exportingPDF}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-                {exportingPDF ? <div className="spinner" /> : (
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                    <polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
-                  </svg>
-                )}
-                {exportingPDF ? 'Génération du rapport…' : 'Télécharger le PDF'}
-              </div>
-            </button>
             </div>
           </div>
         </div>
@@ -2904,7 +2525,6 @@ Règles :
             profession={profile.profession}
             onAudit={recordAIAudit}
             onBack={() => { setEvolutionZoneType(null); setStep('database') }}
-            onClose={() => { setEvolutionZoneType(null); setStep('database') }}
             onGoToProfile={() => setStep('profile')}
             onExportPDF={(evolution) => {
               const hasText = (v: string | undefined | null): v is string => !!v && v.trim().length > 0
@@ -3089,37 +2709,35 @@ Règles :
       {/* ── Note de séance step ────────────────────────────────────────────────── */}
       {step === 'note_seance' && (() => {
         const bilanType = getBilanType(noteSeanceZone ?? '')
-        const ZONE_LABELS: Record<string, string> = {
-          epaule: 'Épaule', cheville: 'Cheville', genou: 'Genou', hanche: 'Hanche',
-          cervical: 'Rachis Cervical', lombaire: 'Rachis Lombaire', generique: 'Bilan Général', geriatrique: 'Bilan Gériatrique', 'drainage-lymphatique': 'Bilan Drainage Lymphatique',
-        }
         const patKey = pk(formData.nom || 'Anonyme', formData.prenom)
         const numSeance = currentNoteSeanceId !== null
           ? (dbNotes.find(r => r.id === currentNoteSeanceId)?.numSeance ?? '?')
           : String(getPatientNotes(patKey).filter(r => (r.bilanType ?? getBilanType(r.zone ?? '')) === bilanType).length + 1)
+        const existing = dbNotes.find(r => r.id === currentNoteSeanceId)
+        const [day, month, year] = (existing?.dateSeance ?? new Date().toLocaleDateString('fr-FR')).split('/')
+        const leaveNote = () => { setCurrentNoteSeanceId(null); setCurrentNoteSeanceData(null); setNoteSeanceZone(null); setNoteSeanceDate(null); setNoteVocal(false); setStep('database') }
         return (
           <>
-            <header className="screen-header" style={{ marginBottom: '0.5rem' }}>
-              <button className="btn-back" onClick={() => { setCurrentNoteSeanceId(null); setCurrentNoteSeanceData(null); setNoteSeanceZone(null); setStep('database') }}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-              </button>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--primary-dark)' }}>Note de séance n°{numSeance}</div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{formData.nom} {formData.prenom} · {ZONE_LABELS[bilanType]}</div>
+            <ScreenHeader
+              title={`Séance n°${numSeance}`}
+              subtitle={`${formData.nom} ${formData.prenom}, ${ZONE_NAMES[bilanType]}`}
+              onBack={() => (noteSeanceRef.current?.isDirty() ? setLeavingNote(true) : leaveNote())}
+              actions={<input type="date" className="ui-date" aria-label="Date de la séance" value={noteSeanceDate ?? `${year}-${month}-${day}`} onChange={e => setNoteSeanceDate(e.target.value || null)} />}
+            />
+            <div className="scroll-area" style={{ paddingBottom: 24 }}>
+              <NoteSeance key={currentNoteSeanceId ?? `new-note-${noteSeanceZone}`} ref={noteSeanceRef} initialData={currentNoteSeanceData ?? undefined} zone={bilanType} zoneLabel={ZONE_NAMES[bilanType]} patientKey={patKey}
+                history={dbNotes} previous={previousSessions(dbNotes, patKey, bilanType, n => n.bilanType ?? getBilanType(n.zone ?? ''), existing)} onVocalChange={setNoteVocal} onGenerateExercices={handleGenerateExercices} onExportExercicesPDF={handleExportExercicesPDF} />
+            </div>
+            {!noteVocal && (
+              <div className="ui-action-bar">
+                <button type="button" className="ui-btn primary grow" onClick={handleSaveNote}>Enregistrer la séance</button>
               </div>
-            </header>
-
-            <div className="scroll-area" style={{ paddingBottom: '9rem' }}>
-              <NoteSeance key={currentNoteSeanceId ?? `new-note-${noteSeanceZone}`} ref={noteSeanceRef} initialData={currentNoteSeanceData ?? undefined} zone={noteSeanceZone ?? undefined} patientKey={pk(formData.nom || 'Anonyme', formData.prenom)} onGenerateExercices={handleGenerateExercices} onExportExercicesPDF={handleExportExercicesPDF} />
-            </div>
-
-            <div className="fixed-bottom">
-              <button
-                style={{ width: '100%', padding: '0.85rem', borderRadius: 'var(--radius-lg)', background: 'var(--primary)', border: 'none', color: 'white', fontWeight: 700, fontSize: '0.95rem', cursor: 'pointer', boxShadow: '0 2px 8px rgba(45,90,75,0.25)' }}
-                onClick={handleSaveNote}>
-                Enregistrer la note de séance
-              </button>
-            </div>
+            )}
+            {leavingNote && (
+              <ConfirmDialog danger title="Quitter sans enregistrer ?" confirmLabel="Quitter" onCancel={() => setLeavingNote(false)} onConfirm={() => { setLeavingNote(false); leaveNote() }}>
+                Ce que vous avez saisi pour cette séance sera perdu.
+              </ConfirmDialog>
+            )}
           </>
         )
       })()}
@@ -3127,27 +2745,14 @@ Règles :
       {/* ── Bilan intermédiaire step ───────────────────────────────────────────── */}
       {step === 'bilan_intermediaire' && (() => {
         const bilanType = getBilanType(bilanIntermediaireZone ?? '')
-        const ZONE_LABELS: Record<string, string> = {
-          epaule: 'Épaule', cheville: 'Cheville', genou: 'Genou', hanche: 'Hanche',
-          cervical: 'Rachis Cervical', lombaire: 'Rachis Lombaire', generique: 'Bilan Général', geriatrique: 'Bilan Gériatrique', 'drainage-lymphatique': 'Bilan Drainage Lymphatique',
-        }
         return (
           <div className="general-info-screen fade-in">
-            <div style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border-color)', padding: '0.75rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
-              <button onClick={() => { setCurrentBilanIntermediaireId(null); setCurrentBilanIntermediaireData(null); setBilanIntermediaireZone(null); setStep('database') }}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 4, fontSize: '0.85rem', padding: '0.3rem 0.5rem', borderRadius: 'var(--radius-md)' }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-                Retour
-              </button>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--primary-dark)' }}>Bilan intermédiaire</div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{formData.nom} {formData.prenom} · {ZONE_LABELS[bilanType]}</div>
-              </div>
-              <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '0.2rem 0.6rem', borderRadius: 'var(--radius-full)', background: '#fff7ed', color: '#c2410c', border: '1px solid #fed7aa' }}>Intermédiaire</span>
-            </div>
-
-            <div className="scroll-area" style={{ padding: '1rem', paddingBottom: '9rem' }}>
-              <h2 className="title-section" style={{ marginBottom: 0 }}>Bilan intermédiaire — {ZONE_LABELS[bilanType]}</h2>
+            <ScreenHeader
+              title="Bilan intermédiaire"
+              subtitle={`${formData.nom} ${formData.prenom}, ${ZONE_NAMES[bilanType]}`}
+              onBack={() => { setCurrentBilanIntermediaireId(null); setCurrentBilanIntermediaireData(null); setBilanIntermediaireZone(null); setStep('database') }}
+            />
+            <div className="scroll-area" style={{ paddingBottom: 24 }}>
               <Suspense fallback={<LazyFallback />}>
               <div style={{ marginBottom: 16 }}>
                 {bilanType === 'geriatrique' ? (() => {
@@ -3159,6 +2764,7 @@ Règles :
                   const baseline = geriatricBilans[0]?.bilanData
                   return (
                     <BilanIntermediaireGeriatrique
+                      patientKey={patKey}
                       key={currentBilanIntermediaireId ?? `new-inter-geriatrique`}
                       ref={bilanIntermediaireGeriatriqueRef}
                       baseline={baseline}
@@ -3166,23 +2772,15 @@ Règles :
                     />
                   )
                 })() : (
-                  <BilanIntermediaire key={currentBilanIntermediaireId ?? `new-inter-${bilanIntermediaireZone}`} ref={bilanIntermediaireRef} bilanType={bilanType} initialData={currentBilanIntermediaireData ?? undefined} />
+                  <BilanIntermediaire patientKey={pk(formData.nom || 'Anonyme', formData.prenom)} key={currentBilanIntermediaireId ?? `new-inter-${bilanIntermediaireZone}`} ref={bilanIntermediaireRef} bilanType={bilanType} initialData={currentBilanIntermediaireData ?? undefined} />
                 )}
               </div>
               </Suspense>
             </div>
 
-            <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, background: 'var(--surface)', borderTop: '1px solid var(--border-color)', padding: '0.75rem 1rem', display: 'flex', flexDirection: 'column', gap: 8, zIndex: 100 }}>
-              <button
-                style={{ width: '100%', padding: '0.85rem', borderRadius: 'var(--radius-lg)', background: 'linear-gradient(135deg, #ea580c, #c2410c)', border: 'none', color: 'white', fontWeight: 700, fontSize: '0.95rem', cursor: 'pointer' }}
-                onClick={() => handleSaveIntermediaire('complet')}>
-                Enregistrer le bilan intermédiaire
-              </button>
-              <button
-                style={{ width: '100%', padding: '0.7rem', borderRadius: 'var(--radius-lg)', background: 'var(--secondary)', border: '1.5px solid var(--border-color)', color: 'var(--text-main)', fontWeight: 600, fontSize: '0.88rem', cursor: 'pointer' }}
-                onClick={() => handleSaveIntermediaire('incomplet')}>
-                Sauvegarder (incomplet)
-              </button>
+            <div className="ui-action-bar">
+              <button type="button" className="ui-btn" onClick={() => handleSaveIntermediaire('incomplet')}>Finir plus tard</button>
+              <button type="button" className="ui-btn primary grow" onClick={() => handleSaveIntermediaire('complet')}>Enregistrer le bilan</button>
             </div>
           </div>
         )
@@ -3212,7 +2810,7 @@ Règles :
                 date: n.dateSeance, numSeance: n.numSeance, eva: n.data.eva, observance: n.data.observance,
                 evolution: n.data.evolution, interventions: n.data.interventions, tolerance: n.data.tolerance,
                 toleranceDetail: n.data.toleranceDetail, prochaineEtape: n.data.prochaineEtape,
-                noteSubjective: n.data.noteSubjective,
+                noteSubjective: n.data.noteSubjective, mesures: n.data.mesures,
                 analyseIA: n.analyseIA ? { resume: n.analyseIA.resume, evolution: n.analyseIA.evolution, focus: n.analyseIA.focus, conseil: n.analyseIA.conseil } : null,
                 ficheExercice: n.ficheExercice,
               }))
@@ -3412,7 +3010,6 @@ Règles :
             showToast('Fiche d\'exercices confectionnée', 'success')
           }}
           onBack={() => { setFicheExerciceContextOverride(null); setFicheExerciceSource(null); setStep(ficheBackStep) }}
-          onClose={() => { setFicheExerciceContextOverride(null); setFicheExerciceSource(null); setCurrentBilanDataOverride(null); goToPatientRecord() }}
           onGoToProfile={() => setStep('profile')}
         />
         </Suspense>
@@ -3420,55 +3017,18 @@ Règles :
 
       {/* ── Modal : confirmation envoi documents non masqués ─── */}
       {unmaskedPrompt && (
-        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.65)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2200, padding: '1rem' }}>
-          <div style={{ background: 'var(--surface)', borderRadius: 'var(--radius-xl)', width: '100%', maxWidth: 520, boxShadow: 'var(--shadow-2xl)', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ padding: '1.1rem 1.3rem 0.8rem', borderBottom: '1px solid var(--border-color)' }}>
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-                <div style={{ width: 34, height: 34, borderRadius: '50%', background: '#fef3c7', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d97706" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-                    <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-                  </svg>
-                </div>
-                <div style={{ flex: 1 }}>
-                  <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--primary-dark)' }}>Documents non anonymisés</h3>
-                  <p style={{ margin: '4px 0 0', fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
-                    {unmaskedPrompt.docs.length} document{unmaskedPrompt.docs.length > 1 ? 's' : ''} va être envoyé{unmaskedPrompt.docs.length > 1 ? 's' : ''} sans avoir été passé{unmaskedPrompt.docs.length > 1 ? 's' : ''} par l'outil de masquage. Ces documents peuvent contenir des données identifiantes (nom, adresse, N° sécu, médecin traitant).
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div style={{ flex: 1, overflowY: 'auto', padding: '0.9rem 1.3rem' }}>
-              <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#92400e', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 8 }}>
-                Documents concernés
-              </div>
+        <div className="ui-dialog-backdrop">
+          <div role="alertdialog" aria-modal="true" aria-label="Documents non anonymisés" className="ui-dialog" style={{ maxWidth: 480 }}>
+            <h2>Documents non anonymisés</h2>
+            <div className="ui-dialog-body">
+              Ces documents partiraient vers l’IA sans avoir été masqués. Ils peuvent contenir le nom, la date de naissance ou l’adresse du patient.
               {unmaskedPrompt.docs.map((d, i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', background: '#fffbeb', border: '1px solid #fcd34d', borderRadius: 'var(--radius-md)', marginBottom: 6 }}>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#92400e" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                    <polyline points="14 2 14 8 20 8"/>
-                  </svg>
-                  <div style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    <div style={{ fontSize: '0.82rem', color: '#78350f', fontWeight: 600 }}>{d.name}</div>
-                    <div style={{ fontSize: '0.7rem', color: '#92400e' }}>{d.mimeType}</div>
-                  </div>
-                </div>
+                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10, color: 'var(--warning)', fontWeight: 600, overflowWrap: 'anywhere' }}><IconAlertTriangle size={18} style={{ flexShrink: 0 }} />{d.name}</div>
               ))}
-              <div style={{ marginTop: 12, padding: '0.7rem 0.85rem', background: 'var(--info-soft)', border: '1px solid var(--border-soft)', borderRadius: 'var(--radius-md)', fontSize: '0.78rem', color: 'var(--primary)', lineHeight: 1.5 }}>
-                <strong>Conseil :</strong> annulez cet envoi, retournez à l'étape précédente et retirez les documents ou remplacez-les par des versions masquées (gommer noms, dates de naissance, adresses avec l'outil de masquage).
-              </div>
             </div>
-            <div style={{ padding: '0.9rem 1.3rem', borderTop: '1px solid var(--border-color)', display: 'flex', gap: 10 }}>
-              <button
-                onClick={() => { unmaskedPrompt.resolve(false); setUnmaskedPrompt(null) }}
-                style={{ flex: 1.3, padding: '0.75rem', borderRadius: 'var(--radius-lg)', background: 'var(--primary)', color: 'white', border: 'none', fontWeight: 700, fontSize: '0.88rem', cursor: 'pointer' }}>
-                Annuler l'envoi
-              </button>
-              <button
-                onClick={() => { unmaskedPrompt.resolve(true); setUnmaskedPrompt(null) }}
-                style={{ flex: 1, padding: '0.75rem', borderRadius: 'var(--radius-lg)', background: 'transparent', color: '#92400e', border: '1.5px solid #fbbf24', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer' }}>
-                Envoyer quand même
-              </button>
+            <div className="ui-dialog-actions">
+              <button type="button" className="ui-btn grow" onClick={() => { unmaskedPrompt.resolve(true); setUnmaskedPrompt(null) }}>Envoyer quand même</button>
+              <button type="button" className="ui-btn primary grow" onClick={() => { unmaskedPrompt.resolve(false); setUnmaskedPrompt(null) }}>Annuler l’envoi</button>
             </div>
           </div>
         </div>
@@ -3527,16 +3087,12 @@ Règles :
         const rx = dbPrescriptions.find(p => p.patientKey === selectedPatient)
         return (
           <>
-            <header className="screen-header" style={{ padding: '0 1.5rem', marginBottom: '0.5rem' }}>
-              <button className="btn-back" onClick={() => { setCurrentBilanIntermediaireId(null); setCurrentBilanIntermediaireData(null); setStep('database') }}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-              </button>
-              <div style={{ flex: 1 }}>
-                <h2 className="title-section" style={{ marginBottom: 0 }}>Bilan de sortie</h2>
-                <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)' }}>{formData.nom} {formData.prenom}</p>
-              </div>
-            </header>
-            <div className="scroll-area" style={{ padding: '0 1.5rem', paddingBottom: '9rem' }}>
+            <ScreenHeader
+              title="Bilan de sortie"
+              subtitle={`${formData.nom} ${formData.prenom}`}
+              onBack={() => { setCurrentBilanIntermediaireId(null); setCurrentBilanIntermediaireData(null); setStep('database') }}
+            />
+            <div className="scroll-area" style={{ paddingBottom: 24 }}>
             <Suspense fallback={<LazyFallback />}>
               <BilanSortie
                 key={currentBilanIntermediaireId ?? 'new-sortie'}
@@ -3621,8 +3177,8 @@ Règles :
               />
             </Suspense>
             </div>
-            <div className="fixed-bottom">
-              <button className="btn-primary-luxe" style={{ marginBottom: 8 }}
+            <div className="ui-action-bar">
+              <button type="button" className="ui-btn primary grow"
                 onClick={() => {
                   const handle = (window as unknown as Record<string, unknown>).__bilanSortieRef as import('./components/BilanSortie').BilanSortieHandle | undefined
                   if (!handle) return
@@ -3674,24 +3230,11 @@ Règles :
                 }}>
                 Enregistrer le bilan de sortie
               </button>
-              <button
-                style={{
-                  width: '100%', padding: '0.85rem', borderRadius: 'var(--radius-full)',
-                  background: 'transparent', border: '1.5px solid var(--border-color)',
-                  color: 'var(--text-muted)', fontWeight: 600, fontSize: '0.95rem',
-                  cursor: 'pointer', marginBottom: 0,
-                }}
-                onClick={() => {
-                  setCurrentBilanIntermediaireId(null)
-                  setCurrentBilanIntermediaireData(null)
-                  setStep('database')
-                }}>
-                Annuler
-              </button>
             </div>
           </>
         )
       })()}
+      </main>
     </div>
     </VoicePatientProvider>
   )

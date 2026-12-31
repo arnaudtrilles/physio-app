@@ -78,14 +78,14 @@ export const BilanResumeModal = memo(function BilanResumeModal({ record, bilanNu
         onClick={e => e.stopPropagation()}
         style={{
           width: '100%', maxWidth: 380, maxHeight: '85vh', overflowY: 'auto',
-          background: 'white', borderRadius: 14, boxShadow: '0 20px 50px rgba(0,0,0,0.3)',
+          background: 'var(--surface)', borderRadius: 14, boxShadow: '0 20px 50px rgba(0,0,0,0.3)',
         }}
       >
         {/* Header */}
         <div style={{
           display: 'flex', alignItems: 'center', gap: 10,
-          padding: '12px 14px', borderBottom: '1px solid #f1f5f9',
-          position: 'sticky', top: 0, background: 'white', zIndex: 1,
+          padding: '12px 14px', borderBottom: '1px solid var(--surface-muted)',
+          position: 'sticky', top: 0, background: 'var(--surface)', zIndex: 1,
         }}>
           <div style={{
             width: 30, height: 30, borderRadius: 8, background: 'var(--info-soft)',
@@ -98,11 +98,11 @@ export const BilanResumeModal = memo(function BilanResumeModal({ record, bilanNu
             </svg>
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               Résumé · Bilan N°{bilanNum}
               {record.customLabel ? ` — ${record.customLabel}` : ''}
             </div>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>
+            <div style={{ fontSize: 13.5, color: 'var(--text-muted)', marginTop: 1 }}>
               {record.dateBilan}{record.zone ? ` · ${record.zone}` : ''}
             </div>
           </div>
@@ -126,7 +126,7 @@ export const BilanResumeModal = memo(function BilanResumeModal({ record, bilanNu
         {/* Body */}
         <div style={{ padding: '12px 14px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
           {!hasContent && (
-            <div style={{ padding: '24px 8px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 12, lineHeight: 1.5 }}>
+            <div style={{ padding: '24px 8px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 14, lineHeight: 1.5 }}>
               Rien n'a été renseigné dans le bilan pour ces sections (hypothèse, plan, conseils).
             </div>
           )}
@@ -156,12 +156,12 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   return (
     <div>
       <div style={{
-        fontSize: 10, fontWeight: 700, color: 'var(--primary)',
-        textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 3,
+        fontSize: 13, fontWeight: 700, color: 'var(--primary)',
+        marginBottom: 3,
       }}>
         {title}
       </div>
-      <div style={{ fontSize: 13, color: '#0f172a', lineHeight: 1.4 }}>
+      <div style={{ fontSize: 15, color: 'var(--text-main)', lineHeight: 1.4 }}>
         {children}
       </div>
     </div>

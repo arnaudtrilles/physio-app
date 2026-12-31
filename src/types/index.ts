@@ -301,6 +301,10 @@ export interface NoteSeanceRecord {
       description?: string
       source?: 'manuel' | 'ia'
     }[]
+    /** Tests et mesures du jour choisis par le praticien. */
+    mesures?: { nom: string; resultat: string }[]
+    /** Texte intégral d'une séance dictée ou enregistrée. L'audio n'est pas conservé. */
+    transcription?: string
   }
   analyseIA?: AnalyseSeanceMini
   ficheExercice?: FicheExercice

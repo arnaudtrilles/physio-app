@@ -51,7 +51,7 @@ function RecordingOverlay({ bars, onStop }: RecordingOverlayProps) {
         }}
         title="Arrêter et transcrire"
       >
-        <div style={{ width: 12, height: 12, borderRadius: 2, background: 'white' }} />
+        <div style={{ width: 12, height: 12, borderRadius: 2, background: 'var(--surface)' }} />
       </button>
     </div>
   )
@@ -71,7 +71,7 @@ function ProcessingOverlay({ label }: { label: string }) {
         borderTopColor: 'transparent', borderRadius: '50%',
         animation: 'voicemic-spin 0.7s linear infinite',
       }} />
-      <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+      <span style={{ fontSize: '0.925rem', color: 'var(--text-muted)', fontWeight: 600 }}>
         {label}
       </span>
       <style>{`@keyframes voicemic-spin { to { transform: rotate(360deg) } }`}</style>
@@ -87,11 +87,11 @@ function ErrorOverlay({ message, onDismiss }: { message: string; onDismiss: () =
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         gap: 6, width: '100%', height: '100%', minHeight: 44,
         padding: '8px 12px', boxSizing: 'border-box',
-        background: '#fef2f2', borderRadius: 'inherit',
-        border: '1.5px solid #fca5a5', cursor: 'pointer',
+        background: 'var(--danger-soft)', borderRadius: 'inherit',
+        border: '1.5px solid var(--danger-border)', cursor: 'pointer',
       }}
     >
-      <span style={{ fontSize: '0.78rem', color: '#dc2626', fontWeight: 600 }}>
+      <span style={{ fontSize: '0.925rem', color: 'var(--danger)', fontWeight: 600 }}>
         {message}
       </span>
     </div>

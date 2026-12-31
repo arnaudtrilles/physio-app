@@ -1,3 +1,4 @@
+import { ScreenHeader } from '../design/ui'
 import { useState, useRef, useEffect } from 'react'
 import type { EvolutionIA, AICallAuditEntry } from '../types'
 import { buildEvolutionPrompt, parseEvolutionIA, roleTitle } from '../utils/clinicalPrompt'
@@ -12,7 +13,6 @@ interface BilanEvolutionIAProps {
   profession?: string
   onAudit?: (entry: AICallAuditEntry) => void
   onBack: () => void
-  onClose?: () => void
   onGoToProfile: () => void
   /** Export PDF du rapport d'évolution courant. Parent reçoit l'objet EvolutionIA prêt à rendre. */
   onExportPDF?: (evolution: EvolutionIA) => void
@@ -23,13 +23,13 @@ function SkeletonBlock({ h, w = '100%' }: { h: number; w?: string }) {
 }
 
 const TENDANCE_CONFIG = {
-  amelioration: { label: 'Amélioration', color: '#166534', bg: '#f0fdf4', border: '#86efac', icon: '▲' },
-  stationnaire:  { label: 'Stationnaire', color: '#d97706', bg: '#fffbeb', border: '#fcd34d', icon: '=' },
-  regression:    { label: 'Régression',   color: '#881337', bg: '#fef2f2', border: '#fca5a5', icon: '▼' },
-  mixte:         { label: 'Évolution mixte', color: '#7c3aed', bg: '#f5f3ff', border: '#c4b5fd', icon: '~' },
+  amelioration: { label: 'Amélioration', color: 'var(--success)', bg: 'var(--success-soft)', border: 'var(--success-border)', icon: '▲' },
+  stationnaire:  { label: 'Stationnaire', color: 'var(--warning)', bg: 'var(--warning-soft)', border: 'var(--warning-border)', icon: '=' },
+  regression:    { label: 'Régression',   color: 'var(--danger)', bg: 'var(--danger-soft)', border: 'var(--danger-border)', icon: '▼' },
+  mixte:         { label: 'Évolution mixte', color: 'var(--seance)', bg: 'var(--seance-soft)', border: 'var(--seance-border)', icon: '~' },
 }
 
-export function BilanEvolutionIA({ apiKey, context, patientKey, profession, onAudit, onBack, onClose, onGoToProfile, onExportPDF }: BilanEvolutionIAProps) {
+export function BilanEvolutionIA({ apiKey, context, patientKey, profession, onAudit, onBack, onGoToProfile, onExportPDF }: BilanEvolutionIAProps) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [evolution, setEvolution] = useState<EvolutionIA | null>(null)
@@ -126,50 +126,24 @@ Tu réponds UNIQUEMENT par un objet JSON valide conforme au schéma fourni en se
 
   return (
     <div className="general-info-screen slide-in-left">
-      <header className="screen-header">
-        <button className="btn-back" onClick={onBack}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="15 18 9 12 15 6"/>
-          </svg>
-        </button>
-        <div style={{ flex: 1 }}>
-          <h2 className="title-section" style={{ marginBottom: 0 }}>Rapport d'évolution</h2>
-          <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)' }}>{patientLabel}</p>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <div style={{ background: 'var(--info-soft)', border: '1px solid var(--border-soft)', borderRadius: 8, padding: '4px 10px', fontSize: 10, fontWeight: 700, color: 'var(--primary)' }}>Analysé</div>
-          {onClose && (
-            <button onClick={onClose} style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--secondary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', cursor: 'pointer', flexShrink: 0 }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-              </svg>
-            </button>
-          )}
-        </div>
-      </header>
+      <ScreenHeader title="Rapport d’évolution" subtitle={patientLabel} onBack={onBack} />
 
       <div className="scroll-area" style={{ paddingBottom: '5.5rem' }}>
 
         {/* Hero */}
         <div className="ai-hero">
-          <div className="ai-hero-icon">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
-            </svg>
-          </div>
           <div className="ai-hero-text">
-            <h4>Rapport d'évolution</h4>
             <p>Analyse chronologique de la progression : bilans initiaux, bilans intermédiaires et notes de séance. À titre indicatif uniquement.</p>
           </div>
         </div>
 
         {/* No API key */}
         {!apiKey && (
-          <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 14, padding: 20, marginBottom: 12 }}>
-            <div style={{ fontWeight: 700, color: '#92400e', marginBottom: 6 }}>Service IA indisponible</div>
-            <p style={{ fontSize: '0.85rem', color: '#78350f', margin: '0 0 14px' }}>Le rapport d'évolution n'est pas disponible actuellement. Vérifiez votre connexion.</p>
+          <div style={{ background: 'var(--warning-soft)', border: '1px solid var(--warning-border)', borderRadius: 14, padding: 20, marginBottom: 12 }}>
+            <div style={{ fontWeight: 700, color: 'var(--warning)', marginBottom: 6 }}>Service IA indisponible</div>
+            <p style={{ fontSize: '0.975rem', color: 'var(--warning)', margin: '0 0 14px' }}>Le rapport d'évolution n'est pas disponible actuellement. Vérifiez votre connexion.</p>
             <button onClick={onGoToProfile}
-              style={{ width: '100%', padding: '0.75rem', borderRadius: 10, background: 'linear-gradient(135deg, var(--primary), var(--primary-dark))', color: 'white', fontWeight: 700, fontSize: '0.9rem', border: 'none', cursor: 'pointer' }}>
+              style={{ width: '100%', padding: '0.75rem', borderRadius: 10, background: 'var(--primary)', color: 'white', fontWeight: 700, fontSize: '1rem', border: 'none', cursor: 'pointer' }}>
               Configurer dans le Profil
             </button>
           </div>
@@ -177,26 +151,26 @@ Tu réponds UNIQUEMENT par un objet JSON valide conforme au schéma fourni en se
 
         {/* Error states */}
         {error === 'quota' && (
-          <div style={{ background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 12, padding: 16, marginBottom: 12 }}>
-            <div style={{ fontWeight: 700, color: '#991b1b', marginBottom: 4 }}>Quota dépassé</div>
-            <p style={{ fontSize: '0.82rem', color: '#7f1d1d', margin: 0 }}>Réessayez dans quelques minutes.</p>
+          <div style={{ background: 'var(--danger-soft)', border: '1px solid var(--danger-border)', borderRadius: 12, padding: 16, marginBottom: 12 }}>
+            <div style={{ fontWeight: 700, color: 'var(--danger)', marginBottom: 4 }}>Quota dépassé</div>
+            <p style={{ fontSize: '0.975rem', color: 'var(--danger)', margin: 0 }}>Réessayez dans quelques minutes.</p>
           </div>
         )}
         {error === 'auth' && (
-          <div style={{ background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 14, padding: 20, marginBottom: 12 }}>
-            <div style={{ fontWeight: 700, color: '#991b1b', marginBottom: 8 }}>Authentification IA échouée</div>
-            <p style={{ fontSize: '0.85rem', color: '#7f1d1d', margin: '0 0 14px' }}>Le service IA a refusé la requête. Réessayez dans quelques minutes.</p>
+          <div style={{ background: 'var(--danger-soft)', border: '1px solid var(--danger-border)', borderRadius: 14, padding: 20, marginBottom: 12 }}>
+            <div style={{ fontWeight: 700, color: 'var(--danger)', marginBottom: 8 }}>Authentification IA échouée</div>
+            <p style={{ fontSize: '0.975rem', color: 'var(--danger)', margin: '0 0 14px' }}>Le service IA a refusé la requête. Réessayez dans quelques minutes.</p>
             <button onClick={onGoToProfile}
-              style={{ width: '100%', padding: '0.75rem', borderRadius: 10, background: 'linear-gradient(135deg, var(--primary), var(--primary-dark))', color: 'white', fontWeight: 700, fontSize: '0.9rem', border: 'none', cursor: 'pointer' }}>
+              style={{ width: '100%', padding: '0.75rem', borderRadius: 10, background: 'var(--primary)', color: 'white', fontWeight: 700, fontSize: '1rem', border: 'none', cursor: 'pointer' }}>
               Ouvrir le profil
             </button>
           </div>
         )}
         {error && error !== 'quota' && error !== 'auth' && (
-          <div style={{ background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 12, padding: 16, marginBottom: 12 }}>
-            <div style={{ fontWeight: 700, color: '#991b1b', marginBottom: 4 }}>Erreur de connexion</div>
-            <p style={{ fontSize: '0.82rem', color: '#7f1d1d', margin: 0 }}>{retryCount > 0 ? `Tentative ${retryCount}/2 échouée. ` : ''}{error}</p>
-            <button onClick={() => { setRetryCount(0); runAnalysis(0) }} style={{ marginTop: 8, fontSize: '0.82rem', color: 'var(--primary)', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>Réessayer</button>
+          <div style={{ background: 'var(--danger-soft)', border: '1px solid var(--danger-border)', borderRadius: 12, padding: 16, marginBottom: 12 }}>
+            <div style={{ fontWeight: 700, color: 'var(--danger)', marginBottom: 4 }}>Erreur de connexion</div>
+            <p style={{ fontSize: '0.975rem', color: 'var(--danger)', margin: 0 }}>{retryCount > 0 ? `Tentative ${retryCount}/2 échouée. ` : ''}{error}</p>
+            <button onClick={() => { setRetryCount(0); runAnalysis(0) }} style={{ marginTop: 8, fontSize: '0.975rem', color: 'var(--primary)', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>Réessayer</button>
           </div>
         )}
 
@@ -227,7 +201,7 @@ Tu réponds UNIQUEMENT par un objet JSON valide conforme au schéma fourni en se
               </div>
               <div>
                 <div style={{ fontWeight: 700, color: tendanceCfg.color, fontSize: '1rem' }}>{tendanceCfg.label}</div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 2 }}>Tendance générale sur {evolution.progression.length} étape(s)</div>
+                <div style={{ fontSize: '0.925rem', color: 'var(--text-muted)', marginTop: 2 }}>Tendance générale sur {evolution.progression.length} étape(s)</div>
               </div>
             </div>
 
@@ -243,7 +217,7 @@ Tu réponds UNIQUEMENT par un objet JSON valide conforme au schéma fourni en se
                 <h4 style={{ color: 'var(--primary)' }}>Résumé clinique</h4>
               </div>
               <div className="ai-section-body">
-                <p style={{ fontSize: '0.9rem', color: 'var(--text-main)', lineHeight: 1.6, margin: 0 }}>{evolution.resume}</p>
+                <p style={{ fontSize: '1rem', color: 'var(--text-main)', lineHeight: 1.6, margin: 0 }}>{evolution.resume}</p>
               </div>
             </div>
 
@@ -251,15 +225,15 @@ Tu réponds UNIQUEMENT par un objet JSON valide conforme au schéma fourni en se
             {evolution.tableauInitial && (
               <div className="ai-section-card">
                 <div className="ai-section-header">
-                  <div className="ai-section-icon" style={{ background: '#eff6ff' }}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1d4ed8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <div className="ai-section-icon" style={{ background: 'var(--info-soft)' }}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
                     </svg>
                   </div>
-                  <h4 style={{ color: '#1d4ed8' }}>Tableau clinique initial</h4>
+                  <h4 style={{ color: 'var(--primary)' }}>Tableau clinique initial</h4>
                 </div>
                 <div className="ai-section-body">
-                  <p style={{ fontSize: '0.9rem', color: 'var(--text-main)', lineHeight: 1.6, margin: 0 }}>{evolution.tableauInitial}</p>
+                  <p style={{ fontSize: '1rem', color: 'var(--text-main)', lineHeight: 1.6, margin: 0 }}>{evolution.tableauInitial}</p>
                 </div>
               </div>
             )}
@@ -268,12 +242,12 @@ Tu réponds UNIQUEMENT par un objet JSON valide conforme au schéma fourni en se
             {evolution.evolutionClinique && (
               <div className="ai-section-card">
                 <div className="ai-section-header">
-                  <div className="ai-section-icon" style={{ background: '#ecfdf5' }}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#047857" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <div className="ai-section-icon" style={{ background: 'var(--success-soft)' }}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--success)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
                     </svg>
                   </div>
-                  <h4 style={{ color: '#047857' }}>Évolution clinique</h4>
+                  <h4 style={{ color: 'var(--success)' }}>Évolution clinique</h4>
                 </div>
                 <div className="ai-section-body">
                   {([
@@ -283,8 +257,8 @@ Tu réponds UNIQUEMENT par un objet JSON valide conforme au schéma fourni en se
                     ['Évolution objective', evolution.evolutionClinique.evolutionObjective],
                   ] as const).filter(([, v]) => v && v.trim()).map(([label, v], i) => (
                     <div key={i} style={{ marginBottom: 10 }}>
-                      <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#047857', textTransform: 'uppercase', letterSpacing: '0.03em', marginBottom: 4 }}>{label}</div>
-                      <p style={{ fontSize: '0.88rem', color: 'var(--text-main)', lineHeight: 1.55, margin: 0 }}>{v}</p>
+                      <div style={{ fontSize: '0.925rem', fontWeight: 700, color: 'var(--success)', letterSpacing: '0.03em', marginBottom: 4 }}>{label}</div>
+                      <p style={{ fontSize: '1rem', color: 'var(--text-main)', lineHeight: 1.55, margin: 0 }}>{v}</p>
                     </div>
                   ))}
                 </div>
@@ -294,36 +268,36 @@ Tu réponds UNIQUEMENT par un objet JSON valide conforme au schéma fourni en se
             {/* Progression bilan par bilan */}
             <div className="ai-section-card">
               <div className="ai-section-header">
-                <div className="ai-section-icon" style={{ background: '#f0fdf4' }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <div className="ai-section-icon" style={{ background: 'var(--success-soft)' }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--success)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
                   </svg>
                 </div>
-                <h4 style={{ color: '#166534' }}>Progression séance par séance</h4>
+                <h4 style={{ color: 'var(--success)' }}>Progression séance par séance</h4>
               </div>
               <div className="ai-section-body">
                 {evolution.progression.map((p, i) => {
                   const prev = i > 0 ? evolution.progression[i - 1].evn : null
                   const curr = p.evn
                   const delta = prev != null && curr != null ? Math.round(((prev - curr) / prev) * 100) : null
-                  const dColor = delta === null ? '#94a3b8' : delta > 0 ? '#166534' : delta < 0 ? '#881337' : '#94a3b8'
+                  const dColor = delta === null ? 'var(--text-faint)' : delta > 0 ? 'var(--success)' : delta < 0 ? 'var(--danger)' : 'var(--text-faint)'
                   return (
                     <div key={i} style={{ display: 'flex', gap: 12, marginBottom: 14, alignItems: 'flex-start' }}>
-                      <div style={{ width: 32, height: 32, borderRadius: 8, background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '0.8rem', color: 'var(--primary-dark)', flexShrink: 0 }}>
+                      <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--surface-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '0.975rem', color: 'var(--primary-dark)', flexShrink: 0 }}>
                         {p.bilanNum}
                       </div>
                       <div style={{ flex: 1 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
                           <div style={{ display: 'flex', flexDirection: 'column' }}>
-                            {p.etape && <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#6d28d9', textTransform: 'uppercase', letterSpacing: '0.03em' }}>{p.etape}</span>}
-                            <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>{p.date}</span>
+                            {p.etape && <span style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--seance)', letterSpacing: '0.03em' }}>{p.etape}</span>}
+                            <span style={{ fontSize: '0.975rem', color: 'var(--text-muted)' }}>{p.date}</span>
                           </div>
                           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                            {curr != null && <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--primary-dark)' }}>EVN {curr}/10</span>}
-                            {delta !== null && <span style={{ fontSize: '0.75rem', fontWeight: 700, color: dColor }}>({delta > 0 ? '+' : ''}{delta}%)</span>}
+                            {curr != null && <span style={{ fontSize: '0.975rem', fontWeight: 600, color: 'var(--primary-dark)' }}>EVN {curr}/10</span>}
+                            {delta !== null && <span style={{ fontSize: '0.9rem', fontWeight: 700, color: dColor }}>({delta > 0 ? '+' : ''}{delta}%)</span>}
                           </div>
                         </div>
-                        <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-main)', lineHeight: 1.5 }}>{p.commentaire}</p>
+                        <p style={{ margin: 0, fontSize: '0.975rem', color: 'var(--text-main)', lineHeight: 1.5 }}>{p.commentaire}</p>
                       </div>
                     </div>
                   )
@@ -335,12 +309,12 @@ Tu réponds UNIQUEMENT par un objet JSON valide conforme au schéma fourni en se
             {evolution.interventionsRealisees && (
               <div className="ai-section-card">
                 <div className="ai-section-header">
-                  <div className="ai-section-icon" style={{ background: '#fef3c7' }}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#b45309" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <div className="ai-section-icon" style={{ background: 'var(--warning-bg)' }}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--warning)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
                     </svg>
                   </div>
-                  <h4 style={{ color: '#b45309' }}>Interventions réalisées</h4>
+                  <h4 style={{ color: 'var(--warning)' }}>Interventions réalisées</h4>
                 </div>
                 <div className="ai-section-body">
                   {([
@@ -349,8 +323,8 @@ Tu réponds UNIQUEMENT par un objet JSON valide conforme au schéma fourni en se
                     ['Éducation & conseils', evolution.interventionsRealisees.educationConseils],
                   ] as const).filter(([, v]) => v && v.trim()).map(([label, v], i) => (
                     <div key={i} style={{ marginBottom: 10 }}>
-                      <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#b45309', textTransform: 'uppercase', letterSpacing: '0.03em', marginBottom: 4 }}>{label}</div>
-                      <p style={{ fontSize: '0.88rem', color: 'var(--text-main)', lineHeight: 1.55, margin: 0 }}>{v}</p>
+                      <div style={{ fontSize: '0.925rem', fontWeight: 700, color: 'var(--warning)', letterSpacing: '0.03em', marginBottom: 4 }}>{label}</div>
+                      <p style={{ fontSize: '1rem', color: 'var(--text-main)', lineHeight: 1.55, margin: 0 }}>{v}</p>
                     </div>
                   ))}
                 </div>
@@ -361,12 +335,12 @@ Tu réponds UNIQUEMENT par un objet JSON valide conforme au schéma fourni en se
             {evolution.etatActuel && (
               <div className="ai-section-card">
                 <div className="ai-section-header">
-                  <div className="ai-section-icon" style={{ background: '#e0e7ff' }}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4338ca" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <div className="ai-section-icon" style={{ background: 'var(--seance-bg)' }}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--seance)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
                     </svg>
                   </div>
-                  <h4 style={{ color: '#4338ca' }}>État clinique actuel</h4>
+                  <h4 style={{ color: 'var(--seance)' }}>État clinique actuel</h4>
                 </div>
                 <div className="ai-section-body">
                   {([
@@ -375,8 +349,8 @@ Tu réponds UNIQUEMENT par un objet JSON valide conforme au schéma fourni en se
                     ['Objectif', evolution.etatActuel.objectif],
                   ] as const).filter(([, v]) => v && v.trim()).map(([label, v], i) => (
                     <div key={i} style={{ marginBottom: 10 }}>
-                      <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#4338ca', textTransform: 'uppercase', letterSpacing: '0.03em', marginBottom: 4 }}>{label}</div>
-                      <p style={{ fontSize: '0.88rem', color: 'var(--text-main)', lineHeight: 1.55, margin: 0 }}>{v}</p>
+                      <div style={{ fontSize: '0.925rem', fontWeight: 700, color: 'var(--seance)', letterSpacing: '0.03em', marginBottom: 4 }}>{label}</div>
+                      <p style={{ fontSize: '1rem', color: 'var(--text-main)', lineHeight: 1.55, margin: 0 }}>{v}</p>
                     </div>
                   ))}
                 </div>
@@ -387,18 +361,18 @@ Tu réponds UNIQUEMENT par un objet JSON valide conforme au schéma fourni en se
             {evolution.pointsForts.length > 0 && (
               <div className="ai-section-card">
                 <div className="ai-section-header">
-                  <div className="ai-section-icon" style={{ background: '#f0fdf4' }}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#166534" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <div className="ai-section-icon" style={{ background: 'var(--success-soft)' }}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--success)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="20 6 9 17 4 12"/>
                     </svg>
                   </div>
-                  <h4 style={{ color: '#166534' }}>Points forts</h4>
+                  <h4 style={{ color: 'var(--success)' }}>Points forts</h4>
                 </div>
                 <div className="ai-section-body">
                   {evolution.pointsForts.map((p, i) => (
                     <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 8 }}>
-                      <span style={{ color: '#166534', fontWeight: 700, flexShrink: 0 }}>✓</span>
-                      <span style={{ fontSize: '0.88rem', color: 'var(--text-main)', lineHeight: 1.5 }}>{p}</span>
+                      <span style={{ color: 'var(--success)', fontWeight: 700, flexShrink: 0 }}>✓</span>
+                      <span style={{ fontSize: '1rem', color: 'var(--text-main)', lineHeight: 1.5 }}>{p}</span>
                     </div>
                   ))}
                 </div>
@@ -409,18 +383,18 @@ Tu réponds UNIQUEMENT par un objet JSON valide conforme au schéma fourni en se
             {evolution.pointsVigilance.length > 0 && (
               <div className="ai-section-card">
                 <div className="ai-section-header">
-                  <div className="ai-section-icon" style={{ background: '#fff7ed' }}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c2410c" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <div className="ai-section-icon" style={{ background: 'var(--interm-soft)' }}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--interm)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
                       <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
                     </svg>
                   </div>
-                  <h4 style={{ color: '#9a3412' }}>Points de vigilance</h4>
+                  <h4 style={{ color: 'var(--interm)' }}>Points de vigilance</h4>
                 </div>
                 <div className="ai-section-body">
                   {evolution.pointsVigilance.map((p, i) => (
                     <div key={i} className="ai-alerte-item" style={{ marginBottom: 8 }}>
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#c2410c" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--interm)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
                         <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
                       </svg>
                       {p}
@@ -441,10 +415,10 @@ Tu réponds UNIQUEMENT par un objet JSON valide conforme au schéma fourni en se
         {/* Note libre du thérapeute — visible avant génération uniquement */}
         {!evolution && !loading && apiKey && !error && (
           <div style={{ marginBottom: 12, background: 'var(--surface)', border: '1px solid var(--border-color)', borderRadius: 14, padding: 14 }}>
-            <label htmlFor="therapist-note" style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: 4 }}>
+            <label htmlFor="therapist-note" style={{ display: 'block', fontSize: '0.975rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: 4 }}>
               Vos observations cliniques (optionnel)
             </label>
-            <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', margin: '0 0 8px', lineHeight: 1.45 }}>
+            <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: '0 0 8px', lineHeight: 1.45 }}>
               Notes libres intégrées prioritairement au rapport — précisions cliniques, nuances, observations non capturées dans les bilans/séances. Vous avez vu le patient, l'IA non.
             </p>
             <textarea
@@ -453,7 +427,7 @@ Tu réponds UNIQUEMENT par un objet JSON valide conforme au schéma fourni en se
               onChange={e => setTherapistNote(e.target.value)}
               placeholder="Ex : la patiente rapporte une nette amélioration depuis la dernière séance après reprise du sport. Tolérance excellente. Plan : poursuite en autonomie."
               rows={4}
-              style={{ width: '100%', padding: '0.6rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'white', fontSize: '0.86rem', color: 'var(--text-main)', fontFamily: 'inherit', resize: 'vertical', minHeight: 80, lineHeight: 1.5, boxSizing: 'border-box' }}
+              style={{ width: '100%', padding: '0.6rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--surface)', fontSize: '1rem', color: 'var(--text-main)', fontFamily: 'inherit', resize: 'vertical', minHeight: 80, lineHeight: 1.5, boxSizing: 'border-box' }}
             />
           </div>
         )}
@@ -461,12 +435,12 @@ Tu réponds UNIQUEMENT par un objet JSON valide conforme au schéma fourni en se
         {/* CTA */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {!evolution && !loading && apiKey && !error && (
-            <button className="btn-primary-luxe" style={{ marginBottom: 0, background: 'linear-gradient(135deg, var(--primary), var(--primary-dark))' }} onClick={() => runAnalysis(0)}>
+            <button className="btn-primary-luxe" style={{ marginBottom: 0, background: 'var(--primary)' }} onClick={() => runAnalysis(0)}>
               Générer le rapport d'évolution
             </button>
           )}
           {loading && (
-            <button className="btn-primary-luxe" disabled style={{ marginBottom: 0, opacity: 0.7, background: 'linear-gradient(135deg, var(--primary), var(--primary-dark))', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+            <button className="btn-primary-luxe" disabled style={{ marginBottom: 0, opacity: 0.7, background: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
               <div className="spinner" />
               Analyse en cours…
             </button>
@@ -474,7 +448,7 @@ Tu réponds UNIQUEMENT par un objet JSON valide conforme au schéma fourni en se
           {evolution && !loading && onExportPDF && (
             <button
               onClick={() => onExportPDF(evolution)}
-              style={{ width: '100%', padding: '0.85rem', borderRadius: 'var(--radius-lg)', background: 'linear-gradient(135deg, #1e3a8a, #2563eb)', border: 'none', color: 'white', fontWeight: 700, fontSize: '0.95rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+              style={{ width: '100%', padding: '0.85rem', borderRadius: 'var(--radius-lg)', background: 'var(--primary)', border: 'none', color: 'white', fontWeight: 700, fontSize: '0.95rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
                 <polyline points="14 2 14 8 20 8"/>
@@ -486,7 +460,7 @@ Tu réponds UNIQUEMENT par un objet JSON valide conforme au schéma fourni en se
           {evolution && !loading && (
             <button
               onClick={() => { setEvolution(null); runAnalysis(0) }}
-              style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-lg)', border: '1.5px solid var(--border-color)', background: 'white', color: 'var(--text-muted)', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer' }}>
+              style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-lg)', border: '1.5px solid var(--border-color)', background: 'var(--surface)', color: 'var(--text-muted)', fontSize: '1rem', fontWeight: 600, cursor: 'pointer' }}>
               Regénérer le rapport
             </button>
           )}

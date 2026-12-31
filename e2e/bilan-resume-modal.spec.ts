@@ -40,7 +40,7 @@ test('Résumé d\'un bilan avec objectifs en Array ne crash pas (page blanche)',
   await page.goto('/')
   await page.waitForTimeout(800)
 
-  await page.getByRole('button', { name: /Mes patients/i }).first().click()
+  await page.getByRole('button', { name: 'Patients', exact: true }).first().click()
   await page.waitForTimeout(500)
 
   await page.getByText(/TESTBUG Patient/i).first().click()

@@ -78,10 +78,10 @@ export function Chrono({ value, onChange, compact }: ChronoProps) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <div style={{
           flex: '0 0 auto', minWidth: 60,
-          fontSize: '0.85rem', fontWeight: 700, color: running ? '#dc2626' : 'var(--primary-dark)',
+          fontSize: '0.975rem', fontWeight: 700, color: running ? 'var(--danger)' : 'var(--primary-dark)',
           letterSpacing: '-0.01em', fontVariantNumeric: 'tabular-nums',
-          padding: '0.3rem 0.5rem', background: running ? '#fef2f2' : 'var(--secondary)',
-          borderRadius: 6, textAlign: 'center', border: `1.5px solid ${running ? '#fca5a5' : 'transparent'}`,
+          padding: '0.3rem 0.5rem', background: running ? 'var(--danger-soft)' : 'var(--secondary)',
+          borderRadius: 6, textAlign: 'center', border: `1.5px solid ${running ? 'var(--danger-border)' : 'transparent'}`,
         }}>
           {display}
         </div>
@@ -89,7 +89,7 @@ export function Chrono({ value, onChange, compact }: ChronoProps) {
           <button
             type="button"
             onClick={start}
-            style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '0.45rem 0.8rem', borderRadius: 8, border: 'none', background: 'linear-gradient(135deg, #16a34a, #15803d)', color: 'white', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer' }}
+            style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '0.45rem 0.8rem', borderRadius: 8, border: 'none', background: 'var(--success)', color: 'white', fontSize: '0.925rem', fontWeight: 700, cursor: 'pointer' }}
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
             {hasValue ? 'Reprendre' : 'Démarrer'}
@@ -98,7 +98,7 @@ export function Chrono({ value, onChange, compact }: ChronoProps) {
           <button
             type="button"
             onClick={stop}
-            style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '0.45rem 0.8rem', borderRadius: 8, border: 'none', background: 'linear-gradient(135deg, #dc2626, #991b1b)', color: 'white', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer' }}
+            style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '0.45rem 0.8rem', borderRadius: 8, border: 'none', background: 'var(--danger)', color: 'white', fontSize: '0.925rem', fontWeight: 700, cursor: 'pointer' }}
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
             Arrêter
@@ -109,7 +109,7 @@ export function Chrono({ value, onChange, compact }: ChronoProps) {
             type="button"
             onClick={reset}
             title="Réinitialiser"
-            style={{ width: 28, height: 28, borderRadius: 6, border: '1px solid var(--border-color)', background: 'white', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            style={{ width: 28, height: 28, borderRadius: 6, border: '1px solid var(--border-color)', background: 'var(--surface)', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
           </button>
@@ -123,11 +123,11 @@ export function Chrono({ value, onChange, compact }: ChronoProps) {
       {/* Display + manual edit */}
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8 }}>
         <div style={{
-          fontSize: '1.4rem', fontWeight: 800, color: running ? '#dc2626' : 'var(--primary-dark)',
+          fontSize: '1.4rem', fontWeight: 800, color: running ? 'var(--danger)' : 'var(--primary-dark)',
           letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums', minWidth: 90,
-          padding: '0.5rem 0.75rem', background: running ? '#fef2f2' : 'var(--secondary)',
+          padding: '0.5rem 0.75rem', background: running ? 'var(--danger-soft)' : 'var(--secondary)',
           borderRadius: 10, textAlign: 'center',
-          border: `2px solid ${running ? '#fca5a5' : 'transparent'}`,
+          border: `2px solid ${running ? 'var(--danger-border)' : 'transparent'}`,
         }}>
           {display}
         </div>
@@ -137,7 +137,7 @@ export function Chrono({ value, onChange, compact }: ChronoProps) {
             value={value}
             onChange={e => handleManualEdit(e.target.value)}
             placeholder="ou saisir…"
-            style={{ width: 80, padding: '0.45rem 0.6rem', fontSize: '0.8rem', color: 'var(--text-muted)', background: 'transparent', border: '1px dashed var(--border-color)', borderRadius: 6, textAlign: 'center' }}
+            style={{ width: 80, padding: '0.45rem 0.6rem', fontSize: '0.975rem', color: 'var(--text-muted)', background: 'transparent', border: '1px dashed var(--border-color)', borderRadius: 6, textAlign: 'center' }}
           />
         )}
       </div>
@@ -146,7 +146,7 @@ export function Chrono({ value, onChange, compact }: ChronoProps) {
         <button
           type="button"
           onClick={start}
-          style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0.6rem 1rem', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, #16a34a, #15803d)', color: 'white', fontSize: '0.85rem', fontWeight: 700, cursor: 'pointer', boxShadow: '0 2px 8px rgba(22,163,74,0.25)' }}
+          style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0.6rem 1rem', borderRadius: 10, border: 'none', background: 'var(--success)', color: 'white', fontSize: '0.975rem', fontWeight: 700, cursor: 'pointer', boxShadow: '0 2px 8px rgba(22,163,74,0.25)' }}
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
           {hasValue ? 'Reprendre' : 'Démarrer'}
@@ -155,7 +155,7 @@ export function Chrono({ value, onChange, compact }: ChronoProps) {
         <button
           type="button"
           onClick={stop}
-          style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0.6rem 1rem', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, #dc2626, #991b1b)', color: 'white', fontSize: '0.85rem', fontWeight: 700, cursor: 'pointer', boxShadow: '0 2px 8px rgba(220,38,38,0.25)' }}
+          style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0.6rem 1rem', borderRadius: 10, border: 'none', background: 'var(--danger)', color: 'white', fontSize: '0.975rem', fontWeight: 700, cursor: 'pointer', boxShadow: '0 2px 8px rgba(220,38,38,0.25)' }}
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
           Arrêter
@@ -166,7 +166,7 @@ export function Chrono({ value, onChange, compact }: ChronoProps) {
           type="button"
           onClick={reset}
           title="Réinitialiser"
-          style={{ width: 34, height: 34, borderRadius: 8, border: '1px solid var(--border-color)', background: 'white', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+          style={{ width: 34, height: 34, borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--surface)', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
         </button>

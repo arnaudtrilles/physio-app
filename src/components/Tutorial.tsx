@@ -114,7 +114,7 @@ export function Tutorial({
         borderRadius: 16,
         padding: step.isActionStep ? '1.4rem 1.2rem 1.2rem' : !spotlight ? '0.85rem 1rem 0.8rem' : '1.1rem 1.2rem 1rem',
         boxShadow: spotlight ? '0 16px 48px rgba(0,0,0,0.30), 0 2px 8px rgba(0,0,0,0.10)' : 'none',
-        border: '1px solid rgba(45,90,75,0.12)',
+        border: '1px solid color-mix(in srgb, var(--primary) 12%, transparent)',
         pointerEvents: 'all',
       }}>
 
@@ -123,30 +123,30 @@ export function Tutorial({
           <>
             <div style={{ textAlign: 'center', marginBottom: 16 }}>
               <div style={{ fontSize: '2.2rem', marginBottom: 8 }}>{step.emoji}</div>
-              <div style={{ fontWeight: 700, fontSize: '1.05rem', color: '#1A1A1A', marginBottom: 6 }}>{step.title}</div>
-              <div style={{ fontSize: '0.855rem', color: '#5A5A52', lineHeight: 1.5 }}>{step.description}</div>
+              <div style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--text-main)', marginBottom: 6 }}>{step.title}</div>
+              <div style={{ fontSize: '0.975rem', color: 'var(--text-soft)', lineHeight: 1.5 }}>{step.description}</div>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
               <button onClick={onActionIA} style={actionBtnStyle('var(--primary)')}>
                 <span style={{ fontSize: '1.1rem' }}>🤖</span>
                 <div style={{ textAlign: 'left' }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>Générer l'analyse IA</div>
-                  <div style={{ fontSize: '0.75rem', opacity: 0.8 }}>Synthèse clinique automatique</div>
+                  <div style={{ fontWeight: 700, fontSize: '1rem' }}>Générer l'analyse IA</div>
+                  <div style={{ fontSize: '0.9rem', opacity: 0.8 }}>Synthèse clinique automatique</div>
                 </div>
               </button>
               <button onClick={onActionExercices} style={actionBtnStyle('var(--primary-dark)')}>
                 <span style={{ fontSize: '1.1rem' }}>💪</span>
                 <div style={{ textAlign: 'left' }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>Créer la fiche d'exercices</div>
-                  <div style={{ fontSize: '0.75rem', opacity: 0.8 }}>Programme personnalisé</div>
+                  <div style={{ fontWeight: 700, fontSize: '1rem' }}>Créer la fiche d'exercices</div>
+                  <div style={{ fontSize: '0.9rem', opacity: 0.8 }}>Programme personnalisé</div>
                 </div>
               </button>
               <button onClick={onActionPDF} style={actionBtnStyle('var(--primary-light)')}>
                 <span style={{ fontSize: '1.1rem' }}>📄</span>
                 <div style={{ textAlign: 'left' }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>Exporter en PDF</div>
-                  <div style={{ fontSize: '0.75rem', opacity: 0.8 }}>Compte-rendu imprimable</div>
+                  <div style={{ fontWeight: 700, fontSize: '1rem' }}>Exporter en PDF</div>
+                  <div style={{ fontSize: '0.9rem', opacity: 0.8 }}>Compte-rendu imprimable</div>
                 </div>
               </button>
             </div>
@@ -154,7 +154,7 @@ export function Tutorial({
             <button onClick={onDone} style={{
               width: '100%', padding: '0.6rem', borderRadius: 12,
               border: `1px solid var(--border-color)`, background: 'transparent',
-              color: 'var(--text-muted)', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer',
+              color: 'var(--text-muted)', fontWeight: 600, fontSize: '0.975rem', cursor: 'pointer',
             }}>
               Terminer le tutoriel
             </button>
@@ -164,12 +164,12 @@ export function Tutorial({
           <>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
               <span style={{ fontSize: '1.4rem', lineHeight: 1, flexShrink: 0 }}>{step.emoji}</span>
-              <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#1A1A1A', letterSpacing: '-0.01em', lineHeight: 1.2 }}>
+              <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-main)', letterSpacing: '-0.01em', lineHeight: 1.2 }}>
                 {step.title}
               </div>
             </div>
 
-            <div style={{ fontSize: '0.845rem', color: '#5A5A52', lineHeight: 1.55, marginBottom: 12 }}>
+            <div style={{ fontSize: '0.975rem', color: 'var(--text-soft)', lineHeight: 1.55, marginBottom: 12 }}>
               {step.description}
             </div>
 
@@ -188,14 +188,14 @@ export function Tutorial({
               <button onClick={onSkip} style={{
                 padding: '0.6rem 0.9rem', borderRadius: 12,
                 border: '1px solid #DDD8CE', background: 'transparent',
-                color: '#7A7A6E', fontWeight: 600, fontSize: '0.80rem', cursor: 'pointer', flexShrink: 0,
+                color: '#7A7A6E', fontWeight: 600, fontSize: '0.975rem', cursor: 'pointer', flexShrink: 0,
               }}>
                 Passer
               </button>
               <button onClick={onNext} style={{
                 flex: 1, padding: '0.6rem', borderRadius: 12, border: 'none',
-                background: 'linear-gradient(135deg, var(--primary), var(--primary-dark))',
-                color: 'white', fontWeight: 700, fontSize: '0.875rem', cursor: 'pointer',
+                background: 'var(--primary)',
+                color: 'white', fontWeight: 700, fontSize: '1rem', cursor: 'pointer',
               }}>
                 {isFirst ? 'Commencer →' : 'Suivant →'}
               </button>

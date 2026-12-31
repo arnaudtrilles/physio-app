@@ -1,50 +1,68 @@
+import { useRef, useState, type TouchEvent } from 'react'
+import { IconPlus, IconUsers } from '../../design/icons'
+import { ScreenHeader } from '../../design/ui'
 import { useDatabaseContext } from './DatabaseContext'
 import { PatientListView } from './PatientListView'
 import { PatientDetailView } from './PatientDetailView'
 
 /**
- * Écran « Patients » : coquille de navigation. Affiche soit la liste des
- * patients (<PatientListView />), soit le dossier d'un patient sélectionné
- * (<PatientDetailView />). Tout l'état est partagé via DatabaseContext —
- * cette coquille ne lit que les valeurs nécessaires à l'en-tête et au swipe.
+ * Écran « Patients » : la liste et le dossier, côte à côte sur grand écran,
+ * l'un après l'autre sinon (cf. `.patients` dans ui.css).
  */
 export function DatabasePage() {
-  const {
-    selectedPatient,
-    slideEntry,
-    slideEntryStyle,
-    swipeDragStyle,
-    swipedNav,
-    setStep,
-    setShowAddPatientChoice,
-    onTouchEnd,
-    onTouchMove,
-    onTouchStart,
-  } = useDatabaseContext()
+  const { selectedPatient, setSelectedPatient, setShowAddPatientChoice } = useDatabaseContext()
+  const swipeBack = useEdgeSwipe(() => setSelectedPatient(null))
 
   return (
-        <div className={`general-info-screen ${slideEntry || swipedNav.current ? '' : 'fade-in'}`} style={{ ...swipeDragStyle, ...slideEntryStyle, padding: '0 0.35rem' }} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
-          {selectedPatient ? null : (
-            <header className="screen-header">
-              <button className="btn-back" onClick={() => setStep('dashboard')}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-              </button>
-              <h2 className="title-section">Patients</h2>
-              <button
-                onClick={() => setShowAddPatientChoice(true)}
-                aria-label="Ajouter un patient"
-                style={{ width: 32, height: 32, borderRadius: 'var(--radius-md)', background: 'var(--input-bg)', color: 'var(--primary)', border: '1px solid var(--border-color)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxShadow: '0 2px 8px rgba(0,0,0,0.07), 0 1px 3px rgba(0,0,0,0.05)' }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              </button>
-            </header>
-          )}
-          <div className="scroll-area">
-            {!selectedPatient ? (
-              <PatientListView />
-            ) : (
-              <PatientDetailView />
-            )}
+    <div className={`patients${selectedPatient ? ' has-selection' : ''}`}>
+      <section className="patients-list" aria-label="Liste des patients">
+        <ScreenHeader
+          title="Patients"
+          actions={
+            <button type="button" className="ui-btn soft small" onClick={() => setShowAddPatientChoice(true)} aria-label="Ajouter un patient">
+              <IconPlus size={17} />Ajouter
+            </button>
+          }
+        />
+        <PatientListView />
+      </section>
+      <section className="patients-detail" aria-label="Dossier du patient" {...swipeBack}>
+        {selectedPatient ? <PatientDetailView key={selectedPatient} /> : (
+          <div className="ui-empty" style={{ flex: 1 }}>
+            <span className="ui-avatar large tone-primary"><IconUsers size={26} /></span>
+            <strong>Choisissez un patient</strong>
+            Son dossier s’affichera ici.
           </div>
-        </div>
+        )}
+      </section>
+    </div>
   )
+}
+
+const EDGE = 32
+const TRIGGER = 90
+
+/** Retour à la liste en glissant depuis le bord gauche, comme dans les apps iOS. */
+function useEdgeSwipe(onBack: () => void) {
+  const start = useRef<{ x: number; y: number } | null>(null)
+  const [offset, setOffset] = useState(0)
+  return {
+    onTouchStart: (e: TouchEvent<HTMLElement>) => {
+      const { clientX: x, clientY: y } = e.touches[0]
+      const sideBySide = e.currentTarget.getBoundingClientRect().left > EDGE
+      start.current = !sideBySide && x < EDGE ? { x, y } : null
+    },
+    onTouchMove: (e: TouchEvent<HTMLElement>) => {
+      if (!start.current) return
+      const dx = e.touches[0].clientX - start.current.x
+      if (offset === 0 && Math.abs(e.touches[0].clientY - start.current.y) > Math.abs(dx)) { start.current = null; return }
+      setOffset(Math.max(0, dx))
+    },
+    onTouchEnd: () => {
+      if (start.current && offset > TRIGGER) onBack()
+      start.current = null
+      setOffset(0)
+    },
+    style: offset ? { transform: `translateX(${offset}px)`, opacity: Math.max(0.4, 1 - offset / 500) } : undefined,
+  }
 }

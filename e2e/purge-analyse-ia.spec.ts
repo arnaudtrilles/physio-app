@@ -45,7 +45,7 @@ test.beforeEach(async ({ page }) => {
     sessionStorage.setItem('splash_ts', Date.now().toString())
   })
   await page.goto('/')
-  await expect(page.getByRole('button', { name: /Mes patients/i }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Patients', exact: true }).first()).toBeVisible()
 })
 
 test('purge analyseIA des bilans au démarrage, et rien d\'autre', async ({ page }) => {

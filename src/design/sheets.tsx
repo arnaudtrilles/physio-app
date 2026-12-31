@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { colors, spacing, radius, typography, shadow, motion } from './tokens'
@@ -61,41 +62,20 @@ export function BottomSheet({ open, onClose, title, subtitle, children, maxHeigh
   }
 
   if (!open) return null
-  return (
-    <div
-      onClick={dismiss}
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: '50%',
-        transform: 'translateX(-50%)',
-        width: '100%',
-        maxWidth: 430,
-        height: '100dvh',
-        background: 'rgba(0,0,0,0.25)',
-        display: 'flex',
-        alignItems: 'flex-end',
-        justifyContent: 'center',
-        zIndex: 2000,
-        animation: `sheet-fade-in ${motion.fast}`,
-      }}
-    >
+  // Hors du flux : un parent animé ou défilant rognerait la feuille.
+  return createPortal(
+    <div className="ui-sheet-backdrop" onClick={dismiss}>
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="ui-sheet"
         onClick={e => e.stopPropagation()}
         style={{
-          background: 'var(--input-bg)',
-          borderRadius: `${radius['3xl']}px ${radius['3xl']}px 0 0`,
-          width: '100%',
-          maxWidth: 430,
-          boxShadow: '0 -4px 24px rgba(0,0,0,0.12), 0 -1px 6px rgba(0,0,0,0.06)',
-          maxHeight: maxHeight,
-          display: 'flex',
-          flexDirection: 'column',
-          paddingBottom: 'env(safe-area-inset-bottom)',
-          animation: dragY || closing ? 'none' : `sheet-slide-up ${motion.normal}`,
-          transform: closing ? 'translateY(100%)' : dragY ? `translateY(${dragY}px)` : undefined,
+          maxHeight,
+          animation: dragY || closing ? 'none' : undefined,
+          transform: closing ? 'translateY(110%)' : dragY ? `translateY(${dragY}px)` : undefined,
           transition: closing ? 'transform 0.35s cubic-bezier(0.32, 0.72, 0, 1)' : dragY ? 'none' : `transform ${motion.normal}`,
-          overflow: 'hidden',
         }}
       >
         <div
@@ -126,7 +106,8 @@ export function BottomSheet({ open, onClose, title, subtitle, children, maxHeigh
         <div style={{ overflowY: 'auto', padding: '0.5rem 1.2rem', paddingBottom: 'max(1.2rem, env(safe-area-inset-bottom))', flex: 1, minHeight: 0, WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain' }}>{children}</div>
         {footer && <div style={{ padding: '0.75rem 1.2rem 1rem', borderTop: `1px solid ${colors.borderSoft}` }}>{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

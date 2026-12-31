@@ -2,7 +2,7 @@ import { useState, useImperativeHandle, forwardRef } from 'react'
 import type { BilanMode, NarrativeReport } from '../../types'
 import { BilanVocalMode } from './BilanVocalMode'
 import { DictableInput, DictableTextarea } from '../VoiceMic'
-import { SectionHeader, ScoreRow, BilanModeToggle } from './shared'
+import { SectionHeader, ScoreRow, ModeTabs } from './shared'
 import { InfosGeneralesSection } from './InfosGeneralesSection'
 import { useQuestionnaires } from './questionnaires/useQuestionnaires'
 import {
@@ -18,6 +18,9 @@ import {
   type DouleurState, type RedFlagsState, type YellowFlagsState, type BlueBlackState,
   type ContratState, type PsfsItem,
 } from './bilanSections'
+import { voiceGuide } from '../voice/voiceGuide'
+import { useBilanLayout, type BilanSection } from './bilanLayout'
+import { SectionBody, SectionChooser } from './SectionLayout'
 
 export interface BilanGeneriqueHandle {
   getData: () => Record<string, unknown>
@@ -30,7 +33,6 @@ export const BilanGenerique = forwardRef<BilanGeneriqueHandle, { initialData?: R
   const [mode, setMode] = useState<BilanMode>(
     (init._mode as BilanMode | undefined) ?? 'noyau'
   )
-  const coreMode = mode === 'noyau'
   const [vocalReport, setVocalReport] = useState<NarrativeReport | null>(
     (init.narrativeReport as NarrativeReport | undefined) ?? null
   )
@@ -90,7 +92,7 @@ export const BilanGenerique = forwardRef<BilanGeneriqueHandle, { initialData?: R
       conseils: { recos: conseils },
       questionnaireAnswers: qAnswers,
       questionnaireResults: qResults,
-      _mode: mode,
+      _mode: layout.savedMode,
       narrativeReport: vocalReport,
     }),
     setData: (d: Record<string, unknown>) => {
@@ -118,40 +120,41 @@ export const BilanGenerique = forwardRef<BilanGeneriqueHandle, { initialData?: R
   }))
 
   // Bilan générique : déjà court (~17 champs). Noyau EBP minimal.
-  type Priority = 'noyau' | 'approfondissement'
-  const allSections: { id: string; title: string; color: string; priority: Priority }[] = [
-    { id: 'infosGenerales', title: 'Infos générales',                  color: '#1A1A1A', priority: 'noyau' },
-    { id: 'douleur',        title: 'Douleur',                          color: '#1A1A1A', priority: 'noyau' },
-    { id: 'redFlags',       title: 'Red Flags 🚩',                      color: '#991b1b',        priority: 'noyau' },
-    { id: 'yellowFlags',    title: 'Yellow Flags 🟡',                   color: '#d97706',        priority: 'noyau' },
-    { id: 'blueBlackFlags', title: 'Blue / Black Flags',                color: '#7c3aed',        priority: 'approfondissement' },
-    { id: 'examClinique',   title: 'Examen clinique',                   color: '#1A1A1A', priority: 'noyau' },
-    { id: 'testsSpec',      title: 'Tests cliniques',                   color: '#1A1A1A', priority: 'noyau' },
-    { id: 'scores',         title: 'Scores fonctionnels',               color: '#1A1A1A', priority: 'noyau' },
-    { id: 'contrat',        title: 'Contrat kiné',                      color: '#059669',        priority: 'noyau' },
-    { id: 'conseils',       title: 'Conseils & recommandations',        color: '#059669',        priority: 'noyau' },
+  const allSections: BilanSection[] = [
+    { id: 'infosGenerales', title: 'Infos générales',                  color: 'var(--text-main)', priority: 'noyau' },
+    { id: 'douleur',        title: 'Douleur',                          color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'redFlags',       title: 'Red Flags',                      color: 'var(--danger)',        priority: 'noyau', more: true, locked: true },
+    { id: 'yellowFlags',    title: 'Yellow Flags',                   color: 'var(--warning)',        priority: 'noyau', more: true },
+    { id: 'blueBlackFlags', title: 'Blue / Black Flags',                color: 'var(--seance)',        priority: 'approfondissement', more: true },
+    { id: 'examClinique',   title: 'Examen clinique',                   color: 'var(--text-main)', priority: 'noyau' },
+    { id: 'testsSpec',      title: 'Tests cliniques',                   color: 'var(--text-main)', priority: 'noyau' },
+    { id: 'scores',         title: 'Scores fonctionnels',               color: 'var(--text-main)', priority: 'noyau', more: true },
+    { id: 'contrat',        title: 'Contrat kiné',                      color: 'var(--success)',        priority: 'noyau' },
+    { id: 'conseils',       title: 'Conseils & recommandations',        color: 'var(--success)',        priority: 'noyau' },
   ]
-  const sections = coreMode ? allSections.filter(s => s.priority === 'noyau') : allSections
+  const layout = useBilanLayout('generique', allSections, mode)
 
   return (
     <div>
       {/* Bandeau d'intro */}
-      <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 12, padding: 14, marginBottom: 16 }}>
-        <p style={{ fontSize: '0.82rem', color: '#1d4ed8', margin: 0, fontWeight: 600 }}>
+      <div style={{ background: 'var(--info-soft)', border: '1px solid var(--info-bg)', borderRadius: 12, padding: 14, marginBottom: 16 }}>
+        <p style={{ fontSize: '0.975rem', color: 'var(--primary)', margin: 0, fontWeight: 600 }}>
           Bilan générique — Zone non spécialisée
         </p>
-        <p style={{ fontSize: '0.78rem', color: '#3b82f6', margin: '4px 0 0', lineHeight: 1.5 }}>
+        <p style={{ fontSize: '0.925rem', color: 'var(--primary-light)', margin: '4px 0 0', lineHeight: 1.5 }}>
           Structure complète V2 (douleur, flags, examen, tests, scores). Utilisez les champs libres pour les zones non couvertes par les bilans spécialisés (sacro-iliaque, costale, ATM, périnée, main, poignet…).
         </p>
       </div>
 
-      <BilanModeToggle mode={mode} onChange={setMode} />
-      {mode === 'vocal' && <BilanVocalMode zone="Générique" patientKey={patientKey} initialReport={vocalReport} onChange={setVocalReport} />}
-      {mode !== 'vocal' && sections.map(sec => (
+      <ModeTabs vocal={mode === 'vocal'} onChange={v => setMode(v ? 'vocal' : 'noyau')} />
+      {mode === 'vocal' && <BilanVocalMode zone="Générique" patientKey={patientKey} guide={voiceGuide('bilan', 'generique')} initialReport={vocalReport} onChange={setVocalReport} />}
+      {mode !== 'vocal' && layout.sections.map(sec => {
+        const coreMode = !layout.isDetailed(sec.id)
+        return (
         <div key={sec.id} style={{ marginBottom: 4 }}>
-          <SectionHeader title={sec.title} open={!!open[sec.id]} onToggle={() => toggle(sec.id)} color={sec.color} badge={sec.priority === 'approfondissement' ? 'approfondissement' : undefined} />
+          <SectionHeader title={sec.title} open={!!open[sec.id]} onToggle={() => toggle(sec.id)} color={sec.color} />
           {open[sec.id] && (
-            <div style={{ paddingTop: 12, paddingBottom: 8 }}>
+            <SectionBody section={sec} layout={layout}>
 
               {sec.id === 'infosGenerales' && <InfosGeneralesSection />}
               {sec.id === 'douleur' && (
@@ -230,10 +233,12 @@ export const BilanGenerique = forwardRef<BilanGeneriqueHandle, { initialData?: R
                 <ConseilsSection value={conseils} onChange={setConseils} />
               )}
 
-            </div>
+            </SectionBody>
           )}
         </div>
-      ))}
+        )
+      })}
+      {mode !== 'vocal' && <SectionChooser layout={layout} />}
 
       {questionnaires.modal}
     </div>

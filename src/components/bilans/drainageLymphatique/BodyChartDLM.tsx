@@ -104,7 +104,7 @@ export function BodyChartDLM({ regions, onChangeRegions, annotations, onChangeAn
   // mixte (purple, défaut DLM).
   const palette = oedemeTypes.length === 1
     ? OEDEME_COLORS[oedemeTypes[0]]
-    : { fg: '#7c3aed', bg: '#f3e8ff', border: '#ddd6fe' }
+    : { fg: 'var(--seance)', bg: 'var(--seance-bg)', border: 'var(--seance-bg)' }
 
   const toggle = (r: BodyRegion) => {
     const next = new Set(selected)
@@ -118,7 +118,7 @@ export function BodyChartDLM({ regions, onChangeRegions, annotations, onChangeAn
   return (
     <div style={{ border: '1px solid var(--border-color)', borderRadius: 12, background: 'var(--surface)', padding: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-        <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--primary-dark)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+        <div style={{ fontSize: '0.925rem', fontWeight: 700, color: 'var(--primary-dark)' }}>
           Schéma corporel — sélection des régions atteintes
         </div>
         <div style={{ display: 'inline-flex', borderRadius: 8, overflow: 'hidden', border: '1px solid var(--border-color)' }}>
@@ -128,7 +128,7 @@ export function BodyChartDLM({ regions, onChangeRegions, annotations, onChangeAn
               type="button"
               onClick={() => setView(v)}
               style={{
-                padding: '4px 14px', fontSize: '0.74rem', fontWeight: 700,
+                padding: '4px 14px', fontSize: '0.9rem', fontWeight: 700,
                 background: view === v ? palette.fg : 'transparent',
                 color: view === v ? '#fff' : 'var(--text-muted)',
                 border: 'none', cursor: 'pointer',
@@ -141,7 +141,7 @@ export function BodyChartDLM({ regions, onChangeRegions, annotations, onChangeAn
       </div>
 
       {oedemeTypes.length > 0 && (
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10, fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10, fontSize: '0.9rem', color: 'var(--text-muted)' }}>
           <span style={{ fontWeight: 600 }}>Couleur :</span>
           {oedemeTypes.length === 1 && (
             <span style={{ color: palette.fg, fontWeight: 700 }}>
@@ -162,7 +162,7 @@ export function BodyChartDLM({ regions, onChangeRegions, annotations, onChangeAn
           preserveAspectRatio="xMidYMid meet"
           style={{
             width: '100%', height: 'auto', maxHeight: 580,
-            background: '#f8fafc', borderRadius: 8,
+            background: 'var(--surface-muted)', borderRadius: 8,
           }}
         >
           {data.map(r => {
@@ -175,9 +175,9 @@ export function BodyChartDLM({ regions, onChangeRegions, annotations, onChangeAn
               >
                 <path
                   d={r.d}
-                  fill={isOn ? palette.fg : '#e2e8f0'}
+                  fill={isOn ? palette.fg : 'var(--border-color)'}
                   fillOpacity={isOn ? 0.78 : 1}
-                  stroke={isOn ? palette.fg : '#94a3b8'}
+                  stroke={isOn ? palette.fg : 'var(--text-faint)'}
                   strokeWidth={isOn ? 1.4 : 0.8}
                   style={{ transition: 'fill 0.15s, fill-opacity 0.15s' }}
                 />
@@ -201,11 +201,11 @@ export function BodyChartDLM({ regions, onChangeRegions, annotations, onChangeAn
         </svg>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+          <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-muted)' }}>
             Régions sélectionnées
           </div>
           {regions.length === 0 ? (
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+            <div style={{ fontSize: '0.925rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
               Touchez une zone du schéma pour la marquer comme atteinte. Basculez entre face et dos selon les régions à coder.
             </div>
           ) : (
@@ -216,7 +216,7 @@ export function BodyChartDLM({ regions, onChangeRegions, annotations, onChangeAn
                   type="button"
                   onClick={() => toggle(r)}
                   style={{
-                    padding: '4px 10px', borderRadius: 999, fontSize: '0.72rem', fontWeight: 600,
+                    padding: '4px 10px', borderRadius: 999, fontSize: '0.9rem', fontWeight: 600,
                     background: palette.bg, border: `1px solid ${palette.border}`,
                     color: palette.fg, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4,
                   }}
@@ -230,7 +230,7 @@ export function BodyChartDLM({ regions, onChangeRegions, annotations, onChangeAn
           )}
 
           <div style={{ marginTop: 8 }}>
-            <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 4 }}>
+            <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: 4 }}>
               Précisions / topographie fine
             </div>
             <DictableTextarea
@@ -239,7 +239,7 @@ export function BodyChartDLM({ regions, onChangeRegions, annotations, onChangeAn
               rows={4}
               placeholder="Préciser : peau d'orange, fibrose, cicatrices, asymétries marquées, atteinte partielle d'un segment…"
               textareaStyle={{
-                width: '100%', padding: '0.55rem 0.75rem', fontSize: '0.82rem',
+                width: '100%', padding: '0.55rem 0.75rem', fontSize: '0.975rem',
                 color: 'var(--text-main)', background: 'var(--input-bg)',
                 border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)',
                 resize: 'vertical', boxSizing: 'border-box',

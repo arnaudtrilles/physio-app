@@ -18,7 +18,7 @@ export function TestInfoButton({ testKey, ariaLabel }: { testKey: string; ariaLa
           border: '1.5px solid var(--primary)',
           background: 'transparent',
           color: 'var(--primary)',
-          fontSize: '0.62rem',
+          fontSize: '0.875rem',
           fontWeight: 700,
           cursor: 'pointer',
           display: 'inline-flex',
@@ -49,7 +49,7 @@ export function TestInfoButton({ testKey, ariaLabel }: { testKey: string; ariaLa
           <div
             onClick={e => e.stopPropagation()}
             style={{
-              background: 'white', borderRadius: 'var(--radius-xl)', width: '100%',
+              background: 'var(--surface)', borderRadius: 'var(--radius-xl)', width: '100%',
               maxWidth: 560, maxHeight: '85vh', display: 'flex', flexDirection: 'column',
               boxShadow: '0 24px 64px rgba(15, 23, 42, 0.3)', overflow: 'hidden',
             }}
@@ -70,8 +70,8 @@ export function TestInfoButton({ testKey, ariaLabel }: { testKey: string; ariaLa
             {/* Body scrollable */}
             <div style={{ flex: 1, overflowY: 'auto', padding: '0.9rem 1.2rem 1.1rem' }}>
               <Section title="Description" body={info.description} accent="var(--primary)" />
-              <Section title="Réalisation" body={info.realisation} accent="#7c3aed" />
-              <Section title="Interprétation" body={info.interpretation} accent="#059669" />
+              <Section title="Réalisation" body={info.realisation} accent="var(--seance)" />
+              <Section title="Interprétation" body={info.interpretation} accent="var(--success)" />
             </div>
           </div>
         </div>
@@ -85,14 +85,14 @@ function Section({ title, body, accent }: { title: string; body: string; accent:
     <div style={{ marginBottom: 14 }}>
       <div style={{
         display: 'inline-flex', alignItems: 'center', gap: 6,
-        fontSize: '0.7rem', fontWeight: 700, color: accent,
-        textTransform: 'uppercase', letterSpacing: '0.05em',
+        fontSize: '0.9rem', fontWeight: 700, color: accent,
+       
         marginBottom: 4,
       }}>
         <span style={{ width: 6, height: 6, borderRadius: '50%', background: accent, display: 'inline-block' }} />
         {title}
       </div>
-      <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-main)', lineHeight: 1.5, whiteSpace: 'pre-line' }}>{body}</p>
+      <p style={{ margin: 0, fontSize: '0.975rem', color: 'var(--text-main)', lineHeight: 1.5, whiteSpace: 'pre-line' }}>{body}</p>
     </div>
   )
 }

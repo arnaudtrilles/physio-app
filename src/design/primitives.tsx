@@ -198,7 +198,7 @@ export function Badge({ children, tone = 'neutral', icon, style }: BadgeProps) {
   const toneStyles: Record<BadgeTone, CSSProperties> = {
     neutral: { background: colors.surfaceMuted, color: colors.textMuted, border: `1px solid ${colors.borderSoft}` },
     success: { background: colors.successBg, color: colors.success },
-    warning: { background: colors.warningBg, color: '#92400e' },
+    warning: { background: colors.warningBg, color: 'var(--warning)' },
     danger: { background: colors.dangerBg, color: colors.danger },
     info: { background: colors.infoBg, color: colors.info },
     primary: { background: colors.bilanBg, color: colors.primary },
@@ -333,7 +333,7 @@ export function Accordion({ icon, title, subtitle, badge, open, onToggle, childr
               width: 36,
               height: 36,
               borderRadius: radius.md,
-              background: accent ? `${accent}15` : colors.surfaceMuted,
+              background: accent ? `color-mix(in srgb, ${accent} 8%, transparent)` : colors.surfaceMuted,
               color: accent ?? colors.textMuted,
               display: 'flex',
               alignItems: 'center',
@@ -413,7 +413,7 @@ export function Stat({ label, value, icon, tone = 'default', trend, style }: Sta
   const toneMap: Record<string, { bg: string; color: string }> = {
     default: { bg: colors.surfaceMuted, color: colors.text },
     success: { bg: colors.successSoft, color: colors.success },
-    warning: { bg: colors.warningSoft, color: '#92400e' },
+    warning: { bg: colors.warningSoft, color: 'var(--warning)' },
     danger: { bg: colors.dangerSoft, color: colors.danger },
   }
   const s = toneMap[tone]

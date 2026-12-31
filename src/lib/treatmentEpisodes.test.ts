@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   recordCreatedMs, parseClinicalDate, getClosureTimes, isTreatmentClosed,
-  isPrescriptionCurrent, getTreatmentEpisodes,
+  isPrescriptionCurrent, getTreatmentEpisodes, isInEpisode,
 } from './treatmentEpisodes'
 import type { EpisodeData } from './treatmentEpisodes'
 import { pk } from './syncEngine'
@@ -277,5 +277,16 @@ describe('getTreatmentEpisodes', () => {
 describe('cohérence pk (clé patient des bilans)', () => {
   it('un bilan est rattaché via pk(nom, prenom)', () => {
     expect(pk('Dupont', 'Jean')).toBe(PATIENT)
+  })
+})
+
+describe('isInEpisode', () => {
+  it('sépare les records synchronisés (petits id) avant et après une clôture', () => {
+    const closed = { startExclusive: Number.NEGATIVE_INFINITY, endInclusive: Date.parse('2026-06-01T12:00:00Z') }
+    const active = { startExclusive: closed.endInclusive, endInclusive: Number.POSITIVE_INFINITY }
+    const before = [{ id: 12 }, '10/05/2026'] as const
+    const after = [{ id: 13 }, '10/07/2026'] as const
+    expect([isInEpisode(closed, ...before), isInEpisode(active, ...before)]).toEqual([true, false])
+    expect([isInEpisode(closed, ...after), isInEpisode(active, ...after)]).toEqual([false, true])
   })
 })

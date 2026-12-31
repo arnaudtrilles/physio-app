@@ -16,7 +16,7 @@ test('app boots to dashboard without crashing', async ({ page }) => {
 
   await expect(page.getByText(/Bonjour/i)).toBeVisible()
   await expect(page.getByRole('button', { name: /Nouveau patient/i })).toBeVisible()
-  await expect(page.getByRole('button', { name: /Mes patients/i })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Patients', exact: true })).toBeVisible()
 
   const fatal = errors.filter(e => !/Failed to load resource|favicon|manifest|service.?worker/i.test(e))
   expect(fatal, `unexpected console errors: ${fatal.join('\n')}`).toEqual([])

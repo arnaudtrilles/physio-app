@@ -28,7 +28,7 @@ const EXPANDED_WIDTH = 340
 const FEED_WIDTH = EXPANDED_WIDTH
 
 // Toutes les couleurs viennent du thème actif (soft = vert, medical = bleu).
-const PRACT_GRADIENT = 'linear-gradient(135deg, var(--primary), var(--primary-light))'
+const PRACT_GRADIENT = 'var(--primary)'
 const PILL_GRADIENT_EXPANDED = 'linear-gradient(120deg, var(--info-soft), var(--surface))'
 const USER_BUBBLE_GRADIENT = 'linear-gradient(135deg, color-mix(in srgb, var(--primary) 92%, transparent), color-mix(in srgb, var(--primary-light) 92%, transparent))'
 const SHADOW_COLLAPSED = '0 10px 28px color-mix(in srgb, var(--primary) 38%, transparent), 0 2px 6px rgba(0,0,0,0.08)'
@@ -468,8 +468,8 @@ ${buildBilanContextBlock()}`
                     border: 'none',
                     background: 'transparent',
                     outline: 'none',
-                    fontSize: 14,
-                    color: '#0f172a',
+                    fontSize: 16,
+                    color: 'var(--text-main)',
                     fontFamily: 'inherit',
                     padding: '0 2px',
                   }}
@@ -659,8 +659,8 @@ function renderInline(text: string): React.ReactNode {
 
 function FloatNote({ tone, children }: { tone: 'warn' | 'error'; children: React.ReactNode }) {
   const palette = tone === 'error'
-    ? { bg: 'rgba(254, 242, 242, 0.92)', border: 'rgba(252, 165, 165, 0.7)', fg: '#991b1b' }
-    : { bg: 'rgba(255, 251, 235, 0.92)', border: 'rgba(253, 230, 138, 0.7)', fg: '#92400e' }
+    ? { bg: 'rgba(254, 242, 242, 0.92)', border: 'rgba(252, 165, 165, 0.7)', fg: 'var(--danger)' }
+    : { bg: 'rgba(255, 251, 235, 0.92)', border: 'rgba(253, 230, 138, 0.7)', fg: 'var(--warning)' }
   return (
     <motion.div
       initial={{ opacity: 0, y: 8, scale: 0.96 }}
@@ -677,7 +677,7 @@ function FloatNote({ tone, children }: { tone: 'warn' | 'error'; children: React
         WebkitBackdropFilter: 'blur(20px) saturate(180%)',
         border: `1px solid ${palette.border}`,
         color: palette.fg,
-        fontSize: 12,
+        fontSize: 14,
         lineHeight: 1.45,
         textAlign: 'center',
       }}
@@ -714,7 +714,7 @@ function TypingDot({ delay }: { delay: number }) {
     <span
       style={{
         width: 6, height: 6, borderRadius: '50%',
-        background: '#94a3b8',
+        background: 'var(--text-faint)',
         animation: `chat-typing 1.2s ${delay}ms infinite ease-in-out`,
       }}
     />
@@ -768,7 +768,7 @@ function ProcessingHint({ label }: { label: string }) {
         gap: 8,
         padding: '0 4px',
         color: 'var(--text-muted)',
-        fontSize: 13,
+        fontSize: 15,
         fontStyle: 'italic',
       }}
     >

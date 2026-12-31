@@ -47,28 +47,25 @@ export function BilanArchiveCard({ bilans, followUps, ready, syncStatus }: Bilan
   const disabled = !ready || total === 0 || progress !== null
   const label = progress ?? (archive ? 'Enregistrer le fichier (.zip)' : 'Exporter tous les bilans (PDF)')
   return (
-    <div style={{ background: 'var(--surface)', borderRadius: 'var(--radius-xl)', padding: '1.25rem', marginBottom: '1.25rem', boxShadow: 'var(--shadow-sm)', border: '1px solid var(--border-color)' }}>
-      <div style={{ fontWeight: 700, color: 'var(--primary-dark)', marginBottom: '0.5rem', fontSize: '0.92rem' }}>Bilans en PDF</div>
-      <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0 0 1rem', lineHeight: 1.5 }}>
-        Un PDF par bilan (initial, intermédiaire, sortie), rangé dans un dossier par patient, archives comprises.
-        Le fichier contient des données de santé nominatives et n'est pas chiffré : gardez-le en lieu sûr.
-      </p>
-      {(syncStatus === 'syncing' || syncStatus === 'error') && (
-        <p style={{ fontSize: '0.78rem', color: '#b45309', margin: '0 0 0.75rem' }}>
-          Synchronisation non terminée : des bilans saisis sur un autre appareil peuvent manquer.
+    <section className="set-group">
+      <h2>Tous les bilans en PDF</h2>
+      <div className="ui-card pad ui-form">
+        <p style={{ color: 'var(--text-muted)', lineHeight: 1.5 }}>
+          Un PDF par bilan, rangé dans un dossier par patient, archives comprises.
+          Le fichier contient des données de santé nominatives et n’est pas chiffré : gardez-le en lieu sûr.
         </p>
-      )}
-      <button type="button" disabled={disabled} onClick={() => { void (archive ? saveFile(archive.file) : prepare()) }}
-        style={{ width: '100%', padding: '0.75rem', borderRadius: 10, background: disabled ? 'var(--secondary)' : 'var(--primary)', border: 'none', color: disabled ? 'var(--text-muted)' : 'white', fontWeight: 700, fontSize: '0.88rem', cursor: disabled ? 'default' : 'pointer' }}>
-        {total === 0 && ready ? 'Aucun bilan à exporter' : label}
-      </button>
-      <div role="status" style={{ fontSize: '0.78rem', marginTop: 8, color: 'var(--text-muted)' }}>
-        {archive && `${archive.count} bilan${archive.count > 1 ? 's' : ''} prêt${archive.count > 1 ? 's' : ''}.`}
-        {archive && archive.failed.length > 0 && (
-          <span style={{ color: '#b91c1c' }}> Non exportés : {archive.failed.join(', ')}.</span>
+        {(syncStatus === 'syncing' || syncStatus === 'error') && (
+          <p style={{ color: 'var(--warning)' }}>Synchronisation non terminée : des bilans saisis sur un autre appareil peuvent manquer.</p>
         )}
-        {error && <span style={{ color: '#b91c1c' }}>{error}</span>}
+        <button type="button" className={`ui-btn${archive ? ' primary' : ''}`} disabled={disabled} onClick={() => { void (archive ? saveFile(archive.file) : prepare()) }}>
+          {total === 0 && ready ? 'Aucun bilan à exporter' : label}
+        </button>
+        <div role="status" style={{ color: 'var(--text-muted)' }}>
+          {archive && `${archive.count} bilan${archive.count > 1 ? 's' : ''} prêt${archive.count > 1 ? 's' : ''}.`}
+          {archive && archive.failed.length > 0 && <span style={{ color: 'var(--danger)' }}> Non exportés : {archive.failed.join(', ')}.</span>}
+          {error && <span style={{ color: 'var(--danger)' }}>{error}</span>}
+        </div>
       </div>
-    </div>
+    </section>
   )
 }

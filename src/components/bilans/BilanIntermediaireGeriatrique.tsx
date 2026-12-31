@@ -1,3 +1,7 @@
+import type { NarrativeReport } from '../../types'
+import { voiceGuide } from '../voice/voiceGuide'
+import { BilanVocalMode } from './BilanVocalMode'
+import { ModeTabs } from './shared'
 import { useState, useImperativeHandle, forwardRef, useMemo } from 'react'
 import { DictableTextarea } from '../VoiceMic'
 import { Chrono } from './Chrono'
@@ -45,7 +49,7 @@ function extractBaseline(baseline?: Record<string, unknown>): BaselineValues {
 function SectionTitle({ num, title, color = 'var(--primary-dark)' }: { num: string; title: string; color?: string }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, marginTop: 4 }}>
-      <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', background: 'var(--secondary)', padding: '2px 7px', borderRadius: 6, letterSpacing: '0.02em' }}>{num}</span>
+      <span style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-muted)', background: 'var(--secondary)', padding: '2px 7px', borderRadius: 6, letterSpacing: '0.02em' }}>{num}</span>
       <span style={{ fontWeight: 700, color, fontSize: '0.95rem' }}>{title}</span>
     </div>
   )
@@ -68,22 +72,22 @@ function ScoreButton({ label, score, maxScore, onClick, interpretation }: { labe
       style={{
         width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         padding: '0.55rem 0.8rem', borderRadius: 'var(--radius-md)',
-        border: `1.5px solid ${hasScore ? '#bfdbfe' : 'var(--border-color)'}`,
-        background: hasScore ? '#eff6ff' : 'var(--secondary)', cursor: 'pointer', textAlign: 'left',
+        border: `1.5px solid ${hasScore ? 'var(--info-bg)' : 'var(--border-color)'}`,
+        background: hasScore ? 'var(--info-soft)' : 'var(--secondary)', cursor: 'pointer', textAlign: 'left',
       }}>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: '0.8rem', fontWeight: 600, color: hasScore ? '#1e3a8a' : 'var(--text-main)' }}>{label}</div>
+        <div style={{ fontSize: '0.975rem', fontWeight: 600, color: hasScore ? 'var(--primary)' : 'var(--text-main)' }}>{label}</div>
         {hasScore && interpretation && (
-          <div style={{ fontSize: '0.66rem', fontWeight: 600, color: interpretation.color, marginTop: 1 }}>{interpretation.label}</div>
+          <div style={{ fontSize: '0.875rem', fontWeight: 600, color: interpretation.color, marginTop: 1 }}>{interpretation.label}</div>
         )}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         {hasScore ? (
-          <span style={{ fontSize: '0.92rem', fontWeight: 800, color: interpretation?.color ?? '#1e3a8a', letterSpacing: '-0.01em' }}>
-            {score}<span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600 }}> / {maxScore}</span>
+          <span style={{ fontSize: '1rem', fontWeight: 800, color: interpretation?.color ?? 'var(--primary)', letterSpacing: '-0.01em' }}>
+            {score}<span style={{ fontSize: '0.875rem', color: 'var(--text-muted)', fontWeight: 600 }}> / {maxScore}</span>
           </span>
         ) : (
-          <span style={{ fontSize: '0.72rem', color: 'var(--primary)', fontWeight: 600 }}>Remplir</span>
+          <span style={{ fontSize: '0.9rem', color: 'var(--primary)', fontWeight: 600 }}>Remplir</span>
         )}
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={hasScore ? 'var(--primary)' : 'var(--text-muted)'} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
       </div>
@@ -108,14 +112,14 @@ function CompareRow({ label, unit, initial, actuel, onChangeActuel, children, hi
       ? Math.round(((aNum - iNum) / iNum) * 100)
       : Math.round(((iNum - aNum) / iNum) * 100)
     : null
-  const color = delta === null ? 'var(--text-muted)' : delta > 0 ? '#166534' : delta < 0 ? '#881337' : '#64748b'
+  const color = delta === null ? 'var(--text-muted)' : delta > 0 ? 'var(--success)' : delta < 0 ? 'var(--danger)' : 'var(--text-muted)'
 
   return (
-    <div style={{ padding: '8px 0', borderBottom: '1px solid #f1f5f9' }}>
+    <div style={{ padding: '8px 0', borderBottom: '1px solid var(--surface-muted)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-        <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-main)' }}>{label}</span>
+        <span style={{ fontSize: '0.975rem', fontWeight: 600, color: 'var(--text-main)' }}>{label}</span>
         {delta !== null && (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: '0.75rem', fontWeight: 700, color, letterSpacing: '-0.01em' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: '0.9rem', fontWeight: 700, color, letterSpacing: '-0.01em' }}>
             {delta > 0 ? (
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
             ) : delta < 0 ? (
@@ -129,20 +133,20 @@ function CompareRow({ label, unit, initial, actuel, onChangeActuel, children, hi
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, alignItems: 'center' }}>
         <div>
-          <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 600, marginBottom: 2, letterSpacing: '0.02em' }}>INITIAL</div>
-          <div style={{ fontSize: '0.85rem', color: initial ? 'var(--text-main)' : 'var(--text-muted)', fontWeight: 600, padding: '0.35rem 0.5rem', background: '#f8fafc', borderRadius: 6, border: '1px solid #e2e8f0' }}>
+          <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)', fontWeight: 600, marginBottom: 2, letterSpacing: '0.02em' }}>INITIAL</div>
+          <div style={{ fontSize: '0.975rem', color: initial ? 'var(--text-main)' : 'var(--text-muted)', fontWeight: 600, padding: '0.35rem 0.5rem', background: 'var(--surface-muted)', borderRadius: 6, border: '1px solid var(--border-color)' }}>
             {initial || '—'}{initial && unit && ` ${unit}`}
           </div>
         </div>
         <div>
-          <div style={{ fontSize: '0.62rem', color: '#1e3a8a', fontWeight: 700, marginBottom: 2, letterSpacing: '0.02em' }}>ACTUEL</div>
+          <div style={{ fontSize: '0.875rem', color: 'var(--primary)', fontWeight: 700, marginBottom: 2, letterSpacing: '0.02em' }}>ACTUEL</div>
           {children ? children : (
             <input
               type="text"
               value={actuel}
               onChange={e => onChangeActuel?.(e.target.value)}
               placeholder={unit ? `ex: ${unit}` : 'valeur'}
-              style={{ width: '100%', padding: '0.35rem 0.5rem', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-main)', background: '#eff6ff', border: '1.5px solid #bfdbfe', borderRadius: 6, boxSizing: 'border-box' }}
+              style={{ width: '100%', padding: '0.35rem 0.5rem', fontSize: '0.975rem', fontWeight: 600, color: 'var(--text-main)', background: 'var(--info-soft)', border: '1.5px solid var(--info-bg)', borderRadius: 6, boxSizing: 'border-box' }}
             />
           )}
         </div>
@@ -151,7 +155,7 @@ function CompareRow({ label, unit, initial, actuel, onChangeActuel, children, hi
   )
 }
 
-export const BilanIntermediaireGeriatrique = forwardRef<BilanIntermediaireGeriatriqueHandle, { baseline?: Record<string, unknown>; initialData?: Record<string, unknown> }>(({ baseline, initialData }, ref) => {
+export const BilanIntermediaireGeriatrique = forwardRef<BilanIntermediaireGeriatriqueHandle, { patientKey: string; baseline?: Record<string, unknown>; initialData?: Record<string, unknown> }>(({ patientKey, baseline, initialData }, ref) => {
   const _admin  = (initialData?.admin       as Record<string, unknown>) ?? {}
   const _evo    = (initialData?.evolution   as Record<string, unknown>) ?? {}
   const _t      = (initialData?.tests       as Record<string, unknown>) ?? {}
@@ -225,8 +229,13 @@ export const BilanIntermediaireGeriatrique = forwardRef<BilanIntermediaireGeriat
     }
   }, [base, evnReposAct, evnMvtAct, tug, sppbTotal, tinetti, cinqLeverTime])
 
+  const [vocal, setVocal] = useState(initialData?._mode === 'vocal')
+  const [vocalReport, setVocalReport] = useState<NarrativeReport | null>((initialData?.narrativeReport as NarrativeReport | undefined) ?? null)
+
   useImperativeHandle(ref, () => ({
     getData: () => ({
+      _mode: vocal ? 'vocal' : 'complet',
+      narrativeReport: vocalReport,
       admin: { seanceNum },
       evolution: { nouvellesChutes, chutesDetail, tolerance, observance, evnReposAct, evnMvtAct, autonomie, isolement, moral, peurTomber, aidesTechEvol, retentissementDouleur },
       tests: { tug, sppbEquilibre, sppbVitesse, sppbLever, sppbRawData, sppbTotal: sppbTotal ?? '', tinetti, tinettiAnswers, cinqLeverTime, forceGlobale, mobiliteEvol, equilibreObs },
@@ -269,20 +278,23 @@ export const BilanIntermediaireGeriatrique = forwardRef<BilanIntermediaireGeriat
     },
   }))
 
-  const sublabel: React.CSSProperties = { fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }
-  const inputStyle: React.CSSProperties = { width: '100%', padding: '0.6rem 0.85rem', fontSize: '0.88rem', color: 'var(--text-main)', background: 'var(--input-bg)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)', boxSizing: 'border-box' }
+  const sublabel: React.CSSProperties = { fontSize: '0.9rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }
+  const inputStyle: React.CSSProperties = { width: '100%', padding: '0.6rem 0.85rem', fontSize: '1rem', color: 'var(--text-main)', background: 'var(--input-bg)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)', boxSizing: 'border-box' }
 
   const noBaseline = !baseline || Object.keys(baseline).length === 0
 
   return (
     <div>
+      <ModeTabs vocal={vocal} onChange={setVocal} />
+      {vocal && <BilanVocalMode zone={`Bilan intermédiaire, ${'Gériatrie'}`} patientKey={patientKey} guide={voiceGuide('intermediaire', 'geriatrique')} initialReport={vocalReport} onChange={setVocalReport} />}
+      <div hidden={vocal}>
       {/* Intro */}
-      <div style={{ background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: 12, padding: 14, marginBottom: 16 }}>
-        <p style={{ fontSize: '0.82rem', color: '#9a3412', margin: 0, fontWeight: 600 }}>
+      <div style={{ background: 'var(--interm-soft)', border: '1px solid var(--interm-border)', borderRadius: 12, padding: 14, marginBottom: 16 }}>
+        <p style={{ fontSize: '0.975rem', color: 'var(--interm)', margin: 0, fontWeight: 600 }}>
           Bilan Intermédiaire Gériatrique — Réévaluation
         </p>
         {noBaseline && (
-          <p style={{ fontSize: '0.72rem', color: '#c2410c', margin: '4px 0 0' }}>
+          <p style={{ fontSize: '0.9rem', color: 'var(--interm)', margin: '4px 0 0' }}>
             Aucun bilan initial gériatrique trouvé pour ce patient — les valeurs initiales sont vides.
           </p>
         )}
@@ -327,7 +339,7 @@ export const BilanIntermediaireGeriatrique = forwardRef<BilanIntermediaireGeriat
         </div>
 
         {/* Yellow flags évolution */}
-        <div style={{ marginTop: 12, fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600, marginBottom: 4 }}>Évolution psycho-sociale</div>
+        <div style={{ marginTop: 12, fontSize: '0.925rem', color: 'var(--text-muted)', fontWeight: 600, marginBottom: 4 }}>Évolution psycho-sociale</div>
         <div style={{ marginTop: 6 }}>
           <label style={sublabel}>Isolement social</label>
           <ChoixGroup options={['Amélioré', 'Stable', 'Aggravé']} value={isolement} onChange={setIsolement} />
@@ -341,7 +353,7 @@ export const BilanIntermediaireGeriatrique = forwardRef<BilanIntermediaireGeriat
           <ChoixGroup options={['Diminuée', 'Stable', 'Augmentée']} value={peurTomber} onChange={setPeurTomber} />
         </div>
 
-        <div style={{ marginTop: 12, fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600, marginBottom: 4 }}>Évolution de la douleur (EVA 0-10)</div>
+        <div style={{ marginTop: 12, fontSize: '0.925rem', color: 'var(--text-muted)', fontWeight: 600, marginBottom: 4 }}>Évolution de la douleur (EVA 0-10)</div>
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', padding: '0 0.75rem' }}>
           <CompareRow label="EVA au repos" unit="/10" initial={base.evnRepos} actuel={evnReposAct}>
             <EVASlider label="" value={evnReposAct} onChange={setEvnReposAct} compact />
@@ -366,9 +378,9 @@ export const BilanIntermediaireGeriatrique = forwardRef<BilanIntermediaireGeriat
               maxScore={12}
               onClick={() => setOpenSppb(true)}
               interpretation={sppbTotal !== null ? (
-                sppbTotal >= 10 ? { label: 'Normal', color: '#166534' }
-                : sppbTotal >= 7 ? { label: 'Modéré', color: '#f59e0b' }
-                : { label: 'Fragilité', color: '#881337' }
+                sppbTotal >= 10 ? { label: 'Normal', color: 'var(--success)' }
+                : sppbTotal >= 7 ? { label: 'Modéré', color: 'var(--warning)' }
+                : { label: 'Fragilité', color: 'var(--danger)' }
               ) : undefined}
             />
           </CompareRow>
@@ -387,7 +399,7 @@ export const BilanIntermediaireGeriatrique = forwardRef<BilanIntermediaireGeriat
         </div>
 
         {/* Observations cliniques */}
-        <div style={{ marginTop: 12, fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600, marginBottom: 4 }}>Observations cliniques</div>
+        <div style={{ marginTop: 12, fontSize: '0.925rem', color: 'var(--text-muted)', fontWeight: 600, marginBottom: 4 }}>Observations cliniques</div>
         <div style={{ marginTop: 6 }}>
           <label style={sublabel}>Force globale (évolution)</label>
           <ChoixGroup options={['Améliorée', 'Stable', 'Diminuée']} value={forceGlobale} onChange={setForceGlobale} />
@@ -406,7 +418,7 @@ export const BilanIntermediaireGeriatrique = forwardRef<BilanIntermediaireGeriat
 
       {/* ── 4. Analyse & ajustement du plan ───────────────────────────────── */}
       <div style={{ marginBottom: 18 }}>
-        <SectionTitle num="4" title="Analyse & ajustement du plan" color="#059669" />
+        <SectionTitle num="4" title="Analyse & ajustement du plan" color="var(--success)" />
         <label style={sublabel}>Acquisitions validées</label>
         <DictableTextarea value={acquisitions} onChange={e => setAcquisitions(e.target.value)} rows={3}
           placeholder="Ex : Marche sécurisée avec déambulateur, force quadriceps améliorée…"
@@ -420,7 +432,7 @@ export const BilanIntermediaireGeriatrique = forwardRef<BilanIntermediaireGeriat
       {/* ── Comparatif global (synthèse visuelle) ─────────────────────────── */}
       {Object.values(comparisons).some(v => v !== null) && (
         <div style={{ marginBottom: 16, background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: 12, padding: 12 }}>
-          <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0369a1', marginBottom: 8, letterSpacing: '0.02em' }}>
+          <div style={{ fontSize: '0.925rem', fontWeight: 700, color: 'var(--primary)', marginBottom: 8, letterSpacing: '0.02em' }}>
             Synthèse comparative (amélioration globale)
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -433,11 +445,11 @@ export const BilanIntermediaireGeriatrique = forwardRef<BilanIntermediaireGeriat
               { label: '5 levers de chaise', value: comparisons.cinqLever },
             ].filter(x => x.value !== null).map(x => {
               const v = x.value!
-              const color = v > 0 ? '#166534' : v < 0 ? '#881337' : '#64748b'
+              const color = v > 0 ? 'var(--success)' : v < 0 ? 'var(--danger)' : 'var(--text-muted)'
               return (
                 <div key={x.label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '3px 0' }}>
-                  <span style={{ fontSize: '0.78rem', color: 'var(--text-main)' }}>{x.label}</span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: '0.82rem', fontWeight: 700, color }}>
+                  <span style={{ fontSize: '0.925rem', color: 'var(--text-main)' }}>{x.label}</span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: '0.975rem', fontWeight: 700, color }}>
                     {v > 0 ? (
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
                     ) : v < 0 ? (
@@ -476,6 +488,7 @@ export const BilanIntermediaireGeriatrique = forwardRef<BilanIntermediaireGeriat
           onClose={() => setOpenTinetti(false)}
         />
       )}
+      </div>
     </div>
   )
 })

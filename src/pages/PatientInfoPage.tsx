@@ -178,7 +178,7 @@ const S = {
   } as React.CSSProperties,
   header: {
     background: '#fff',
-    borderBottom: '1px solid #e7e5e4',
+    borderBottom: '1px solid var(--border-color)',
     padding: '20px 24px',
   } as React.CSSProperties,
   brandWrap: {
@@ -193,11 +193,11 @@ const S = {
     fontSize: '1.35rem',
     fontWeight: 700,
     letterSpacing: '-0.02em',
-    color: '#0f766e',
+    color: 'var(--success)',
   } as React.CSSProperties,
   tag: {
-    fontSize: '0.82rem',
-    color: '#78716c',
+    fontSize: '0.875rem',
+    color: 'var(--text-muted)',
   } as React.CSSProperties,
   main: {
     maxWidth: 760,
@@ -228,7 +228,7 @@ const S = {
     fontWeight: 700,
     letterSpacing: '-0.01em',
     margin: '0 0 12px',
-    color: '#0f766e',
+    color: 'var(--success)',
   } as React.CSSProperties,
   p: {
     fontSize: '0.98rem',
@@ -237,7 +237,7 @@ const S = {
   } as React.CSSProperties,
   pMuted: {
     fontSize: '0.92rem',
-    color: '#78716c',
+    color: 'var(--text-muted)',
     margin: '8px 0 0',
   } as React.CSSProperties,
   ul: {
@@ -254,37 +254,37 @@ const S = {
   } as React.CSSProperties,
   card: {
     background: '#fff',
-    border: '1px solid #e7e5e4',
+    border: '1px solid var(--border-color)',
     borderRadius: 12,
     padding: '16px 18px',
   } as React.CSSProperties,
   cardTitle: {
-    fontSize: '0.85rem',
+    fontSize: '0.875rem',
     fontWeight: 700,
-    color: '#0f766e',
+    color: 'var(--success)',
     marginBottom: 6,
     letterSpacing: '0.01em',
   } as React.CSSProperties,
   cardP: {
-    fontSize: '0.9rem',
+    fontSize: '0.925rem',
     color: '#44403c',
     margin: 0,
     lineHeight: 1.55,
   } as React.CSSProperties,
   a: {
-    color: '#0f766e',
+    color: 'var(--success)',
     textDecoration: 'underline',
   } as React.CSSProperties,
   footer: {
-    borderTop: '1px solid #e7e5e4',
+    borderTop: '1px solid var(--border-color)',
     paddingTop: 24,
     marginTop: 60,
-    fontSize: '0.85rem',
-    color: '#78716c',
+    fontSize: '0.875rem',
+    color: 'var(--text-muted)',
   } as React.CSSProperties,
   footerSmall: {
-    fontSize: '0.78rem',
-    color: '#a8a29e',
+    fontSize: '0.82rem',
+    color: 'var(--text-faint)',
     marginTop: 6,
   } as React.CSSProperties,
 }

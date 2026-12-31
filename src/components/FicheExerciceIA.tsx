@@ -1,3 +1,4 @@
+import { ScreenHeader } from '../design/ui'
 import { useState, useRef, useEffect } from 'react'
 import { jsPDF } from 'jspdf'
 import { DictableTextarea } from './VoiceMic'
@@ -15,7 +16,6 @@ interface FicheExerciceIAProps {
   onAudit?: (entry: AICallAuditEntry) => void
   onResult: (fiche: FicheExercice) => void
   onBack: () => void
-  onClose?: () => void
   onGoToProfile: () => void
 }
 
@@ -39,7 +39,7 @@ function MarkdownFiche({ markdown }: { markdown: string }) {
         }
         if (line.startsWith('#### ')) {
           return (
-            <div key={i} style={{ fontWeight: 700, fontSize: '0.95rem', color: '#1e3a8a', marginTop: 18, marginBottom: 8, padding: '7px 12px', background: '#eff6ff', borderRadius: 8, borderLeft: '3px solid #2563eb' }}>
+            <div key={i} style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--primary)', marginTop: 18, marginBottom: 8, padding: '7px 12px', background: 'var(--info-soft)', borderRadius: 8, borderLeft: '3px solid var(--primary)' }}>
               {renderBold(line.slice(5))}
             </div>
           )
@@ -49,14 +49,14 @@ function MarkdownFiche({ markdown }: { markdown: string }) {
         }
         if (line.startsWith('- **') || line.startsWith('- ** ')) {
           return (
-            <div key={i} style={{ fontSize: '0.85rem', color: 'var(--text-main)', margin: '5px 0', lineHeight: 1.6, paddingLeft: 4 }}>
+            <div key={i} style={{ fontSize: '0.975rem', color: 'var(--text-main)', margin: '5px 0', lineHeight: 1.6, paddingLeft: 4 }}>
               {renderBold(line.slice(2))}
             </div>
           )
         }
         if (line.startsWith('- ')) {
           return (
-            <div key={i} style={{ fontSize: '0.85rem', color: 'var(--text-main)', margin: '4px 0', lineHeight: 1.5, display: 'flex', gap: 7, paddingLeft: 4 }}>
+            <div key={i} style={{ fontSize: '0.975rem', color: 'var(--text-main)', margin: '4px 0', lineHeight: 1.5, display: 'flex', gap: 7, paddingLeft: 4 }}>
               <span style={{ color: 'var(--primary)', fontWeight: 700, flexShrink: 0 }}>•</span>
               <span>{renderBold(line.slice(2))}</span>
             </div>
@@ -64,14 +64,14 @@ function MarkdownFiche({ markdown }: { markdown: string }) {
         }
         if (/^\s*>\s/.test(line)) {
           return (
-            <div key={i} style={{ fontSize: '0.82rem', color: '#374151', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: 6, padding: '4px 10px', margin: '3px 0 3px 12px', lineHeight: 1.55 }}>
+            <div key={i} style={{ fontSize: '0.975rem', color: 'var(--text-soft)', background: 'var(--surface-muted)', border: '1px solid var(--border-color)', borderRadius: 6, padding: '4px 10px', margin: '3px 0 3px 12px', lineHeight: 1.55 }}>
               {renderBold(line.replace(/^\s*>\s*/, ''))}
             </div>
           )
         }
         if (/^\s*\d+\.\s/.test(line)) {
           return (
-            <div key={i} style={{ fontSize: '0.83rem', color: '#374151', padding: '2px 0 2px 4px', lineHeight: 1.55 }}>
+            <div key={i} style={{ fontSize: '0.975rem', color: 'var(--text-soft)', padding: '2px 0 2px 4px', lineHeight: 1.55 }}>
               {renderBold(line.trim())}
             </div>
           )
@@ -80,7 +80,7 @@ function MarkdownFiche({ markdown }: { markdown: string }) {
           return <div key={i} style={{ height: 6 }} />
         }
         return (
-          <p key={i} style={{ fontSize: '0.85rem', color: 'var(--text-main)', margin: '5px 0', lineHeight: 1.55 }}>
+          <p key={i} style={{ fontSize: '0.975rem', color: 'var(--text-main)', margin: '5px 0', lineHeight: 1.55 }}>
             {renderBold(line)}
           </p>
         )
@@ -89,7 +89,7 @@ function MarkdownFiche({ markdown }: { markdown: string }) {
   )
 }
 
-export function FicheExerciceIA({ apiKey, context, patientKey, profession, cached, onAudit, onResult, onBack, onClose, onGoToProfile }: FicheExerciceIAProps) {
+export function FicheExerciceIA({ apiKey, context, patientKey, profession, cached, onAudit, onResult, onBack, onGoToProfile }: FicheExerciceIAProps) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [fiche, setFiche] = useState<FicheExercice | null>(cached ?? null)
@@ -403,52 +403,25 @@ Voici la structure EXACTE que ta réponse doit suivre en format Markdown :
 
   return (
     <div className="general-info-screen slide-in-left">
-      <header className="screen-header">
-        <button className="btn-back" onClick={onBack}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="15 18 9 12 15 6"/>
-          </svg>
-        </button>
-        <div style={{ flex: 1 }}>
-          <h2 className="title-section" style={{ marginBottom: 0 }}>Fiche d'exercices</h2>
-          <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)' }}>{context.zone} · {context.patient.prenom} {context.patient.nom}</p>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 8, padding: '4px 10px', fontSize: 10, fontWeight: 700, color: '#16a34a' }}>Fiche</div>
-          {onClose && (
-            <button onClick={onClose} style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--secondary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', cursor: 'pointer', flexShrink: 0 }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-              </svg>
-            </button>
-          )}
-        </div>
-      </header>
+      <ScreenHeader title="Fiche d’exercices" subtitle={`${context.patient.prenom} ${context.patient.nom}, ${context.zone}`} onBack={onBack} />
 
       <div className="scroll-area" style={{ paddingBottom: '5.5rem' }}>
 
         {/* Hero */}
-        <div className="ai-hero" style={{ background: 'linear-gradient(135deg, #059669, #047857)' }}>
-          <div className="ai-hero-icon">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-            </svg>
-          </div>
+        <div className="ai-hero">
           <div className="ai-hero-text">
-            <h4>Fiche d'exercices</h4>
             <p>Listez les exercices que vous prescrivez. L'IA rédige uniquement la description technique pour le patient — elle n'invente aucun exercice.</p>
           </div>
         </div>
 
         {/* No API key */}
         {!apiKey && (
-          <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 14, padding: 20, marginBottom: 12 }}>
-            <div style={{ fontWeight: 700, color: '#92400e', fontSize: '0.95rem', marginBottom: 8 }}>Service IA indisponible</div>
-            <p style={{ fontSize: '0.85rem', color: '#78350f', margin: '0 0 14px', lineHeight: 1.5 }}>
+          <div style={{ background: 'var(--warning-soft)', border: '1px solid var(--warning-border)', borderRadius: 14, padding: 20, marginBottom: 12 }}>
+            <div style={{ fontWeight: 700, color: 'var(--warning)', fontSize: '0.95rem', marginBottom: 8 }}>Service IA indisponible</div>
+            <p style={{ fontSize: '0.975rem', color: 'var(--warning)', margin: '0 0 14px', lineHeight: 1.5 }}>
               La fiche d'exercices n'est pas disponible actuellement. Vérifiez votre connexion.
             </p>
-            <button onClick={onGoToProfile} style={{ width: '100%', padding: '0.75rem', borderRadius: 10, background: 'linear-gradient(135deg, #059669, #047857)', color: 'white', fontWeight: 700, fontSize: '0.9rem', border: 'none', cursor: 'pointer' }}>
+            <button onClick={onGoToProfile} style={{ width: '100%', padding: '0.75rem', borderRadius: 10, background: 'var(--success)', color: 'white', fontWeight: 700, fontSize: '1rem', border: 'none', cursor: 'pointer' }}>
               Configurer dans le Profil
             </button>
           </div>
@@ -456,23 +429,23 @@ Voici la structure EXACTE que ta réponse doit suivre en format Markdown :
 
         {/* Errors */}
         {error === 'quota' && (
-          <div style={{ background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 12, padding: 16, marginBottom: 12 }}>
-            <div style={{ fontWeight: 700, color: '#991b1b', marginBottom: 4 }}>Quota dépassé</div>
-            <p style={{ fontSize: '0.82rem', color: '#7f1d1d', margin: 0 }}>Réessayez dans quelques minutes.</p>
+          <div style={{ background: 'var(--danger-soft)', border: '1px solid var(--danger-border)', borderRadius: 12, padding: 16, marginBottom: 12 }}>
+            <div style={{ fontWeight: 700, color: 'var(--danger)', marginBottom: 4 }}>Quota dépassé</div>
+            <p style={{ fontSize: '0.975rem', color: 'var(--danger)', margin: 0 }}>Réessayez dans quelques minutes.</p>
           </div>
         )}
         {error === 'auth' && (
-          <div style={{ background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 12, padding: 16, marginBottom: 12 }}>
-            <div style={{ fontWeight: 700, color: '#991b1b', marginBottom: 4 }}>Authentification IA échouée</div>
-            <p style={{ fontSize: '0.82rem', color: '#7f1d1d', margin: '0 0 10px' }}>Le service IA a refusé la requête. Réessayez plus tard.</p>
-            <button onClick={onGoToProfile} style={{ fontSize: '0.82rem', color: '#1d4ed8', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>Ouvrir le profil</button>
+          <div style={{ background: 'var(--danger-soft)', border: '1px solid var(--danger-border)', borderRadius: 12, padding: 16, marginBottom: 12 }}>
+            <div style={{ fontWeight: 700, color: 'var(--danger)', marginBottom: 4 }}>Authentification IA échouée</div>
+            <p style={{ fontSize: '0.975rem', color: 'var(--danger)', margin: '0 0 10px' }}>Le service IA a refusé la requête. Réessayez plus tard.</p>
+            <button onClick={onGoToProfile} style={{ fontSize: '0.975rem', color: 'var(--primary)', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>Ouvrir le profil</button>
           </div>
         )}
         {error && error !== 'quota' && error !== 'auth' && (
-          <div style={{ background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 12, padding: 16, marginBottom: 12 }}>
-            <div style={{ fontWeight: 700, color: '#991b1b', marginBottom: 4 }}>Erreur</div>
-            <p style={{ fontSize: '0.82rem', color: '#7f1d1d', margin: 0 }}>{error}</p>
-            <button onClick={generate} style={{ marginTop: 8, fontSize: '0.82rem', color: '#1d4ed8', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>Réessayer</button>
+          <div style={{ background: 'var(--danger-soft)', border: '1px solid var(--danger-border)', borderRadius: 12, padding: 16, marginBottom: 12 }}>
+            <div style={{ fontWeight: 700, color: 'var(--danger)', marginBottom: 4 }}>Erreur</div>
+            <p style={{ fontSize: '0.975rem', color: 'var(--danger)', margin: 0 }}>{error}</p>
+            <button onClick={generate} style={{ marginTop: 8, fontSize: '0.975rem', color: 'var(--primary)', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>Réessayer</button>
           </div>
         )}
 
@@ -480,16 +453,16 @@ Voici la structure EXACTE que ta réponse doit suivre en format Markdown :
         {!fiche && apiKey && (
           <div className="ai-section-card">
             <div className="ai-section-header">
-              <div className="ai-section-icon" style={{ background: '#f0fdf4' }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <div className="ai-section-icon" style={{ background: 'var(--success-soft)' }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--success)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
                   <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
                 </svg>
               </div>
-              <h4 style={{ color: '#166534' }}>Liste des exercices à prescrire</h4>
+              <h4 style={{ color: 'var(--success)' }}>Liste des exercices à prescrire</h4>
             </div>
             <div className="ai-section-body">
-              <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: '0 0 10px', lineHeight: 1.5 }}>
+              <p style={{ fontSize: '0.975rem', color: 'var(--text-muted)', margin: '0 0 10px', lineHeight: 1.5 }}>
                 Listez ou dictez les exercices à prescrire (un par ligne ou en phrase). L'IA rédigera la description technique pour le patient — elle n'invente, ne propose et ne juge aucun exercice.
               </p>
               <DictableTextarea
@@ -497,7 +470,7 @@ Voici la structure EXACTE que ta réponse doit suivre en format Markdown :
                 onChange={e => setNotesSeance(e.target.value)}
                 rows={5}
                 placeholder="Ex : Pendulaire de Codman, Rotation externe avec élastique léger, Étirement capsulaire postérieur en cross-body, Renforcement isométrique des abducteurs…"
-                textareaStyle={{ width: '100%', padding: '0.65rem 0.9rem', fontSize: '0.85rem', color: 'var(--text-main)', background: 'var(--secondary)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', resize: 'vertical', boxSizing: 'border-box', lineHeight: 1.5 }}
+                textareaStyle={{ width: '100%', padding: '0.65rem 0.9rem', fontSize: '0.975rem', color: 'var(--text-main)', background: 'var(--secondary)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', resize: 'vertical', boxSizing: 'border-box', lineHeight: 1.5 }}
               />
             </div>
           </div>
@@ -508,13 +481,13 @@ Voici la structure EXACTE que ta réponse doit suivre en format Markdown :
           <div className="fade-in-up">
             <div className="ai-section-card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
                   Générée le {new Date(fiche.generatedAt).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}
                 </div>
                 <div style={{ display: 'flex', gap: 6 }}>
                   <button
                     onClick={handleCopy}
-                    style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 8, border: '1.5px solid var(--border-color)', background: copied ? '#f0fdf4' : 'white', color: copied ? '#16a34a' : 'var(--text-muted)', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer', transition: 'all 0.2s' }}>
+                    style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 8, border: '1.5px solid var(--border-color)', background: copied ? 'var(--success-soft)' : 'white', color: copied ? 'var(--success)' : 'var(--text-muted)', fontSize: '0.925rem', fontWeight: 600, cursor: 'pointer', transition: 'all 0.2s' }}>
                     {copied ? (
                       <><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Copié</>
                     ) : (
@@ -523,7 +496,7 @@ Voici la structure EXACTE que ta réponse doit suivre en format Markdown :
                   </button>
                   <button
                     onClick={handleExportPDF}
-                    style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 8, border: '1.5px solid #bbf7d0', background: '#f0fdf4', color: '#15803d', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer' }}>
+                    style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 8, border: '1.5px solid var(--success-border)', background: 'var(--success-soft)', color: 'var(--success)', fontSize: '0.925rem', fontWeight: 600, cursor: 'pointer' }}>
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
                     </svg>
@@ -531,7 +504,7 @@ Voici la structure EXACTE que ta réponse doit suivre en format Markdown :
                   </button>
                   <button
                     onClick={handleShare}
-                    style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 8, border: '1.5px solid #c4b5fd', background: shared ? '#f5f3ff' : 'white', color: shared ? '#6d28d9' : '#6d28d9', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer' }}>
+                    style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 8, border: '1.5px solid var(--seance-border)', background: shared ? 'var(--seance-soft)' : 'white', color: shared ? 'var(--seance)' : 'var(--seance)', fontSize: '0.925rem', fontWeight: 600, cursor: 'pointer' }}>
                     {shared ? (
                       <><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Envoyé</>
                     ) : (
@@ -554,7 +527,7 @@ Voici la structure EXACTE que ta réponse doit suivre en format Markdown :
           {!fiche && !loading && apiKey && (
             <button
               className="btn-primary-luxe"
-              style={{ marginBottom: 0, background: 'linear-gradient(135deg, #059669, #047857)', opacity: notesSeance.trim() ? 1 : 0.5, cursor: notesSeance.trim() ? 'pointer' : 'not-allowed' }}
+              style={{ marginBottom: 0, background: 'var(--success)', opacity: notesSeance.trim() ? 1 : 0.5, cursor: notesSeance.trim() ? 'pointer' : 'not-allowed' }}
               onClick={generate}
               disabled={!notesSeance.trim()}
               title={notesSeance.trim() ? '' : 'Listez au moins un exercice à prescrire avant de confectionner la fiche.'}
@@ -568,7 +541,7 @@ Voici la structure EXACTE que ta réponse doit suivre en format Markdown :
             </button>
           )}
           {loading && (
-            <button className="btn-primary-luxe" disabled style={{ marginBottom: 0, opacity: 0.7, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, background: 'linear-gradient(135deg, #059669, #047857)' }}>
+            <button className="btn-primary-luxe" disabled style={{ marginBottom: 0, opacity: 0.7, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, background: 'var(--success)' }}>
               <div className="spinner" />
               Confection en cours…
             </button>
@@ -577,13 +550,13 @@ Voici la structure EXACTE que ta réponse doit suivre en format Markdown :
             <>
               <button
                 onClick={handleShare}
-                style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-lg)', background: shared ? '#f5f3ff' : 'linear-gradient(135deg, #6d28d9, #7c3aed)', border: shared ? '1.5px solid #c4b5fd' : 'none', color: shared ? '#6d28d9' : 'white', fontSize: '0.9rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+                style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-lg)', background: shared ? 'var(--seance-soft)' : 'var(--seance)', border: shared ? '1.5px solid var(--seance-border)' : 'none', color: shared ? 'var(--seance)' : 'white', fontSize: '1rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
                 {shared ? 'Copié — prêt à envoyer au patient' : 'Envoyer au patient'}
               </button>
               <button
                 onClick={handleExportPDF}
-                style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-lg)', background: '#f0fdf4', border: '1.5px solid #bbf7d0', color: '#15803d', fontSize: '0.9rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+                style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-lg)', background: 'var(--success-soft)', border: '1.5px solid var(--success-border)', color: 'var(--success)', fontSize: '1rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
                 </svg>
@@ -591,7 +564,7 @@ Voici la structure EXACTE que ta réponse doit suivre en format Markdown :
               </button>
               <button
                 onClick={() => { setFiche(null); setNotesSeance(fiche.notesSeance) }}
-                style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-lg)', border: '1.5px solid var(--border-color)', background: 'white', color: 'var(--text-muted)', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer' }}>
+                style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-lg)', border: '1.5px solid var(--border-color)', background: 'var(--surface)', color: 'var(--text-muted)', fontSize: '1rem', fontWeight: 600, cursor: 'pointer' }}>
                 Modifier les notes et regénérer
               </button>
             </>

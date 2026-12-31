@@ -55,7 +55,7 @@ export function StepTypeSelection({
     <div>
       <div style={cardStyle}>
         <p style={sectionTitleStyle}>Type d'œdème (multi-sélection si mixte)</p>
-        <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0 0 12px' }}>
+        <p style={{ fontSize: '0.925rem', color: 'var(--text-muted)', margin: '0 0 12px' }}>
           Lipœdème + lymphœdème ou phlébo-lymphœdème ne sont pas rares — sélectionnez tous les types pertinents.
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 8 }}>
@@ -72,7 +72,7 @@ export function StepTypeSelection({
                   border: selected ? `2px solid ${c.fg}` : '1.5px solid var(--border-color)',
                   background: selected ? c.bg : 'var(--input-bg)',
                   color: selected ? c.fg : 'var(--text-main)',
-                  fontWeight: selected ? 700 : 500, fontSize: '0.85rem',
+                  fontWeight: selected ? 700 : 500, fontSize: '0.975rem',
                   cursor: 'pointer', textAlign: 'left',
                 }}
               >
@@ -140,14 +140,14 @@ export function StepContreIndications({
     <div>
       <div style={{
         ...cardStyle,
-        borderColor: blocking ? '#dc2626' : 'var(--border-color)',
-        background: blocking ? '#fef2f2' : 'var(--surface)',
+        borderColor: blocking ? 'var(--danger)' : 'var(--border-color)',
+        background: blocking ? 'var(--danger-soft)' : 'var(--surface)',
       }}>
-        <p style={{ ...sectionTitleStyle, color: blocking ? '#991b1b' : '#2A2A2A' }}>
+        <p style={{ ...sectionTitleStyle, color: blocking ? 'var(--danger)' : 'var(--text-main)' }}>
           Contre-indications absolues
         </p>
         {blocking && (
-          <div style={{ background: '#fee2e2', border: '1px solid #fecaca', color: '#991b1b', borderRadius: 8, padding: '8px 10px', marginBottom: 10, fontSize: '0.78rem', fontWeight: 600 }}>
+          <div style={{ background: 'var(--danger-bg)', border: '1px solid var(--danger-border)', color: 'var(--danger)', borderRadius: 8, padding: '8px 10px', marginBottom: 10, fontSize: '0.925rem', fontWeight: 600 }}>
             Au moins une CI absolue cochée — ne pas réaliser le drainage sans avis médical formalisé.
           </div>
         )}
@@ -370,7 +370,7 @@ export function StepExamenClinique({
         </div>
         {state.godetGrade && (
           <>
-            <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '0 0 6px' }}>{GODET_LABELS[state.godetGrade]}</p>
+            <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: '0 0 6px' }}>{GODET_LABELS[state.godetGrade]}</p>
             <DictableInput value={state.godetLocalisation} onChange={e => set('godetLocalisation', e.target.value)} placeholder="Localisation du test (cheville, dos du pied, avant-bras…)" inputStyle={inputStyle} />
           </>
         )}
@@ -400,7 +400,7 @@ export function StepExamenClinique({
               onClick={() => set('stemmer', state.stemmer === v ? '' : v as Stemmer)}>{lbl}</button>
           ))}
         </div>
-        <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '-2px 0 8px' }}>
+        <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: '-2px 0 8px' }}>
           Pli cutané au dos du 2e orteil / 2e doigt — non décollable = positif (pathognomonique du lymphœdème).
         </p>
         {state.stemmer && (
@@ -519,7 +519,7 @@ export function StepMesures({
 
       <div style={cardStyle}>
         <p style={sectionTitleStyle}>Bio-impédance / L-Dex</p>
-        <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '0 0 8px' }}>
+        <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: '0 0 8px' }}>
           Seuil pathologique typique : L-Dex {'>'} 6.5 (membre supérieur), {'>'} 10 (membre inférieur).
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
@@ -622,22 +622,22 @@ function CircoSection({
       <label style={lblStyle}>Repère osseux distal</label>
       <DictableInput value={initRepere} onChange={e => onChange({ ...set, repere: e.target.value })} placeholder="ex: Malléole médiale" inputStyle={inputStyle} />
       {focusCote && (
-        <p style={{ fontSize: '0.72rem', color: '#5b21b6', margin: '0 0 6px', fontWeight: 600 }}>
+        <p style={{ fontSize: '0.9rem', color: 'var(--seance)', margin: '0 0 6px', fontWeight: 600 }}>
           Côté atteint : {focusCote === 'D' ? 'Droit' : 'Gauche'} — la colonne contralatérale sert de comparatif.
         </p>
       )}
       {niveaux.length === 0 && (
         <button type="button" onClick={initLevels}
-          style={{ background: 'var(--primary)', color: '#fff', border: 'none', borderRadius: 8, padding: '6px 14px', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer' }}>
+          style={{ background: 'var(--primary)', color: '#fff', border: 'none', borderRadius: 8, padding: '6px 14px', fontSize: '0.925rem', fontWeight: 600, cursor: 'pointer' }}>
           Initialiser les niveaux Kuhnke standards
         </button>
       )}
       {niveaux.length > 0 && (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: '60px 1fr 1fr 60px 1fr 32px', gap: 6, alignItems: 'center', fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '60px 1fr 1fr 60px 1fr 32px', gap: 6, alignItems: 'center', fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: 6 }}>
             <span>Niv (cm)</span>
-            <span style={{ color: focusCote === 'D' ? '#5b21b6' : undefined }}>Périm. D</span>
-            <span style={{ color: focusCote === 'G' ? '#5b21b6' : undefined }}>Périm. G</span>
+            <span style={{ color: focusCote === 'D' ? 'var(--seance)' : undefined }}>Périm. D</span>
+            <span style={{ color: focusCote === 'G' ? 'var(--seance)' : undefined }}>Périm. G</span>
             <span>Δ%</span>
             <span>Note</span>
             <span></span>
@@ -646,28 +646,28 @@ function CircoSection({
             const e = levelEcart(l.perimetreD, l.perimetreG)
             return (
               <div key={idx} style={{ display: 'grid', gridTemplateColumns: '60px 1fr 1fr 60px 1fr 32px', gap: 6, alignItems: 'center', marginBottom: 6 }}>
-                <input value={l.niveau} onChange={ev => updateLevel(idx, { niveau: ev.target.value })} placeholder="0" inputMode="numeric" style={{ ...inputStyle, marginBottom: 0, padding: '6px 8px', fontSize: '0.82rem' }} />
-                <input value={l.perimetreD} onChange={ev => updateLevel(idx, { perimetreD: ev.target.value })} placeholder="cm" inputMode="decimal" style={{ ...inputStyle, ...styleD, marginBottom: 0, padding: '6px 8px', fontSize: '0.82rem' }} />
-                <input value={l.perimetreG} onChange={ev => updateLevel(idx, { perimetreG: ev.target.value })} placeholder="cm" inputMode="decimal" style={{ ...inputStyle, ...styleG, marginBottom: 0, padding: '6px 8px', fontSize: '0.82rem' }} />
+                <input value={l.niveau} onChange={ev => updateLevel(idx, { niveau: ev.target.value })} placeholder="0" inputMode="numeric" style={{ ...inputStyle, marginBottom: 0, padding: '6px 8px', fontSize: '0.975rem' }} />
+                <input value={l.perimetreD} onChange={ev => updateLevel(idx, { perimetreD: ev.target.value })} placeholder="cm" inputMode="decimal" style={{ ...inputStyle, ...styleD, marginBottom: 0, padding: '6px 8px', fontSize: '0.975rem' }} />
+                <input value={l.perimetreG} onChange={ev => updateLevel(idx, { perimetreG: ev.target.value })} placeholder="cm" inputMode="decimal" style={{ ...inputStyle, ...styleG, marginBottom: 0, padding: '6px 8px', fontSize: '0.975rem' }} />
                 <span style={{
-                  fontSize: '0.78rem', fontWeight: 700, textAlign: 'center',
+                  fontSize: '0.925rem', fontWeight: 700, textAlign: 'center',
                   color: e == null ? 'var(--text-muted)' : ecartColor(e),
                 }}>
                   {e == null ? '—' : `${e.toFixed(1)}`}
                 </span>
-                <input value={l.note} onChange={ev => updateLevel(idx, { note: ev.target.value })} placeholder="…" style={{ ...inputStyle, marginBottom: 0, padding: '6px 8px', fontSize: '0.78rem' }} />
+                <input value={l.note} onChange={ev => updateLevel(idx, { note: ev.target.value })} placeholder="…" style={{ ...inputStyle, marginBottom: 0, padding: '6px 8px', fontSize: '0.925rem' }} />
                 <button type="button" onClick={() => removeLevel(idx)}
-                  style={{ background: 'transparent', border: 'none', color: '#dc2626', cursor: 'pointer', fontWeight: 700, fontSize: '0.9rem' }}
+                  style={{ background: 'transparent', border: 'none', color: 'var(--danger)', cursor: 'pointer', fontWeight: 700, fontSize: '1rem' }}
                   title="Supprimer ce niveau"
                 >×</button>
               </div>
             )
           })}
           <button type="button" onClick={addLevel}
-            style={{ background: 'transparent', color: 'var(--primary)', border: '1px dashed var(--primary)', borderRadius: 8, padding: '5px 14px', fontSize: '0.76rem', fontWeight: 600, cursor: 'pointer', marginTop: 4 }}>
+            style={{ background: 'transparent', color: 'var(--primary)', border: '1px dashed var(--primary)', borderRadius: 8, padding: '5px 14px', fontSize: '0.925rem', fontWeight: 600, cursor: 'pointer', marginTop: 4 }}>
             + Ajouter un niveau
           </button>
-          <div style={{ marginTop: 12, padding: '8px 12px', borderRadius: 8, background: 'rgba(124,58,237,0.05)', border: '1px solid rgba(124,58,237,0.15)', fontSize: '0.78rem', color: '#5b21b6', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 6 }}>
+          <div style={{ marginTop: 12, padding: '8px 12px', borderRadius: 8, background: 'rgba(124,58,237,0.05)', border: '1px solid rgba(124,58,237,0.15)', fontSize: '0.925rem', color: 'var(--seance)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 6 }}>
             <span><strong>Volume D :</strong> {volumeD ? `${volumeD} cm³` : '—'}</span>
             <span><strong>Volume G :</strong> {volumeG ? `${volumeG} cm³` : '—'}</span>
             <span style={{ color: ecart ? ecartColor(Number(ecart)) : 'var(--text-muted)' }}>
@@ -688,9 +688,9 @@ function levelEcart(d: string, g: string): number | null {
 }
 
 function ecartColor(pct: number): string {
-  if (pct < 5) return '#059669'      // vert : différence négligeable
-  if (pct < 10) return '#d97706'     // ambre : à surveiller
-  return '#dc2626'                    // rouge : pathologique
+  if (pct < 5) return 'var(--success)'      // vert : différence négligeable
+  if (pct < 10) return 'var(--warning)'     // ambre : à surveiller
+  return 'var(--danger)'                    // rouge : pathologique
 }
 
 // ─── Step 6 — Stade(s) ─────────────────────────────────────────────────────
@@ -720,7 +720,7 @@ export function StepStade({
   return (
     <div>
       {oedemeTypes.length === 0 && (
-        <div style={{ ...cardStyle, background: '#fef3c7', border: '1px solid #fde68a', color: '#92400e', fontSize: '0.82rem' }}>
+        <div style={{ ...cardStyle, background: 'var(--warning-bg)', border: '1px solid var(--warning-border)', color: 'var(--warning)', fontSize: '0.975rem' }}>
           Sélectionnez au moins un type d'œdème à l'étape 1 pour afficher les classifications correspondantes.
         </div>
       )}
@@ -731,18 +731,18 @@ export function StepStade({
             <div style={{
               padding: '8px 10px', borderRadius: 8, marginBottom: 10,
               background: '#fff', border: `1px dashed ${c('lymphoedeme').fg}`,
-              fontSize: '0.78rem', color: c('lymphoedeme').fg,
+              fontSize: '0.925rem', color: c('lymphoedeme').fg,
               display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap',
             }}>
               <div>
                 <div style={{ fontWeight: 700, marginBottom: 2 }}>
                   Suggestion à partir de l'examen : Stade {suggestion.stade}
                 </div>
-                <div style={{ fontSize: '0.72rem', opacity: 0.85 }}>{suggestion.rationale}</div>
+                <div style={{ fontSize: '0.9rem', opacity: 0.85 }}>{suggestion.rationale}</div>
               </div>
               <button type="button" onClick={() => onChangeStadeISL(suggestion.stade)}
                 style={{
-                  padding: '6px 14px', borderRadius: 8, fontSize: '0.74rem', fontWeight: 700,
+                  padding: '6px 14px', borderRadius: 8, fontSize: '0.9rem', fontWeight: 700,
                   background: c('lymphoedeme').fg, color: '#fff', border: 'none', cursor: 'pointer',
                   whiteSpace: 'nowrap',
                 }}>
@@ -755,7 +755,7 @@ export function StepStade({
               <button key={s} type="button"
                 onClick={() => onChangeStadeISL(stadeISL === s ? '' : s)}
                 style={{
-                  padding: '8px 12px', borderRadius: 8, fontSize: '0.78rem', fontWeight: 600,
+                  padding: '8px 12px', borderRadius: 8, fontSize: '0.925rem', fontWeight: 600,
                   background: stadeISL === s ? c('lymphoedeme').fg : '#fff',
                   color: stadeISL === s ? '#fff' : c('lymphoedeme').fg,
                   border: `1px solid ${c('lymphoedeme').border}`, cursor: 'pointer',
@@ -763,7 +763,7 @@ export function StepStade({
             ))}
           </div>
           {stadeISL && (
-            <p style={{ marginTop: 8, fontSize: '0.78rem', color: c('lymphoedeme').fg }}>
+            <p style={{ marginTop: 8, fontSize: '0.925rem', color: c('lymphoedeme').fg }}>
               {STADE_ISL_LABELS[stadeISL]}
             </p>
           )}
@@ -777,7 +777,7 @@ export function StepStade({
               <button key={s} type="button"
                 onClick={() => onChangeStadeLipo(stadeLipo === s ? '' : s)}
                 style={{
-                  padding: '8px 12px', borderRadius: 8, fontSize: '0.78rem', fontWeight: 600,
+                  padding: '8px 12px', borderRadius: 8, fontSize: '0.925rem', fontWeight: 600,
                   background: stadeLipo === s ? c('lipoedeme').fg : '#fff',
                   color: stadeLipo === s ? '#fff' : c('lipoedeme').fg,
                   border: `1px solid ${c('lipoedeme').border}`, cursor: 'pointer',
@@ -785,7 +785,7 @@ export function StepStade({
             ))}
           </div>
           {stadeLipo && (
-            <p style={{ marginTop: 8, fontSize: '0.78rem', color: c('lipoedeme').fg }}>
+            <p style={{ marginTop: 8, fontSize: '0.925rem', color: c('lipoedeme').fg }}>
               {STADE_LIPO_LABELS[stadeLipo]}
             </p>
           )}
@@ -806,7 +806,7 @@ export function StepStade({
               <button key={c2} type="button"
                 onClick={() => onChangeCeap(ceap === c2 ? '' : c2)}
                 style={{
-                  padding: '8px 12px', borderRadius: 8, fontSize: '0.78rem', fontWeight: 600,
+                  padding: '8px 12px', borderRadius: 8, fontSize: '0.925rem', fontWeight: 600,
                   background: ceap === c2 ? c('phleboedeme').fg : '#fff',
                   color: ceap === c2 ? '#fff' : c('phleboedeme').fg,
                   border: `1px solid ${c('phleboedeme').border}`, cursor: 'pointer',
@@ -814,7 +814,7 @@ export function StepStade({
             ))}
           </div>
           {ceap && (
-            <p style={{ marginTop: 8, fontSize: '0.78rem', color: c('phleboedeme').fg }}>
+            <p style={{ marginTop: 8, fontSize: '0.925rem', color: c('phleboedeme').fg }}>
               {CEAP_LABELS[ceap]}
             </p>
           )}
@@ -836,7 +836,7 @@ export function StepFonctionICF({
     <div>
       <div style={cardStyle}>
         <p style={sectionTitleStyle}>Cadre ICF (CIF — OMS)</p>
-        <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', margin: '0 0 12px' }}>
+        <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: '0 0 12px' }}>
           Décrire les déficiences (b/s), limitations d'activité (d), restrictions de participation, et facteurs contextuels.
         </p>
         <label style={lblStyle}>Fonctions corporelles (b)</label>
@@ -905,14 +905,14 @@ export function StepDxDifferentiel({
 
       <div style={cardStyle}>
         <p style={sectionTitleStyle}>Autres hypothèses</p>
-        <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', margin: '0 0 8px' }}>
+        <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: '0 0 8px' }}>
           Œdème médicamenteux, myxœdème, lipohypertrophie, œdème inflammatoire, allergie, néoplasie locale…
         </p>
         {state.autres.map((a, idx) => (
           <div key={idx} style={{ marginBottom: 10, padding: 10, borderRadius: 8, background: 'var(--input-bg)', border: '1px solid var(--border-color)' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
               <DictableInput value={a.hypothese} onChange={e => updateAutre(idx, { hypothese: e.target.value })} placeholder="Hypothèse" inputStyle={{ ...inputStyle, marginBottom: 0 }} />
-              <button type="button" onClick={() => removeAutre(idx)} style={{ marginLeft: 8, background: 'transparent', border: 'none', color: '#dc2626', cursor: 'pointer', fontWeight: 700, fontSize: '0.95rem' }}>×</button>
+              <button type="button" onClick={() => removeAutre(idx)} style={{ marginLeft: 8, background: 'transparent', border: 'none', color: 'var(--danger)', cursor: 'pointer', fontWeight: 700, fontSize: '0.95rem' }}>×</button>
             </div>
             <label style={lblStyle}>Pour</label>
             <DictableTextarea value={a.argumentsPour} onChange={e => updateAutre(idx, { argumentsPour: e.target.value })} rows={2} textareaStyle={{ ...inputStyle, resize: 'vertical' }} placeholder="…" />
@@ -927,7 +927,7 @@ export function StepDxDifferentiel({
           </div>
         ))}
         <button type="button" onClick={addAutre}
-          style={{ background: 'transparent', color: 'var(--primary)', border: '1px dashed var(--primary)', borderRadius: 8, padding: '5px 14px', fontSize: '0.76rem', fontWeight: 600, cursor: 'pointer' }}>
+          style={{ background: 'transparent', color: 'var(--primary)', border: '1px dashed var(--primary)', borderRadius: 8, padding: '5px 14px', fontSize: '0.925rem', fontWeight: 600, cursor: 'pointer' }}>
           + Ajouter une hypothèse
         </button>
       </div>
@@ -1083,7 +1083,7 @@ function CheckCard({ label, checked, onToggle }: { label: string; checked: boole
         border: checked ? '1.5px solid var(--primary)' : '1.5px solid var(--border-color)',
         background: checked ? 'rgba(124,58,237,0.10)' : 'var(--input-bg)',
         color: checked ? 'var(--primary)' : 'var(--text-main)',
-        fontSize: '0.78rem', fontWeight: 500, cursor: 'pointer', textAlign: 'left',
+        fontSize: '0.925rem', fontWeight: 500, cursor: 'pointer', textAlign: 'left',
       }}>
       <span style={{
         width: 16, height: 16, borderRadius: 4, border: '1.5px solid currentColor',

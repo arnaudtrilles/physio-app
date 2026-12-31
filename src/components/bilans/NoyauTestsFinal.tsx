@@ -17,11 +17,9 @@ interface Props {
 }
 
 const subtitleStyle: React.CSSProperties = {
-  fontSize: '0.75rem',
+  fontSize: '0.9rem',
   fontWeight: 700,
   color: 'var(--text-muted)',
-  textTransform: 'uppercase',
-  letterSpacing: '0.05em',
   marginBottom: 8,
 }
 
@@ -33,7 +31,7 @@ function ChevilleTestRow({ k, lbl, tests, setT, initialTests }: {
   const current = tests[k] ?? ''
   const initial = initialTests?.[k] ?? ''
   const initLabel = initial === 'positif' ? 'positif' : initial === 'negatif' ? 'négatif' : null
-  const initColor = initial === 'positif' ? '#991b1b' : initial === 'negatif' ? '#166534' : 'var(--text-muted)'
+  const initColor = initial === 'positif' ? 'var(--danger)' : initial === 'negatif' ? 'var(--success)' : 'var(--text-muted)'
   return (
     <div className="oui-non-group" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 0, marginBottom: 8 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -53,7 +51,7 @@ function ChevilleTestRow({ k, lbl, tests, setT, initialTests }: {
         </div>
       </div>
       {initialTests && (
-        <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: 4, lineHeight: 1.3 }}>
+        <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: 4, lineHeight: 1.3 }}>
           <span style={{ fontWeight: 600 }}>Initial :</span>{' '}
           {initLabel
             ? <span style={{ color: initColor, fontWeight: 700 }}>{initLabel}</span>

@@ -237,7 +237,7 @@ export function BodyDrawing({ value, onChange }: BodyDrawingProps) {
           />
           <Divider />
           <button type="button" onClick={() => setZoom(z => Math.max(0.5, +(z - 0.25).toFixed(2)))} style={iconBtn} aria-label="Zoom −">−</button>
-          <span style={{ fontSize: '0.72rem', minWidth: 38, textAlign: 'center', fontWeight: 600, color: 'var(--text-main)' }}>{Math.round(zoom * 100)}%</span>
+          <span style={{ fontSize: '0.9rem', minWidth: 38, textAlign: 'center', fontWeight: 600, color: 'var(--text-main)' }}>{Math.round(zoom * 100)}%</span>
           <button type="button" onClick={() => setZoom(z => Math.min(3, +(z + 0.25).toFixed(2)))} style={iconBtn} aria-label="Zoom +">+</button>
           <button type="button" onClick={() => setZoom(1)} style={iconBtn} aria-label="Zoom 100%">⟲</button>
           <div style={{ flex: 1 }} />
@@ -250,14 +250,14 @@ export function BodyDrawing({ value, onChange }: BodyDrawingProps) {
 
       {/* Légende symboles EBP */}
       <div style={{
-        display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: '0.68rem',
+        display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: '0.875rem',
         color: 'var(--text-muted)', padding: '2px 4px', lineHeight: 1.4,
       }}>
-        <span><b style={{ color: '#dc2626', fontSize: '0.85rem' }}>×</b> douleur</span>
-        <span><b style={{ color: '#2563eb', fontSize: '0.85rem' }}>///</b> paresthésies</span>
-        <span><b style={{ color: '#16a34a', fontSize: '0.85rem' }}>ooo</b> hypoesthésie</span>
-        <span><b style={{ color: '#7c3aed', fontSize: '0.85rem' }}>≈</b> brûlure</span>
-        <span><b style={{ fontSize: '0.85rem' }}>→</b> irradiation</span>
+        <span><b style={{ color: '#dc2626', fontSize: '0.975rem' }}>×</b> douleur</span>
+        <span><b style={{ color: '#2563eb', fontSize: '0.975rem' }}>///</b> paresthésies</span>
+        <span><b style={{ color: '#16a34a', fontSize: '0.975rem' }}>ooo</b> hypoesthésie</span>
+        <span><b style={{ color: '#7c3aed', fontSize: '0.975rem' }}>≈</b> brûlure</span>
+        <span><b style={{ fontSize: '0.975rem' }}>→</b> irradiation</span>
       </div>
 
       {/* Zone canvas (pan natif via overflow:auto quand zoomé, centrée sinon) */}
@@ -312,7 +312,7 @@ export function BodyDrawing({ value, onChange }: BodyDrawingProps) {
           />
         </div>
       </div>
-      <p style={{ fontSize: '0.68rem', color: 'var(--text-muted)', margin: '2px 4px 0' }}>
+      <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', margin: '2px 4px 0' }}>
         Dessinez directement sur la silhouette. Ctrl/⌘ + molette pour zoomer, pincer sur mobile.
       </p>
     </div>
@@ -361,7 +361,7 @@ const toolBtn = (active: boolean): React.CSSProperties => ({
   height: 32,
   minWidth: 0,
   padding: 0,
-  fontSize: '0.78rem',
+  fontSize: '0.925rem',
   fontWeight: 600,
   background: active ? 'var(--primary)' : 'var(--surface)',
   color: active ? '#fff' : 'var(--text-main)',
@@ -377,7 +377,7 @@ const iconBtn: React.CSSProperties = {
   height: 30,
   minWidth: 30,
   padding: '0 6px',
-  fontSize: '0.85rem',
+  fontSize: '0.975rem',
   fontWeight: 600,
   background: 'var(--surface)',
   color: 'var(--text-main)',

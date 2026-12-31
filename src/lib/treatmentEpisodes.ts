@@ -192,3 +192,13 @@ export function getTreatmentEpisodes(
   }
   return eps
 }
+
+/** Le record appartient-il à cet épisode ? À utiliser partout : les `id` ne sont pas comparables à des dates. */
+export function isInEpisode(
+  ep: Pick<TreatmentEpisode, 'startExclusive' | 'endInclusive'>,
+  r: { createdAt?: string; id: number },
+  clinicalDate?: string,
+): boolean {
+  const t = recordCreatedMs(r, clinicalDate)
+  return t > ep.startExclusive && t <= ep.endInclusive
+}

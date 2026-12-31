@@ -20,30 +20,30 @@ export const colors = {
   textMuted: 'var(--text-muted)',
   textFaint: 'var(--text-faint)',
 
-  // Semantic — fixes, ne changent pas entre thèmes
-  success: '#166534',
-  successBg: '#dcfce7',
-  successSoft: '#f0fdf4',
-  warning: '#d97706',
-  warningBg: '#fef3c7',
-  warningSoft: '#fff7ed',
-  danger: '#881337',
-  dangerBg: '#fee2e2',
-  dangerSoft: '#fef2f2',
+  // Sémantique
+  success: 'var(--success)',
+  successBg: 'var(--success-bg)',
+  successSoft: 'var(--success-soft)',
+  warning: 'var(--warning)',
+  warningBg: 'var(--warning-bg)',
+  warningSoft: 'var(--warning-soft)',
+  danger: 'var(--danger)',
+  dangerBg: 'var(--danger-bg)',
+  dangerSoft: 'var(--danger-soft)',
   info: 'var(--primary)',
   infoBg: 'var(--info-bg)',
   infoSoft: 'var(--info-soft)',
 
-  // Entity colors
-  seance: '#7c3aed',
-  seanceBg: '#ede9fe',
-  seanceSoft: '#f5f3ff',
+  // Une couleur par type d'acte
+  seance: 'var(--seance)',
+  seanceBg: 'var(--seance-bg)',
+  seanceSoft: 'var(--seance-soft)',
   bilan: 'var(--primary)',
   bilanBg: 'var(--info-bg)',
   bilanSoft: 'var(--info-soft)',
-  interm: '#c2410c',
-  intermBg: '#ffedd5',
-  intermSoft: '#fff7ed',
+  interm: 'var(--interm)',
+  intermBg: 'var(--interm-bg)',
+  intermSoft: 'var(--interm-soft)',
 } as const
 
 export const spacing = {
@@ -59,10 +59,10 @@ export const spacing = {
 } as const
 
 export const radius = {
-  sm: 6,
-  md: 8,
-  lg: 12,
-  xl: 16,
+  sm: 8,
+  md: 10,
+  lg: 14,
+  xl: 18,
   '2xl': 20,
   '3xl': 28,
   full: 9999,
@@ -70,15 +70,15 @@ export const radius = {
 
 export const typography = {
   // Font sizes (rem)
-  caption: '0.68rem',
-  meta: '0.72rem',
-  label: '0.78rem',
-  body: '0.88rem',
-  bodyLg: '0.95rem',
-  heading: '1.05rem',
-  title: '1.2rem',
-  display: '1.5rem',
-  hero: '1.85rem',
+  caption: '0.75rem',
+  meta: '0.8rem',
+  label: '0.85rem',
+  body: '0.95rem',
+  bodyLg: '1rem',
+  heading: '1.15rem',
+  title: '1.3rem',
+  display: '1.6rem',
+  hero: '2rem',
 
   // Weights
   regular: 400,
@@ -89,11 +89,11 @@ export const typography = {
 } as const
 
 export const shadow = {
-  xs: '0 1px 2px 0 rgba(15, 23, 42, 0.04)',
-  sm: '0 1px 3px 0 rgba(15, 23, 42, 0.08), 0 1px 2px -1px rgba(15, 23, 42, 0.05)',
-  md: '0 4px 12px -2px rgba(15, 23, 42, 0.08), 0 2px 6px -2px rgba(15, 23, 42, 0.05)',
-  lg: '0 10px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.06)',
-  xl: '0 20px 40px -12px rgba(15, 23, 42, 0.18)',
+  xs: 'var(--shadow-sm)',
+  sm: 'var(--shadow-sm)',
+  md: 'var(--shadow-md)',
+  lg: 'var(--shadow-lg)',
+  xl: 'var(--shadow-2xl)',
   primary: 'var(--primary-shadow)',
   primaryStrong: 'var(--primary-shadow-strong)',
 } as const

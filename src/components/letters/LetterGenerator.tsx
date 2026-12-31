@@ -1,3 +1,4 @@
+import { ScreenHeader } from '../../design/ui'
 import { useMemo, useState } from 'react'
 import type { LetterType, LetterFormData, LetterRecord, ProfileData, BilanRecord, BilanIntermediaireRecord, NoteSeanceRecord, LetterAuditEntry } from '../../types'
 import { LETTER_TYPES, buildLetterPrompt, letterTitleFor, getLetterTypeMeta, buildPatientPrefill } from '../../utils/letterPrompts'
@@ -36,7 +37,7 @@ const inputStyle: React.CSSProperties = {
   borderRadius: 'var(--radius-md)',
   border: '1px solid var(--border-color)',
   background: 'var(--surface)',
-  fontSize: '0.88rem',
+  fontSize: '1rem',
   color: 'var(--text-main)',
   fontFamily: 'inherit',
   boxSizing: 'border-box',
@@ -51,7 +52,7 @@ const textareaStyle: React.CSSProperties = {
 
 const labelStyle: React.CSSProperties = {
   display: 'block',
-  fontSize: '0.78rem',
+  fontSize: '0.925rem',
   color: 'var(--text-muted)',
   fontWeight: 600,
   marginBottom: 4,
@@ -59,11 +60,9 @@ const labelStyle: React.CSSProperties = {
 }
 
 const sectionTitleStyle: React.CSSProperties = {
-  fontSize: '0.75rem',
+  fontSize: '0.9rem',
   fontWeight: 700,
   color: 'var(--primary)',
-  textTransform: 'uppercase',
-  letterSpacing: '0.06em',
   margin: '18px 0 6px',
   paddingBottom: 4,
   borderBottom: '1px solid var(--border-color)',
@@ -476,39 +475,25 @@ export function LetterGenerator(props: LetterGeneratorProps) {
 
   return (
     <div className="general-info-screen fade-in">
-      <header className="screen-header">
-        <button className="btn-back" onClick={() => {
+      <ScreenHeader
+        title={phase === 'select' ? 'Nouveau courrier' : phase === 'form' ? meta?.label ?? 'Courrier' : 'Aperçu du courrier'}
+        onBack={() => {
           if (phase === 'select') onBack()
           else if (phase === 'form') setPhase('select')
           else setPhase('form')
-        }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-        </button>
-        <h2 className="title-section">
-          {phase === 'select' && 'Nouveau courrier'}
-          {phase === 'form' && meta?.label}
-          {phase === 'preview' && 'Aperçu du courrier'}
-        </h2>
-        {phase === 'select' && existingLetters.length > 0 ? (
-          <button
-            onClick={() => setShowHistory(true)}
-            style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--primary)', background: 'none', border: 'none', cursor: 'pointer' }}>
-            Historique ({existingLetters.length})
-          </button>
-        ) : (
-          <div style={{ width: 32 }} />
-        )}
-      </header>
+        }}
+        actions={phase === 'select' && existingLetters.length > 0 && <button type="button" className="ui-btn small" onClick={() => setShowHistory(true)}>Historique ({existingLetters.length})</button>}
+      />
 
       <div className="scroll-area" style={{ paddingBottom: 'calc(5.5rem + env(safe-area-inset-bottom))' }}>
 
         {/* ── Alerte config manquante ─── */}
         {phase === 'select' && (missingApiKey || missingPraticien) && (
-          <div style={{ background: '#fef3c7', border: '1px solid #fbbf24', borderRadius: 'var(--radius-lg)', padding: '0.85rem 1rem', marginBottom: '1rem' }}>
-            <p style={{ margin: 0, fontSize: '0.82rem', color: '#92400e', fontWeight: 600 }}>
+          <div style={{ background: 'var(--warning-bg)', border: '1px solid var(--warning)', borderRadius: 'var(--radius-lg)', padding: '0.85rem 1rem', marginBottom: '1rem' }}>
+            <p style={{ margin: 0, fontSize: '0.975rem', color: 'var(--warning)', fontWeight: 600 }}>
               ⚠ Configuration incomplète
             </p>
-            <p style={{ margin: '4px 0 0', fontSize: '0.78rem', color: '#78350f', lineHeight: 1.5 }}>
+            <p style={{ margin: '4px 0 0', fontSize: '0.925rem', color: 'var(--warning)', lineHeight: 1.5 }}>
               {missingApiKey && <>• Service IA indisponible — vérifiez votre connexion.<br/></>}
               {missingPraticien && <>• Vos informations praticien (nom, ville) sont incomplètes. Renseignez-les dans votre profil pour un en-tête correct.</>}
             </p>
@@ -518,20 +503,20 @@ export function LetterGenerator(props: LetterGeneratorProps) {
         {/* ── PHASE 1 : SÉLECTION DU TYPE ─── */}
         {phase === 'select' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', margin: '0 0 8px' }}>
+            <p style={{ fontSize: '1rem', color: 'var(--text-muted)', margin: '0 0 8px' }}>
               Choisissez le type de courrier à rédiger. Les champs seront pré-remplis à partir des données patient.
             </p>
             {/* ── Bandeau confidentialité ─── */}
             <div style={{
               display: 'flex', gap: 10, alignItems: 'flex-start',
-              background: '#ecfdf5', border: '1px solid #86efac',
+              background: 'var(--success-soft)', border: '1px solid var(--success-border)',
               borderRadius: 'var(--radius-lg)', padding: '0.8rem 0.95rem',
               marginBottom: 4,
             }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#059669" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 2 }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--success)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 2 }}>
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
               </svg>
-              <div style={{ fontSize: '0.76rem', color: '#065f46', lineHeight: 1.45 }}>
+              <div style={{ fontSize: '0.925rem', color: 'var(--success)', lineHeight: 1.45 }}>
                 <strong>Confidentialité patient préservée.</strong> Le nom, prénom et date de naissance du patient, ainsi que le nom du médecin destinataire, sont <strong>pseudonymisés localement</strong> avant l'envoi à l'IA. L'IA reçoit uniquement l'âge, la pathologie et les données cliniques — aucune donnée identifiante ne quitte votre appareil.
               </div>
             </div>
@@ -563,8 +548,8 @@ export function LetterGenerator(props: LetterGeneratorProps) {
                   <LetterTypeIcon type={t.id} size={20} color={t.color} />
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--primary-dark)', marginBottom: 2 }}>{t.label}</div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>{t.description}</div>
+                  <div style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--primary-dark)', marginBottom: 2 }}>{t.label}</div>
+                  <div style={{ fontSize: '0.925rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>{t.description}</div>
                 </div>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><polyline points="9 18 15 12 9 6"/></svg>
               </button>
@@ -589,11 +574,11 @@ export function LetterGenerator(props: LetterGeneratorProps) {
         {phase === 'preview' && (
           <div>
             {genError && (
-              <div style={{ background: '#fef2f2', border: '1px solid #fca5a5', color: '#991b1b', padding: '0.75rem 1rem', borderRadius: 'var(--radius-lg)', fontSize: '0.84rem', marginBottom: 12 }}>
+              <div style={{ background: 'var(--danger-soft)', border: '1px solid var(--danger-border)', color: 'var(--danger)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-lg)', fontSize: '0.975rem', marginBottom: 12 }}>
                 {genError}
               </div>
             )}
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: 6 }}>
+            <p style={{ fontSize: '0.925rem', color: 'var(--text-muted)', marginBottom: 6 }}>
               Vous pouvez modifier manuellement le texte avant d'exporter le PDF.
             </p>
             <textarea
@@ -606,7 +591,7 @@ export function LetterGenerator(props: LetterGeneratorProps) {
                 borderRadius: 'var(--radius-lg)',
                 border: '1px solid var(--border-color)',
                 background: 'var(--surface)',
-                fontSize: '0.9rem',
+                fontSize: '1rem',
                 fontFamily: 'Georgia, "Times New Roman", serif',
                 lineHeight: 1.6,
                 color: 'var(--text-main)',
@@ -617,29 +602,29 @@ export function LetterGenerator(props: LetterGeneratorProps) {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 14 }}>
               <button
                 onClick={handleDownloadPDF}
-                style={{ padding: '0.85rem', borderRadius: 'var(--radius-lg)', background: 'var(--primary)', color: 'white', border: 'none', fontWeight: 700, fontSize: '0.88rem', cursor: 'pointer' }}>
+                style={{ padding: '0.85rem', borderRadius: 'var(--radius-lg)', background: 'var(--primary)', color: 'white', border: 'none', fontWeight: 700, fontSize: '1rem', cursor: 'pointer' }}>
                 📄 Télécharger PDF
               </button>
               <button
                 onClick={handlePrint}
-                style={{ padding: '0.85rem', borderRadius: 'var(--radius-lg)', background: 'var(--secondary)', color: 'var(--text-main)', border: '1px solid var(--border-color)', fontWeight: 700, fontSize: '0.88rem', cursor: 'pointer' }}>
+                style={{ padding: '0.85rem', borderRadius: 'var(--radius-lg)', background: 'var(--secondary)', color: 'var(--text-main)', border: '1px solid var(--border-color)', fontWeight: 700, fontSize: '1rem', cursor: 'pointer' }}>
                 🖨 Imprimer
               </button>
               <button
                 onClick={handleEmail}
-                style={{ padding: '0.85rem', borderRadius: 'var(--radius-lg)', background: 'var(--secondary)', color: 'var(--text-main)', border: '1px solid var(--border-color)', fontWeight: 700, fontSize: '0.88rem', cursor: 'pointer' }}>
+                style={{ padding: '0.85rem', borderRadius: 'var(--radius-lg)', background: 'var(--secondary)', color: 'var(--text-main)', border: '1px solid var(--border-color)', fontWeight: 700, fontSize: '1rem', cursor: 'pointer' }}>
                 ✉ Email
               </button>
               <button
                 onClick={handleWhatsApp}
-                style={{ padding: '0.85rem', borderRadius: 'var(--radius-lg)', background: '#25d366', color: 'white', border: 'none', fontWeight: 700, fontSize: '0.88rem', cursor: 'pointer' }}>
+                style={{ padding: '0.85rem', borderRadius: 'var(--radius-lg)', background: '#25d366', color: 'white', border: 'none', fontWeight: 700, fontSize: '1rem', cursor: 'pointer' }}>
                 💬 WhatsApp
               </button>
             </div>
             <button
               onClick={() => { handleGenerate() }}
               disabled={generating}
-              style={{ width: '100%', marginTop: 8, padding: '0.75rem', borderRadius: 'var(--radius-lg)', background: 'transparent', color: 'var(--primary)', border: '1.5px dashed var(--primary)', fontWeight: 600, fontSize: '0.84rem', cursor: generating ? 'wait' : 'pointer' }}>
+              style={{ width: '100%', marginTop: 8, padding: '0.75rem', borderRadius: 'var(--radius-lg)', background: 'transparent', color: 'var(--primary)', border: '1.5px dashed var(--primary)', fontWeight: 600, fontSize: '0.975rem', cursor: generating ? 'wait' : 'pointer' }}>
               {generating ? 'Confection…' : '↻ Re-confectionner le courrier'}
             </button>
           </div>
@@ -649,9 +634,9 @@ export function LetterGenerator(props: LetterGeneratorProps) {
 
       {/* ── Footer fixe avec action principale ─── */}
       {phase === 'form' && (
-        <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, background: 'var(--surface)', borderTop: '1px solid var(--border-color)', padding: '0.9rem 1.2rem calc(0.9rem + env(safe-area-inset-bottom)) 1.2rem', boxShadow: '0 -4px 20px rgba(0,0,0,0.08)', zIndex: 100 }}>
+        <div className="ui-action-bar letter-bar">
           {genError && (
-            <div style={{ fontSize: '0.78rem', color: '#991b1b', marginBottom: 8 }}>{genError}</div>
+            <div style={{ fontSize: '0.925rem', color: 'var(--danger)', marginBottom: 8 }}>{genError}</div>
           )}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.6fr', gap: 8 }}>
             <button
@@ -663,7 +648,7 @@ export function LetterGenerator(props: LetterGeneratorProps) {
                 color: 'var(--primary)',
                 border: '1.5px solid var(--primary)',
                 fontWeight: 700,
-                fontSize: '0.86rem',
+                fontSize: '1rem',
                 cursor: 'pointer',
               }}>
               Brouillon
@@ -678,7 +663,7 @@ export function LetterGenerator(props: LetterGeneratorProps) {
                 color: generating || missingApiKey ? 'var(--text-muted)' : 'white',
                 border: 'none',
                 fontWeight: 700,
-                fontSize: '0.9rem',
+                fontSize: '1rem',
                 cursor: generating || missingApiKey ? 'not-allowed' : 'pointer',
                 display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
               }}>
@@ -699,25 +684,25 @@ export function LetterGenerator(props: LetterGeneratorProps) {
           <div style={{ background: 'var(--surface)', borderRadius: 'var(--radius-xl)', width: '100%', maxWidth: 520, boxShadow: 'var(--shadow-2xl)', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
             <div style={{ padding: '1.1rem 1.3rem 0.8rem', borderBottom: '1px solid var(--border-color)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-                <div style={{ width: 32, height: 32, borderRadius: '50%', background: '#fef3c7', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d97706" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--warning-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--warning)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                 </div>
                 <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--primary-dark)' }}>Données potentiellement identifiantes détectées</h3>
               </div>
-              <p style={{ margin: '6px 0 0 42px', fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+              <p style={{ margin: '6px 0 0 42px', fontSize: '0.975rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
                 Le système a détecté des éléments susceptibles d'identifier le patient ou un tiers dans les champs texte libre. La pseudonymisation automatique ne traite <strong>pas</strong> ces champs — vérifiez et modifiez avant de générer le courrier.
               </p>
             </div>
             <div style={{ flex: 1, overflowY: 'auto', padding: '0.9rem 1.3rem' }}>
               {piiWarnings.map((w, i) => (
-                <div key={i} style={{ padding: '0.7rem 0.85rem', background: '#fffbeb', border: '1px solid #fbbf24', borderRadius: 'var(--radius-md)', marginBottom: 8 }}>
-                  <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#92400e', textTransform: 'uppercase', letterSpacing: '0.03em', marginBottom: 3 }}>
+                <div key={i} style={{ padding: '0.7rem 0.85rem', background: 'var(--warning-soft)', border: '1px solid var(--warning)', borderRadius: 'var(--radius-md)', marginBottom: 8 }}>
+                  <div style={{ fontSize: '0.925rem', fontWeight: 700, color: 'var(--warning)', letterSpacing: '0.03em', marginBottom: 3 }}>
                     {w.fieldLabel}
                   </div>
-                  <div style={{ fontSize: '0.82rem', color: '#78350f', marginBottom: 4 }}>
+                  <div style={{ fontSize: '0.975rem', color: 'var(--warning)', marginBottom: 4 }}>
                     <strong>Détecté :</strong> {w.reason}
                   </div>
-                  <div style={{ fontSize: '0.78rem', color: '#92400e', fontFamily: 'Georgia, serif', fontStyle: 'italic', background: 'white', padding: '4px 8px', borderRadius: 4, border: '1px solid #fcd34d' }}>
+                  <div style={{ fontSize: '0.925rem', color: 'var(--warning)', fontFamily: 'Georgia, serif', fontStyle: 'italic', background: 'var(--surface)', padding: '4px 8px', borderRadius: 4, border: '1px solid var(--warning-border)' }}>
                     « {w.snippet} »
                   </div>
                 </div>
@@ -726,12 +711,12 @@ export function LetterGenerator(props: LetterGeneratorProps) {
             <div style={{ padding: '0.9rem 1.3rem', borderTop: '1px solid var(--border-color)', display: 'flex', gap: 10 }}>
               <button
                 onClick={() => { setPiiWarnings(null); setPiiAcknowledged(false) }}
-                style={{ flex: 1, padding: '0.75rem', borderRadius: 'var(--radius-lg)', background: 'var(--primary)', color: 'white', border: 'none', fontWeight: 700, fontSize: '0.88rem', cursor: 'pointer' }}>
+                style={{ flex: 1, padding: '0.75rem', borderRadius: 'var(--radius-lg)', background: 'var(--primary)', color: 'white', border: 'none', fontWeight: 700, fontSize: '1rem', cursor: 'pointer' }}>
                 Corriger
               </button>
               <button
                 onClick={() => { setPiiAcknowledged(true); setPiiWarnings(null); handleGenerate() }}
-                style={{ flex: 1, padding: '0.75rem', borderRadius: 'var(--radius-lg)', background: 'var(--secondary)', color: 'var(--text-main)', border: '1px solid var(--border-color)', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer' }}>
+                style={{ flex: 1, padding: '0.75rem', borderRadius: 'var(--radius-lg)', background: 'var(--secondary)', color: 'var(--text-main)', border: '1px solid var(--border-color)', fontWeight: 600, fontSize: '0.975rem', cursor: 'pointer' }}>
                 Ignorer et continuer
               </button>
             </div>
@@ -744,13 +729,13 @@ export function LetterGenerator(props: LetterGeneratorProps) {
         <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: '1.5rem' }}>
           <div style={{ background: 'var(--surface)', padding: '1.5rem', borderRadius: 'var(--radius-xl)', width: '100%', maxWidth: 360, boxShadow: 'var(--shadow-2xl)' }}>
             <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--primary-dark)' }}>Supprimer ce courrier ?</h3>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-main)', lineHeight: 1.5, margin: '0.6rem 0 1.25rem' }}>
+            <p style={{ fontSize: '0.975rem', color: 'var(--text-main)', lineHeight: 1.5, margin: '0.6rem 0 1.25rem' }}>
               Cette action est irréversible.
             </p>
             <div style={{ display: 'flex', gap: '0.75rem' }}>
               <button
                 onClick={() => setDeletingId(null)}
-                style={{ flex: 1, padding: '0.7rem', borderRadius: 'var(--radius-lg)', background: 'var(--secondary)', border: '1px solid var(--border-color)', color: 'var(--text-main)', fontWeight: 600, fontSize: '0.88rem', cursor: 'pointer' }}>
+                style={{ flex: 1, padding: '0.7rem', borderRadius: 'var(--radius-lg)', background: 'var(--secondary)', border: '1px solid var(--border-color)', color: 'var(--text-main)', fontWeight: 600, fontSize: '1rem', cursor: 'pointer' }}>
                 Annuler
               </button>
               <button
@@ -768,7 +753,7 @@ export function LetterGenerator(props: LetterGeneratorProps) {
                   setDeletingId(null)
                   showToast('Courrier supprimé', 'success')
                 }}
-                style={{ flex: 1, padding: '0.7rem', borderRadius: 'var(--radius-lg)', background: '#dc2626', border: 'none', color: 'white', fontWeight: 700, fontSize: '0.88rem', cursor: 'pointer' }}>
+                style={{ flex: 1, padding: '0.7rem', borderRadius: 'var(--radius-lg)', background: 'var(--danger)', border: 'none', color: 'white', fontWeight: 700, fontSize: '1rem', cursor: 'pointer' }}>
                 Supprimer
               </button>
             </div>
@@ -812,7 +797,7 @@ function ZoneLabel({
     <div style={{
       display: 'flex',
       alignItems: 'center',
-      fontSize: '0.78rem',
+      fontSize: '0.925rem',
       color: 'var(--text-muted)',
       fontWeight: 600,
       marginBottom: 4,
@@ -893,7 +878,7 @@ function LetterForm({ type, form, update, confectField, confectingField, generat
   // `feedback_dm_design_principle.md`.
   const labelOnly = (text: string) => (
     <div style={{
-      fontSize: '0.78rem',
+      fontSize: '0.925rem',
       color: 'var(--text-muted)',
       fontWeight: 600,
       marginBottom: 4,
@@ -1129,13 +1114,7 @@ function LetterHistoryView({ letters, onBack, onOpen, onAskDelete }: LetterHisto
   const finals = sorted.filter(l => l.status !== 'brouillon')
   return (
     <div className="general-info-screen fade-in">
-      <header className="screen-header">
-        <button className="btn-back" onClick={onBack}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-        </button>
-        <h2 className="title-section">Historique des courriers</h2>
-        <div style={{ width: 32 }} />
-      </header>
+      <ScreenHeader title="Courriers enregistrés" onBack={onBack} />
       <div className="scroll-area" style={{ paddingBottom: '3rem' }}>
         {sorted.length === 0 && (
           <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem 1rem' }}>Aucun courrier enregistré.</p>
@@ -1143,7 +1122,7 @@ function LetterHistoryView({ letters, onBack, onOpen, onAskDelete }: LetterHisto
 
         {brouillons.length > 0 && (
           <>
-            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '8px 0 10px' }}>
+            <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-muted)', margin: '8px 0 10px' }}>
               Brouillons ({brouillons.length})
             </div>
             {brouillons.map(l => (
@@ -1154,7 +1133,7 @@ function LetterHistoryView({ letters, onBack, onOpen, onAskDelete }: LetterHisto
 
         {finals.length > 0 && (
           <>
-            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '18px 0 10px' }}>
+            <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-muted)', margin: '18px 0 10px' }}>
               Finalisés ({finals.length})
             </div>
             {finals.map(l => (
@@ -1176,7 +1155,7 @@ function LetterHistoryRow({ letter: l, onOpen, onAskDelete }: { letter: LetterRe
       display: 'flex', alignItems: 'center', gap: 10,
       padding: '0.9rem 1rem',
       borderRadius: 'var(--radius-lg)',
-      border: isDraft ? '1.5px dashed #fbbf24' : '1px solid var(--border-color)',
+      border: isDraft ? '1.5px dashed var(--warning)' : '1px solid var(--border-color)',
       background: 'var(--surface)',
       marginBottom: 8,
     }}>
@@ -1192,14 +1171,14 @@ function LetterHistoryRow({ letter: l, onOpen, onAskDelete }: { letter: LetterRe
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--primary-dark)' }}>{meta.label}</span>
+            <span style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--primary-dark)' }}>{meta.label}</span>
             {isDraft && (
-              <span style={{ fontSize: '0.65rem', fontWeight: 700, color: '#92400e', background: '#fef3c7', padding: '2px 7px', borderRadius: 999, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              <span style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--warning)', background: 'var(--warning-bg)', padding: '2px 7px', borderRadius: 999 }}>
                 Brouillon
               </span>
             )}
           </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 2 }}>
+          <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: 2 }}>
             {l.formData.nomDestinataire || '—'} · {date}
           </div>
         </div>
@@ -1207,7 +1186,7 @@ function LetterHistoryRow({ letter: l, onOpen, onAskDelete }: { letter: LetterRe
       <button
         onClick={() => onAskDelete(l.id)}
         aria-label="Supprimer"
-        style={{ background: 'none', border: 'none', color: '#dc2626', cursor: 'pointer', padding: 6, flexShrink: 0 }}>
+        style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', padding: 6, flexShrink: 0 }}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
       </button>
     </div>

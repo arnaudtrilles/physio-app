@@ -7,10 +7,10 @@ interface ToastContainerProps {
 
 function getToastStyle(type: ToastType) {
   switch (type) {
-    case 'success': return { background: '#f0fdf4', border: '1px solid #86efac', color: '#166534' }
-    case 'error':   return { background: '#fef2f2', border: '1px solid #fca5a5', color: '#991b1b' }
-    case 'info':    return { background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1d4ed8' }
-    case 'warning': return { background: '#fffbeb', border: '1px solid #fcd34d', color: '#92400e' }
+    case 'success': return { background: 'var(--success-soft)', border: '1px solid var(--success-border)', color: 'var(--success)' }
+    case 'error':   return { background: 'var(--danger-soft)', border: '1px solid var(--danger-border)', color: 'var(--danger)' }
+    case 'info':    return { background: 'var(--info-soft)', border: '1px solid var(--info-bg)', color: 'var(--primary)' }
+    case 'warning': return { background: 'var(--warning-soft)', border: '1px solid var(--warning-border)', color: 'var(--warning)' }
   }
 }
 
@@ -35,7 +35,7 @@ function ToastIcon({ type }: { type: ToastType }) {
 export function ToastContainer({ toasts, onRemove }: ToastContainerProps) {
   if (toasts.length === 0) return null
   return (
-    <div style={{ position: 'fixed', top: 'max(16px, env(safe-area-inset-top, 0px))', left: '50%', transform: 'translateX(-50%)', zIndex: 9999, display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 390, width: '90%' }}>
+    <div style={{ position: 'fixed', bottom: 'calc(104px + env(safe-area-inset-bottom, 0px))', left: '50%', transform: 'translateX(-50%)', zIndex: 9999, display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 390, width: '90%' }}>
       {toasts.map(toast => {
         const style = getToastStyle(toast.type)
         return (
@@ -43,14 +43,14 @@ export function ToastContainer({ toasts, onRemove }: ToastContainerProps) {
             key={toast.id}
             style={{
               ...style,
-              borderRadius: 10,
-              padding: '10px 14px',
+              borderRadius: 16,
+              padding: '14px 16px',
               display: 'flex',
               alignItems: 'center',
               gap: 8,
-              fontSize: '0.85rem',
+              fontSize: '1rem',
               fontWeight: 600,
-              boxShadow: '0 4px 12px rgba(0,0,0,0.12)',
+              boxShadow: 'var(--shadow-lg)',
               animation: 'toast-in 0.2s ease',
             }}
           >
@@ -69,7 +69,7 @@ export function ToastContainer({ toasts, onRemove }: ToastContainerProps) {
                   background: 'transparent',
                   color: 'inherit',
                   fontWeight: 700,
-                  fontSize: '0.78rem',
+                  fontSize: '0.925rem',
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
                 }}

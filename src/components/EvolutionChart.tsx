@@ -1,215 +1,88 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { parseFrDate } from '../utils/parseFrDate'
 
-/**
- * Graphique d'évolution EVN/EVA dans le temps pour une zone donnée.
- * SVG vanilla, responsive, sans dépendance externe.
- *
- * Mélange 3 sources de données chronologiques :
- *   - Bilans initiaux (●)       — fond bleu
- *   - Bilans intermédiaires (■) — fond orange
- *   - Notes de séance (◆)        — fond violet
- */
-
+/** Évolution de la douleur (EVN, 0 à 10) sur une prise en charge. SVG sans dépendance. */
 export interface EvolutionPoint {
   date: string          // "jj/mm/aaaa"
   value: number         // 0-10
   kind: 'bilan' | 'intermediaire' | 'note'
-  label: string         // infobulle (ex: "Bilan initial · 12/03/2026")
+  label: string         // ex. "Bilan n°1 · 12/03/2026"
 }
 
-interface EvolutionChartProps {
-  points: EvolutionPoint[]
-  title?: string
-  /** Si true, compact version (hauteur réduite, moins de marges) */
-  compact?: boolean
-  /** Pourcentage d'amélioration globale (ex: 40 = +40%) */
-  improvementPct?: number | null
-}
-
-const COLORS = {
-  bilan:         { fill: 'var(--primary-light)', stroke: 'var(--primary)' },
-  intermediaire: { fill: '#f97316', stroke: '#c2410c' },
-  note:          { fill: '#8b5cf6', stroke: '#6d28d9' },
+const KINDS = {
+  bilan: { color: 'var(--primary)', label: 'Bilan' },
+  intermediaire: { color: 'var(--interm)', label: 'Intermédiaire ou sortie' },
+  note: { color: 'var(--seance)', label: 'Séance' },
 } as const
 
-export function EvolutionChart({ points, title, compact, improvementPct }: EvolutionChartProps) {
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
+const HEIGHT = 172
+const M = { top: 22, right: 18, bottom: 26, left: 24 }
 
-  const sorted = useMemo(() => {
-    return [...points]
-      .map(p => ({ ...p, ts: parseFrDate(p.date) }))
-      .filter(p => p.ts > 0 && !isNaN(p.value))
-      .sort((a, b) => a.ts - b.ts)
-  }, [points])
+export function EvolutionChart({ points }: { points: EvolutionPoint[] }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+  const [picked, setPicked] = useState<number | null>(null)
 
-  if (sorted.length < 2) {
-    return null // Pas assez de données pour un graph
-  }
+  const sorted = useMemo(() => points
+    .map(p => ({ ...p, ts: parseFrDate(p.date) }))
+    .filter(p => p.ts > 0 && !isNaN(p.value))
+    .sort((a, b) => a.ts - b.ts), [points])
+  const drawable = sorted.length >= 2
 
-  // ── Dimensions & marges ────────────────────────────────────────────────
-  const W = 560
-  const H = compact ? 140 : 180
-  const M = { top: 18, right: 16, bottom: compact ? 28 : 36, left: 28 }
-  const innerW = W - M.left - M.right
-  const innerH = H - M.top - M.bottom
+  // Le tracé suit la largeur réelle : les textes gardent leur taille sur tous les écrans.
+  useEffect(() => {
+    if (!box.current) return
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
+    observer.observe(box.current)
+    return () => observer.disconnect()
+  }, [drawable])
 
-  // ── Échelles ──────────────────────────────────────────────────────────
-  const minTs = sorted[0].ts
-  const maxTs = sorted[sorted.length - 1].ts
-  const range = Math.max(maxTs - minTs, 1)
+  if (!drawable) return null
 
-  const xScale = (ts: number) => M.left + ((ts - minTs) / range) * innerW
-  // Échelle Y : 0 en bas, 10 en haut
-  const yScale = (v: number) => M.top + innerH - (v / 10) * innerH
-
-  // ── Points avec coordonnées ──────────────────────────────────────────
-  const plotted = sorted.map((p, i) => ({
-    ...p,
-    x: xScale(p.ts),
-    y: yScale(p.value),
-    idx: i,
-  }))
-
-  // ── Path de la courbe ────────────────────────────────────────────────
-  const pathD = plotted.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')
-
-  // ── Lignes de grille horizontales (0, 2, 4, 6, 8, 10) ────────────────
-  const gridLines = [0, 2, 4, 6, 8, 10].map(v => ({ v, y: yScale(v) }))
-
-  // ── Dates affichées en bas (début + fin + quelques intermédiaires) ───
-  const dateTicks = (() => {
-    const max = compact ? 3 : 5
-    if (plotted.length <= max) return plotted
-    const step = (plotted.length - 1) / (max - 1)
-    const ticks: typeof plotted = []
-    for (let i = 0; i < max; i++) {
-      const idx = Math.round(i * step)
-      ticks.push(plotted[idx])
-    }
-    return ticks
-  })()
-
-  const firstVal = sorted[0].value
-  const lastVal = sorted[sorted.length - 1].value
-  const delta = lastVal - firstVal
-  const trendColor = delta < -0.5 ? '#166534' : delta > 0.5 ? '#881337' : '#64748b'
-  const trendLabel = delta < -0.5 ? 'Amélioration' : delta > 0.5 ? 'Dégradation' : 'Stable'
+  const first = sorted[0]
+  const last = sorted[sorted.length - 1]
+  const x = (ts: number) => M.left + ((ts - first.ts) / Math.max(last.ts - first.ts, 1)) * (width - M.left - M.right)
+  const y = (v: number) => M.top + (1 - v / 10) * (HEIGHT - M.top - M.bottom)
+  const line = sorted.map((p, i) => `${i ? 'L' : 'M'}${x(p.ts).toFixed(1)} ${y(p.value).toFixed(1)}`).join('')
+  const delta = last.value - first.value
+  const trend = delta === 0 ? 'Stable depuis le début' : `${Math.abs(delta)} point${Math.abs(delta) > 1 ? 's' : ''} de ${delta < 0 ? 'moins' : 'plus'} depuis le début`
+  const kinds = (Object.keys(KINDS) as (keyof typeof KINDS)[]).filter(k => sorted.some(p => p.kind === k))
+  const shown = picked !== null ? sorted[picked] : null
 
   return (
-    <div style={{ background: 'var(--surface)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-lg)', padding: '0.75rem 0.9rem', marginBottom: '0.75rem' }}>
-      {/* Titre */}
-      <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--primary-dark)', letterSpacing: '0.02em', marginBottom: 6 }}>
-        {title ?? 'Évolution de la douleur (EVN/EVA)'}
-      </div>
-
-      {/* Résumé chiffré */}
-      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: 6 }}>
-        <span style={{ fontWeight: 700, color: 'var(--text-main)' }}>{firstVal.toFixed(1)}</span>
-        {' → '}
-        <span style={{ fontWeight: 700, color: trendColor }}>{lastVal.toFixed(1)}</span>
-        {' · '}
-        <span style={{ color: trendColor, fontWeight: 600 }}>
-          {trendLabel}{improvementPct != null ? ` (+${Math.abs(improvementPct)}%)` : ''}
-        </span>
-      </div>
-
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
-        {/* Grille horizontale */}
-        {gridLines.map(g => (
-          <g key={g.v}>
-            <line x1={M.left} y1={g.y} x2={W - M.right} y2={g.y}
-              stroke={g.v === 0 || g.v === 10 ? '#cbd5e1' : '#e2e8f0'}
-              strokeWidth={g.v === 0 || g.v === 10 ? 1 : 0.5}
-              strokeDasharray={g.v === 0 || g.v === 10 ? '' : '2 3'} />
-            <text x={M.left - 6} y={g.y + 3} textAnchor="end" fontSize="9" fill="#94a3b8" fontFamily="inherit">{g.v}</text>
-          </g>
-        ))}
-
-        {/* Zone de confort EVN ≤ 3 (léger fond vert) */}
-        <rect
-          x={M.left}
-          y={yScale(3)}
-          width={innerW}
-          height={yScale(0) - yScale(3)}
-          fill="#dcfce7"
-          opacity="0.35"
-        />
-        {/* Zone rouge EVN ≥ 7 */}
-        <rect
-          x={M.left}
-          y={yScale(10)}
-          width={innerW}
-          height={yScale(7) - yScale(10)}
-          fill="#fee2e2"
-          opacity="0.35"
-        />
-
-        {/* Courbe */}
-        <path
-          d={pathD}
-          fill="none"
-          stroke="url(#evolGradient)"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <defs>
-          <linearGradient id="evolGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="var(--primary)" />
-            <stop offset="100%" stopColor="var(--primary-light)" />
-          </linearGradient>
-        </defs>
-
-        {/* Points */}
-        {plotted.map((p) => {
-          const c = COLORS[p.kind]
-          const isHovered = hoveredIdx === p.idx
-          const r = isHovered ? 6.5 : (p.kind === 'bilan' ? 5.5 : p.kind === 'intermediaire' ? 5 : 4.5)
-          return (
-            <g key={p.idx}>
-              {/* halo au hover */}
-              {isHovered && <circle cx={p.x} cy={p.y} r={r + 3} fill={c.fill} opacity="0.25" />}
-              <circle
-                cx={p.x}
-                cy={p.y}
-                r={r}
-                fill={c.fill}
-                stroke="white"
-                strokeWidth="2"
-                style={{ cursor: 'pointer', transition: 'r 0.1s' }}
-                onMouseEnter={() => setHoveredIdx(p.idx)}
-                onMouseLeave={() => setHoveredIdx(null)}
-              >
-                <title>{p.label} · EVN {p.value}/10</title>
-              </circle>
+    <figure className="chart" ref={box}>
+      <figcaption>
+        <h4>Douleur (EVN)</h4>
+        <span>{shown ? `${shown.label} : ${shown.value}/10` : trend}</span>
+      </figcaption>
+      {width > 0 && (
+        <svg width={width} height={HEIGHT} role="img" aria-label={`Douleur passée de ${first.value} à ${last.value} sur 10`} style={{ display: 'block' }}>
+          {[0, 5, 10].map(v => (
+            <g key={v}>
+              <line x1={M.left} x2={width - M.right} y1={y(v)} y2={y(v)} stroke="var(--border-soft)" />
+              <text x={0} y={y(v) + 4} fontSize="12" fill="var(--text-faint)">{v}</text>
             </g>
-          )
-        })}
-
-        {/* Ticks de dates X */}
-        {dateTicks.map((t, i) => (
-          <text key={`${t.date}-${i}`} x={t.x} y={H - M.bottom + 14} textAnchor="middle" fontSize="9" fill="#64748b" fontFamily="inherit">
-            {t.date.slice(0, 5)}
-          </text>
-        ))}
-      </svg>
-
-      {/* Légende */}
-      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 4, fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-          <span style={{ width: 9, height: 9, borderRadius: '50%', background: COLORS.bilan.fill, border: '1.5px solid white', boxShadow: '0 0 0 1px ' + COLORS.bilan.stroke }} />
-          Bilan initial
-        </span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-          <span style={{ width: 9, height: 9, borderRadius: '50%', background: COLORS.intermediaire.fill, border: '1.5px solid white', boxShadow: '0 0 0 1px ' + COLORS.intermediaire.stroke }} />
-          Intermédiaire
-        </span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-          <span style={{ width: 9, height: 9, borderRadius: '50%', background: COLORS.note.fill, border: '1.5px solid white', boxShadow: '0 0 0 1px ' + COLORS.note.stroke }} />
-          Séance
-        </span>
-      </div>
-    </div>
+          ))}
+          <path d={`${line}L${x(last.ts)} ${y(0)}L${x(first.ts)} ${y(0)}Z`} fill="color-mix(in srgb, var(--primary) 8%, transparent)" />
+          <path d={line} fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          {sorted.map((p, i) => (
+            <g key={i} onClick={() => setPicked(k => (k === i ? null : i))} onMouseEnter={() => setPicked(i)} onMouseLeave={() => setPicked(null)} style={{ cursor: 'pointer' }}>
+              <circle cx={x(p.ts)} cy={y(p.value)} r={16} fill="transparent" />
+              <circle cx={x(p.ts)} cy={y(p.value)} r={picked === i ? 7 : 5} fill={KINDS[p.kind].color} stroke="var(--surface)" strokeWidth="2" />
+              {(i === 0 || i === sorted.length - 1) && (
+                <text x={x(p.ts)} y={y(p.value) - 11} fontSize="13" fontWeight="700" fill="var(--text-main)" textAnchor={i ? 'end' : 'start'}>{p.value}</text>
+              )}
+            </g>
+          ))}
+          <text x={M.left} y={HEIGHT - 6} fontSize="12" fill="var(--text-muted)">{first.date}</text>
+          <text x={width - M.right} y={HEIGHT - 6} fontSize="12" fill="var(--text-muted)" textAnchor="end">{last.date}</text>
+        </svg>
+      )}
+      {kinds.length > 1 && (
+        <div className="chart-legend">
+          {kinds.map(k => <span key={k}><i style={{ background: KINDS[k].color }} />{KINDS[k].label}</span>)}
+        </div>
+      )}
+    </figure>
   )
 }
