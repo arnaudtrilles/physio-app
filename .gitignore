@@ -42,3 +42,4 @@ bots/reports/
 
 # Claude Code local data (memory, sessions) — never commit
 .claude/
+ios-check/*.xcodeproj

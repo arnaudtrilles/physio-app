@@ -1,0 +1,69 @@
+name: iPhone
+
+# Contrôle de la mise en page dans un vrai simulateur (cf. ios-check/README.md).
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths:
+      - index.html
+      - src/index.css
+      - src/design/**
+      - src/lib/fullScreenHeight.ts
+      - ios-check/**
+      - .github/workflows/iphone.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  captures:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Versions à comparer
+        run: |
+          npx vite build --outDir /tmp/neuve --emptyOutDir
+          cp -R /tmp/neuve /tmp/ancienne
+          git worktree add /tmp/ref 6f4aa7e
+          ln -s "$PWD/node_modules" /tmp/ref/node_modules
+          (cd /tmp/ref && npx vite build --outDir /tmp/reference --emptyOutDir)
+          ios-check/prepare.sh /tmp/neuve Neuve
+          ios-check/prepare.sh /tmp/ancienne Ancienne translucide
+          ios-check/prepare.sh /tmp/reference Reference translucide
+          (cd /tmp/neuve && nohup python3 -m http.server 4201 >/dev/null 2>&1 &)
+          (cd /tmp/ancienne && nohup python3 -m http.server 4202 >/dev/null 2>&1 &)
+          (cd /tmp/reference && nohup python3 -m http.server 4203 >/dev/null 2>&1 &)
+      - run: brew install xcodegen && cd ios-check && xcodegen
+      - name: Simulateur
+        run: |
+          xcodebuild -version; xcrun simctl list runtimes
+          runtime=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; print([r['identifier'] for r in json.load(sys.stdin)['runtimes'] if r['isAvailable'] and r['platform']=='iOS'][-1])")
+          id=$(xcrun simctl create Knode com.apple.CoreSimulator.SimDeviceType.iPhone-16 "$runtime")
+          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id"
+          echo "SIM=$id" >> "$GITHUB_ENV"
+      - name: Ajout à l'écran d'accueil et captures
+        run: |
+          mkdir -p /tmp/captures
+          cd ios-check && xcodebuild test -project IOSCheck.xcodeproj -scheme UITests -destination "id=$SIM" -parallel-testing-enabled NO 2>&1 | grep -E "error:|Test Case|Executed|TEST " 
+          exit ${PIPESTATUS[0]}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures
+          path: /tmp/captures

@@ -195,11 +195,16 @@ input, textarea, select {
 /* ── Ossature : barre d'onglets sur téléphone, rail latéral sur tablette ── */
 .app-container {
   position: fixed;
-  inset: 0 0 calc(-1 * var(--viewport-gap, 0px));
+  inset: 0;
   background-color: var(--base-bg);
   display: flex;
   flex-direction: column;
 }
+
+/* App iOS en plein écran (cf. lib/fullScreenHeight) : la page est allongée, l'app
+   posée dessus, et le haut dégagé du flou qu'iOS ajoute sous la barre d'état. */
+.full-screen, .full-screen body { height: var(--app-height); overflow: hidden; }
+.full-screen .app-container { position: absolute; inset: 0 0 auto; height: var(--app-height); }
 
 .app-main {
   position: relative;
@@ -244,6 +249,10 @@ input, textarea, select {
 }
 .app-nav-item[aria-current="page"] { color: var(--primary); }
 .app-nav-icon { display: flex; align-items: center; justify-content: center; height: 26px; }
+
+@media (max-width: 767px) {
+  .full-screen .app-main { padding-top: calc(env(safe-area-inset-top) + 22px); }
+}
 
 @media (min-width: 768px) {
   .app-container.with-nav { flex-direction: row; }
