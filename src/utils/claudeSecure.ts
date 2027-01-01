@@ -83,6 +83,7 @@ export async function callClaudeSecure(opts: SecureCallOptions): Promise<string>
   const documentsCount = docs.length
   const documentsUnmasked = unmaskedDocs.length
   let result = ''
+  let model: string = preferredModel ?? CLAUDE_MODELS.DEFAULT
   let success = false
 
   try {
@@ -94,6 +95,7 @@ export async function callClaudeSecure(opts: SecureCallOptions): Promise<string>
       jsonMode ?? false,
       preferredModel,
       documents,
+      m => { model = m },
     )
     success = true
     return result
@@ -113,7 +115,7 @@ export async function callClaudeSecure(opts: SecureCallOptions): Promise<string>
           hasDocuments,
           documentsCount,
           documentsUnmasked,
-          modelUsed: preferredModel ?? CLAUDE_MODELS.DEFAULT,
+          modelUsed: model,
           promptLength,
           resultLength: result.length,
           success,

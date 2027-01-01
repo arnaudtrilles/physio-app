@@ -36,6 +36,8 @@ export async function callClaude(
   jsonMode = false,
   preferredModel?: string,
   documents?: BilanDocument[],
+  /** Modèle qui a réellement répondu, pour le journal d'audit. */
+  onModel?: (model: string) => void,
 ): Promise<string> {
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), CLIENT_TIMEOUT_MS)
@@ -101,5 +103,6 @@ export async function callClaude(
     console.log(`[Claude] Modèle : ${data.model ?? 'inconnu'}`)
   }
 
+  if (data.model) onModel?.(data.model)
   return data.result
 }

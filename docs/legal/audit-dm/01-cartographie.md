@@ -588,7 +588,7 @@ Conventions :
 Modèles utilisés (cf. `api/_models.ts`) :
 - `claude-sonnet-5-6` (default) — rédaction et extraction
 - `claude-haiku-5-5` — confection légère par zone (courriers), reformulation vocale
-- `claude-sonnet-4-6` — reprise si le modèle principal refuse la demande
+- `claude-sonnet-5-5` — reprise si le modèle principal refuse la demande
 
 Tous les appels LLM passent par `callClaudeSecure` (`src/utils/claudeSecure.ts`), qui applique un **scrub final nom/prénom** et écrit l'**audit log** (`AICallAuditEntry`). Toute exception : la confection par zone des courriers (`LetterGenerator.tsx:136`) qui passe par `callClaude` direct mais avec pseudonymisation préalable et audit dédié `LetterAuditEntry`.
 

@@ -65,12 +65,18 @@ describe('/api/claude', () => {
     for (const p of [a, b]) for (const k of ['temperature', 'top_p', 'top_k', 'thinking']) expect(p).not.toHaveProperty(k)
   })
 
-  it('reprend avec le modèle précédent si le nouveau est indisponible ou décline', async () => {
+  it('n\'appelle jamais un ancien modèle, même si l\'app ou un vieil onglet le demande', async () => {
+    create.mockRejectedValue(Object.assign(new Error('model'), { status: 404 }))
+    for (const preferredModel of [undefined, 'claude-sonnet-4-6', 'claude-opus-4-5', 'claude-haiku-4-5-20251001', 'gemini-2.5-flash', 'gemini-3-flash']) await call({ userPrompt: 'x', preferredModel })
+    for (const [p] of create.mock.calls) expect(p.model).toMatch(/^claude-(sonnet|haiku)-5-[56]$/)
+  })
+
+  it('reprend avec le modèle de secours si le nouveau est indisponible ou décline', async () => {
     create.mockRejectedValueOnce(Object.assign(new Error('model'), { status: 404 }))
     expect((await call({ userPrompt: 'x' })).statusCode).toBe(200)
     create.mockResolvedValueOnce({ content: [], usage: {}, model: 'm', stop_reason: 'refusal' })
     expect((await call({ userPrompt: 'x' })).statusCode).toBe(200)
-    expect(create.mock.calls.map(c => c[0].model)).toEqual(['claude-sonnet-5-6', 'claude-sonnet-4-6', 'claude-sonnet-5-6', 'claude-sonnet-4-6'])
+    expect(create.mock.calls.map(c => c[0].model)).toEqual(['claude-sonnet-5-6', 'claude-sonnet-5-5', 'claude-sonnet-5-6', 'claude-sonnet-5-5'])
   })
 
   it('ne relance pas l\'autre modèle quand le service est saturé', async () => {

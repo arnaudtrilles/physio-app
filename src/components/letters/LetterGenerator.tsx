@@ -164,9 +164,10 @@ export function LetterGenerator(props: LetterGeneratorProps) {
       const { placeholders, formSansPII } = pseudonymizeForm(form)
       const currentValue = (formSansPII[field] as string | undefined) ?? ''
       const { system, user } = buildZonePrompt(field, type, formSansPII, dossier, currentValue, profile.profession)
+      let model: string = CLAUDE_MODELS.VOICE_REFORMULATION
       const text = await callClaude(
         apiKey, maskKnownNames(system, placeholders), maskKnownNames(user, placeholders),
-        900, false, CLAUDE_MODELS.VOICE_REFORMULATION,
+        900, false, CLAUDE_MODELS.VOICE_REFORMULATION, undefined, m => { model = m },
       )
       const cleaned = rehydrateText(text.trim(), placeholders)
       if (!isNoData(cleaned)) {
@@ -183,7 +184,7 @@ export function LetterGenerator(props: LetterGeneratorProps) {
         type,
         pseudonymized: true,
         piiWarningsCount: 0,
-        modelUsed: CLAUDE_MODELS.VOICE_REFORMULATION,
+        modelUsed: model,
         resultLength: cleaned.length,
       })
     } catch (e) {
@@ -243,9 +244,10 @@ export function LetterGenerator(props: LetterGeneratorProps) {
       //    data clinique (non identifiante) + âge + pathologie est transmise.
       const { placeholders, formSansPII } = pseudonymizeForm(form)
       const { system, user } = buildLetterPrompt(type, formSansPII, profile.profession)
+      let model: string = CLAUDE_MODELS.DEFAULT
       const text = await callClaude(
         apiKey, maskKnownNames(system, placeholders), maskKnownNames(user, placeholders),
-        2500, false, CLAUDE_MODELS.DEFAULT,
+        2500, false, CLAUDE_MODELS.DEFAULT, undefined, m => { model = m },
       )
       // ── Réhydratation côté client : les vraies valeurs sont réinjectées
       //    dans le texte avant qu'il soit affiché ou sauvegardé.
@@ -267,7 +269,7 @@ export function LetterGenerator(props: LetterGeneratorProps) {
         type,
         pseudonymized: true,
         piiWarningsCount: warningsCount,
-        modelUsed: CLAUDE_MODELS.DEFAULT,
+        modelUsed: model,
         resultLength: cleaned.length,
       })
       // Reset flags pour la prochaine génération
