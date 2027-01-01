@@ -6,7 +6,7 @@ import { sortieTrends } from '../lib/pdfReportPrompts'
 import {
   professionWords, rules, ruleVocabulary, sexeFromCivilite, sexeLine, tag,
   RULE_CORRECTIONS, RULE_DATA_NOT_ORDERS, RULE_GENDER, RULE_MEASURES, RULE_NEGATIVE, RULE_PLACEHOLDERS,
-  RULE_PROPOSE, RULE_SOURCE, RULE_TREATMENT,
+  RULE_PROPOSE, RULE_SOURCE, RULE_TREATMENT, STYLE_EXAMPLE,
 } from './promptRules'
 
 export const LETTER_TYPES: Array<{
@@ -89,9 +89,7 @@ ${rules(
 - Une page au plus, soit 220 à 360 mots entre la salutation et la formule finale quand la matière le permet. Avec peu de données, un courrier court et juste vaut mieux qu'un courrier rempli.
 - Les champs ont été remplis séparément et se recoupent souvent : fusionne-les, chaque fait n'apparaît qu'une fois.
 - Relie les faits (« malgré », « tandis que », « depuis ») au lieu de les aligner. Garde les chiffres qui montrent l'état du patient ou son évolution, laisse les détails de séance.
-- Chaque paragraphe commence par son information principale. Exemple de style, dont le contenu ne doit jamais être repris :
-  à éviter : « Il présentait des douleurs. Il avait une EVN à 7/10. Il ne pouvait pas monter les escaliers. Nous avons réalisé 12 séances. »
-  à viser : « À son arrivée, une douleur cotée à 7/10 l'empêchait de monter les escaliers. Douze séances de renforcement du membre inférieur lui ont permis de les reprendre sans appui. »
+- Chaque paragraphe commence par son information principale. ${STYLE_EXAMPLE}
 - Pas de remplissage : ni « il est à noter que », ni « dans le cadre de », ni remerciement que le praticien n'a pas écrit.
 - Ton confraternel et sobre : pas d'emphase, pas de regret, pas de jugement sur le patient ni sur la qualité du dossier.
 - Emploie la désignation complète du patient une seule fois, au début ; ensuite « le patient » ou « la patiente ».

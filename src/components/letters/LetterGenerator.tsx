@@ -7,7 +7,8 @@ import { buildLetter } from '../../lib/pdf/letter'
 import { computeAge } from '../../utils/age'
 import type { LetterType, LetterFormData, LetterRecord, ProfileData, BilanRecord, BilanIntermediaireRecord, NoteSeanceRecord, LetterAuditEntry } from '../../types'
 import { LETTER_TYPES, buildLetterPrompt, letterTitleFor, getLetterTypeMeta, buildPatientPrefill, tidyLetter, letterObject, letterRecipient, comparedMeasures, trendsSentence } from '../../utils/letterPrompts'
-import { buildZonePrompt, type ConfectableField } from '../../utils/letterZonePrompts'
+import { unknownNumbers } from '../../utils/measureTrends'
+import { buildZonePrompt, getZoneLabel, type ConfectableField } from '../../utils/letterZonePrompts'
 import { buildPatientDossier } from '../../utils/patientDossier'
 import { isNoData } from '../../utils/promptRules'
 import { callClaude, ClaudeAuthError } from '../../utils/claudeClient'
@@ -122,11 +123,12 @@ export function LetterGenerator(props: LetterGeneratorProps) {
     [patientKey, bilans, intermediaires, notes, bilanSortieData],
   )
 
-  // Dossier patient compact — réutilisé pour chaque confection de zone (Haiku).
+  // Dossier patient compact — réutilisé pour chaque confection de zone.
   const dossier = useMemo(
     () => buildPatientDossier({ bilans, intermediaires, notes }),
     [bilans, intermediaires, notes],
   )
+  const measures = useMemo(() => trendsSentence(comparedMeasures(bilans, intermediaires)), [bilans, intermediaires])
 
   const [phase, setPhase] = useState<Phase>(() => initialType ? 'form' : 'select')
   const [type, setType] = useState<LetterType | null>(initialType ?? null)
@@ -135,6 +137,8 @@ export function LetterGenerator(props: LetterGeneratorProps) {
   const [form, setForm] = useState<LetterFormData>(richPrefill)
   const [generatedText, setGeneratedText] = useState('')
   const [generating, setGenerating] = useState(false)
+  /** Chiffres venus de « Confectionner » et absents du dossier : ils restent à vérifier dans le courrier final. */
+  const [doubtful, setDoubtful] = useState<string[]>([])
   const [genError, setGenError] = useState('')
   const [showHistory, setShowHistory] = useState(false)
   const [deletingId, setDeletingId] = useState<number | null>(null)
@@ -163,15 +167,18 @@ export function LetterGenerator(props: LetterGeneratorProps) {
     try {
       const { placeholders, formSansPII } = pseudonymizeForm(form)
       const currentValue = (formSansPII[field] as string | undefined) ?? ''
-      const { system, user } = buildZonePrompt(field, type, formSansPII, dossier, currentValue, profile.profession)
-      let model: string = CLAUDE_MODELS.VOICE_REFORMULATION
+      const { system, user } = buildZonePrompt(field, type, formSansPII, dossier, currentValue, profile.profession, measures)
+      let model: string = CLAUDE_MODELS.DEFAULT
       const text = await callClaude(
         apiKey, maskKnownNames(system, placeholders), maskKnownNames(user, placeholders),
-        900, false, CLAUDE_MODELS.VOICE_REFORMULATION, undefined, { onModel: m => { model = m }, task: 'Courrier' },
+        900, false, CLAUDE_MODELS.DEFAULT, undefined, { onModel: m => { model = m }, task: getZoneLabel(field) },
       )
       const cleaned = rehydrateText(text.trim(), placeholders)
       if (!isNoData(cleaned)) {
         update(field, cleaned)
+        const unknown = unknownNumbers(cleaned, [dossier, measures, ...Object.values(form)].join('\n'))
+        if (unknown.length > 0) setDoubtful(prev => [...new Set([...prev, ...unknown])])
+        if (unknown.length > 0) showToast(`À vérifier, absent du dossier : ${unknown.join(' ; ')}`, 'info')
       } else {
         showToast('Aucune donnée exploitable dans le dossier pour cette zone', 'info')
       }
@@ -322,9 +329,9 @@ export function LetterGenerator(props: LetterGeneratorProps) {
   }
 
   const review = useMemo((): DocumentReview => ({
-    source: [...Object.values(form), String((form.dateNaissancePatient && computeAge(form.dateNaissancePatient)) ?? '')].join('\n'),
+    source: doubtful.reduce((source, n) => source.replace(new RegExp(`(?<![\\d.,])${n}(?![\\d]|[.,]\\d)`, 'g'), ''), [...Object.values(form), String((form.dateNaissancePatient && computeAge(form.dateNaissancePatient)) ?? '')].join('\n')),
     worsened: [], hasDocuments: false,
-  }), [form])
+  }), [form, doubtful])
 
   // ── Rendu ──────────────────────────────────────────────────────────────
 
@@ -565,7 +572,7 @@ interface LetterFormProps {
 }
 
 // Label + bouton "Confectionner" inline. Réutilisé pour chaque zone éditable
-// d'un courrier afin d'offrir une confection IA ciblée par zone (Haiku).
+// d'un courrier afin d'offrir une confection IA ciblée par zone.
 function ZoneLabel({
   text,
   field,

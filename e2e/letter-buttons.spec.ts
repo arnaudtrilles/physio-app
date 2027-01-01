@@ -53,6 +53,9 @@ test('letter form: Brouillon and Confectionner buttons work', async ({ page }) =
 
   // 9. Rédaction, chiffre à vérifier, puis PDF
   await page.route('**/api/claude', r => { const text = 'Bonjour Docteur,\n\nLa flexion est passée à 987 degrés.\n\nBien cordialement,'; return r.fulfill({ json: { text, result: text, content: text } }) })
+  await page.getByRole('button', { name: 'Confectionner ce paragraphe', exact: true }).first().click()
+  await expect(page.getByText('À vérifier, absent du dossier : 987')).toBeVisible()
+  await page.getByText('À vérifier, absent du dossier : 987').locator('..').getByLabel('Fermer').click()
   await confectionnerBtn.click()
   await expect(page.getByText('Chiffre absent de la saisie : 987.')).toBeVisible()
   const download = page.waitForEvent('download')

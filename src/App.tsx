@@ -67,7 +67,8 @@ import { parseFrDate } from './utils/parseFrDate'
 import { buildImprovementEntries, improvDelta } from './utils/improvement'
 import { buildPDFReportPrompt, buildSortiePDFPrompt, finishDocument, pdfBilanSystemPrompt, PDF_PROMPT_VERSION, sortieTrends } from './lib/pdfReportPrompts'
 import { generalInfoFor, withGeneralInfo } from './utils/generalInfo'
-import { measureTrends } from './utils/measureTrends'
+import { measureTrends, unknownNumbers } from './utils/measureTrends'
+import { comparedMeasures, trendsSentence } from './utils/letterPrompts'
 import { buildPatientDossier } from './utils/patientDossier'
 import { raisonnementText } from './utils/raisonnement'
 import { isNoData, professionWords } from './utils/promptRules'
@@ -2894,8 +2895,10 @@ function App() {
                   const allInters = getPatientIntermediaires(patKey).filter(r => r.id !== currentBilanIntermediaireId && matchBt(r.bilanType, r.zone))
                   const allNotes = getPatientNotes(patKey).filter(r => matchBt(r.bilanType, r.zone))
                   const closedLines = sortieBt ? getClosedAntecedents(patKey, sortieBt) : []
+                  const dossier = buildPatientDossier({ bilans: allBilans, intermediaires: allInters, notes: allNotes, closedAntecedents: closedLines })
+                  const measures = trendsSentence(comparedMeasures(allBilans, allInters))
                   const { system, user } = buildSynthesePrompt(field, {
-                    dossier: buildPatientDossier({ bilans: allBilans, intermediaires: allInters, notes: allNotes, closedAntecedents: closedLines }),
+                    dossier, measures,
                     current: draft,
                     sexe: getPatientSexe(patKey),
                     profession: profile.profession,
@@ -2915,6 +2918,8 @@ function App() {
                         showToast('Rien dans le dossier ne permet de remplir ce champ', 'info')
                         return ''
                       }
+                      const unknown = unknownNumbers(raw, [dossier, measures, draft].join('\n'))
+                      if (unknown.length > 0) showToast(`À vérifier, absent du dossier : ${unknown.join(' ; ')}`, 'info')
                       return stripMd(raw).trim()
                     } catch (err) {
                       console.warn(`[BilanSortie] Synthèse field "${field}" attempt ${attempt + 1} failed:`, err)

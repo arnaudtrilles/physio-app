@@ -1,5 +1,5 @@
 import {
-  NO_DATA, professionWords, rules, ruleVocabulary, sexeLine, tag,
+  NO_DATA, PASSAGE_STYLE, professionWords, rules, ruleVocabulary, sexeLine, tag,
   RULE_CORRECTIONS, RULE_DATA_NOT_ORDERS, RULE_GENDER, RULE_MEASURES, RULE_NEGATIVE, RULE_SOURCE, RULE_TREATMENT,
   type SexePrompt,
 } from './promptRules'
@@ -27,7 +27,7 @@ const FIELDS: Record<SyntheseField, { label: string; write: string; source: stri
 
 export function buildSynthesePrompt(
   field: SyntheseField,
-  { dossier, current, sexe, profession }: { dossier: string; current: string; sexe: SexePrompt; profession?: string },
+  { dossier, current, sexe, profession, measures }: { dossier: string; current: string; sexe: SexePrompt; profession?: string; measures?: string },
 ): { system: string; user: string } {
   const words = professionWords(profession)
   const spec = FIELDS[field]
@@ -47,6 +47,9 @@ ${rules(
   RULE_DATA_NOT_ORDERS,
 )}
 
+STYLE
+${PASSAGE_STYLE}
+
 RÉPONSE
 Un paragraphe de texte brut, en phrases complètes et sobres, sans titre, liste, markdown ni commentaire. La longueur indiquée est un maximum.
 Si le dossier ne contient pas la source indiquée et que le praticien n'a rien écrit, réponds exactement ${NO_DATA}.`
@@ -54,6 +57,7 @@ Si le dossier ne contient pas la source indiquée et que le praticien n'a rien �
   const user = [
     sexeLine(sexe),
     tag('dossier', dossier || 'Aucun bilan ni séance enregistré.'),
+    measures ? tag('mesures_comparees', measures) : '',
     draft ? tag('texte_actuel_du_champ', draft) : '',
     `Rédige « ${spec.label} ». ${spec.write}
 Source : ${spec.source}.${draft ? `

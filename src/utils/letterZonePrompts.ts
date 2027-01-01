@@ -1,6 +1,6 @@
 import type { LetterFormData, LetterType } from '../types'
 import {
-  NO_DATA, professionWords, rules, ruleVocabulary, sexeFromCivilite, sexeLine, tag,
+  NO_DATA, PASSAGE_STYLE, professionWords, rules, ruleVocabulary, sexeFromCivilite, sexeLine, tag,
   RULE_CORRECTIONS, RULE_DATA_NOT_ORDERS, RULE_GENDER, RULE_MEASURES, RULE_NEGATIVE, RULE_PLACEHOLDERS,
   RULE_PROPOSE, RULE_SOURCE, RULE_TREATMENT,
 } from './promptRules'
@@ -200,7 +200,7 @@ ${rules(
 )}
 
 STYLE
-Des phrases complètes, courtes et précises, dans l'ordre logique ou chronologique. Un fait n'est dit qu'une fois. Pas d'adjectif d'appréciation, pas de formule creuse (« il est à noter que », « dans ce contexte », « comme convenu »).
+${PASSAGE_STYLE}
 
 RÉPONSE
 Un seul paragraphe de texte brut : ni titre, ni liste, ni gras, ni guillemets autour, ni salutation, ni commentaire sur ton travail. La longueur demandée est un maximum : écris moins si la matière est mince.
@@ -214,6 +214,7 @@ export function buildZonePrompt(
   dossier: string,
   currentValue: string,
   profession: string,
+  measures = '',
 ): { system: string; user: string } {
   const spec = ZONE_SPECS[field]
   const draft = currentValue.trim()
@@ -226,6 +227,7 @@ export function buildZonePrompt(
   const user = [
     sexeLine(sexeFromCivilite(form.civilitePatient)),
     tag('dossier', dossier || 'Aucun bilan ni séance enregistré.'),
+    measures && field !== 'resumeBilanInitial' ? tag('mesures_comparees', measures) : '',
     context.length > 0 ? tag('formulaire', context.join('\n')) : '',
     draft ? tag('texte_du_praticien', draft) : '',
     `Rédige le passage « ${spec.label} » pour ${LETTER_CONTEXT[type]}.

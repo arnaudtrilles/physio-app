@@ -6,6 +6,7 @@ import {
   anonymizePatientData, buildEvolutionPrompt, evolutionSystemPrompt, exercicesDicteesSystemPrompt,
   ficheExerciceSystemPrompt,
 } from './clinicalPrompt'
+import { buildZonePrompt } from './letterZonePrompts'
 import { buildLetterPrompt, tidyLetter } from './letterPrompts'
 import { buildPatientDossier, splitDictation } from './patientDossier'
 import { isNoData, NO_DATA } from './promptRules'
@@ -32,6 +33,7 @@ describe('consignes communes', () => {
     ...(['bilan', 'suivi', 'sortie', 'seance'] as const).map(k => lectureSystemPrompt(k, profession)),
     buildSynthesePrompt('resumePEC', { dossier, current: '', sexe: 'masculin', profession }).system,
     buildLetterPrompt('fin_pec', { civilitePatient: 'Mme' } as unknown as LetterFormData, profession).system,
+    buildZonePrompt('resultats', 'fin_pec', {} as LetterFormData, dossier, '', profession).system,
   ]
   it('ne mélangent jamais kinésithérapeute et physiothérapeute', () => {
     for (const s of systems('Kinésithérapeute')) expect(s).not.toMatch(/physioth/i)
@@ -95,6 +97,14 @@ describe('autres documents', () => {
   })
   it('la synthèse de sortie conserve ce qui est déjà écrit', () => {
     expect(buildSynthesePrompt('facteursLimitants', { dossier, current: 'Travail de nuit', sexe: null }).user).toContain('Travail de nuit')
+  })
+  it('« Confectionner » reçoit les mesures calculées, sauf pour le bilan initial', () => {
+    const form = { civilitePatient: 'Mme' } as LetterFormData
+    const zone = (field: 'resultats' | 'resumeBilanInitial') => buildZonePrompt(field, 'fin_pec', form, dossier, 'Reprise du ski', 'Kinésithérapeute', 'Flexion : 120° au départ, 160° maintenant')
+    expect(zone('resultats').user).toContain('<mesures_comparees>\nFlexion : 120°')
+    expect(zone('resultats').user).toContain('Reprise du ski')
+    expect(zone('resumeBilanInitial').user).not.toContain('<mesures_comparees>')
+    expect(buildSynthesePrompt('resultatsObtenus', { dossier, current: '', sexe: null, measures: 'EVN : 7 au départ' }).user).toContain('EVN : 7 au départ')
   })
   it('courrier : pas de double titre', () => {
     expect(tidyLetter('Docteur Dr Durand,')).not.toMatch(/Docteur Dr/)

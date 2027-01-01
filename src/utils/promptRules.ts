@@ -41,6 +41,17 @@ export const RULE_TREATMENT = `Le traitement se décrit par grands axes, modalit
 
 export const RULE_PLACEHOLDERS = `Les marqueurs comme __PATIENT_PRENOM__, __PATIENT_NOM__, __DESTINATAIRE_NOM__ ou [PATIENT] remplacent des noms masqués. Recopie-les tels quels là où le nom doit apparaître.`
 
+export const STYLE_EXAMPLE = `Exemple de style, dont le contenu ne doit jamais être repris :
+  à éviter : « Il présentait des douleurs. Il avait une EVN à 7/10. Il ne pouvait pas monter les escaliers. Nous avons réalisé 12 séances. »
+  à viser : « À son arrivée, une douleur cotée à 7/10 l'empêchait de monter les escaliers. Douze séances de renforcement du membre inférieur lui ont permis de les reprendre sans appui. »`
+
+/** Écriture d'un passage isolé, demandé par un bouton « Confectionner ». */
+export const PASSAGE_STYLE = `- Commence par l'information principale, puis ce qui l'appuie. Relie les faits (« malgré », « tandis que », « depuis ») au lieu de les aligner.
+- ${STYLE_EXAMPLE}
+- Trie : garde ce qui change la compréhension du lecteur, laisse les détails de séance. Un fait n'est dit qu'une fois.
+- Pas d'adjectif d'appréciation (« bonne évolution », « nette amélioration ») quand une valeur le montre, ni de formule creuse (« il est à noter que », « dans ce contexte », « dans le cadre de »).
+- La balise <mesures_comparees>, quand elle est présente, est calculée par l'application : elle fait foi sur le sens d'une évolution. N'utilise que les mesures qui concernent le passage demandé.`
+
 /** Numérote les consignes retenues pour un prompt. */
 export const rules = (...items: string[]): string => items.map((r, i) => `${i + 1}. ${r}`).join('\n')
 
