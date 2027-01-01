@@ -9,6 +9,7 @@ import { Chrono } from './bilans/Chrono'
 import { ConfectionButton } from './letters/ConfectionButton'
 import { NoyauTestsFinal } from './bilans/NoyauTestsFinal'
 import { getBilanType } from '../utils/bilanRouter'
+import { compareMeasure } from '../utils/measureTrends'
 
 type SyntheseField = 'resumePEC' | 'resultatsObtenus' | 'facteursLimitants'
 
@@ -542,11 +543,7 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
                             {sc.initial && (
                               <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)', paddingLeft: 2, marginTop: -2, marginBottom: 6 }}>
                                 Initial : {sc.initial}
-                                {sc.final && sc.initial && Number(sc.initial) !== 0 && (() => {
-                                  const delta = Math.round(((Number(sc.final) - Number(sc.initial)) / Math.abs(Number(sc.initial))) * 100)
-                                  const color = delta > 0 ? 'var(--success)' : delta < 0 ? 'var(--danger)' : 'var(--text-muted)'
-                                  return <span style={{ fontWeight: 700, color, marginLeft: 6 }}>({delta > 0 ? '+' : ''}{delta}%)</span>
-                                })()}
+                                <ScoreTrend name={sc.name} initial={sc.initial} final={sc.final} />
                               </div>
                             )}
                           </div>
@@ -890,3 +887,15 @@ export const BilanSortie = forwardRef<BilanSortieHandle, BilanSortieProps>(funct
     </div>
   )
 })
+
+const TRENDS = {
+  amelioration: ['amélioration', 'success'], degradation: ['dégradation', 'danger'], stable: ['stable', 'text-muted'],
+} as const
+
+/** Le sens dépend du score : un DASH qui baisse est un progrès, un KOOS qui baisse non. */
+function ScoreTrend({ name, initial, final }: { name: string; initial: string; final: string }) {
+  const trend = compareMeasure(name, initial, final)?.trend
+  if (!trend) return null
+  const [word, tone] = TRENDS[trend]
+  return <span style={{ fontWeight: 700, color: `var(--${tone})`, marginLeft: 6 }}>{word}</span>
+}

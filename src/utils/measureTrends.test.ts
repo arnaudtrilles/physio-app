@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { finishDocument } from '../lib/pdfReportPrompts'
 import { contentSections } from './bilanContent'
 import { generalInfoFor, withGeneralInfo } from './generalInfo'
-import { measureTrends, trendTable, unknownNumbers } from './measureTrends'
+import { compareMeasure, measureTrends, trendTable, unknownNumbers } from './measureTrends'
 import { bilanText } from './patientDossier'
 
 // Forme réelle d'un bilan intermédiaire gériatrique : « comparatif » est en pourcentage.
@@ -59,6 +59,15 @@ describe('lecture des bilans', () => {
     expect(JSON.stringify(data)).not.toContain('FICTIF')
     expect(generalInfoFor([{ id: 1, bilanData: data }, { id: 2 }], null).chirurgie).toBe('Ménisque 2019')
     expect(generalInfoFor([], null).chirurgie).toBe('')
+  })
+})
+
+describe('bilan de sortie', () => {
+  it('lit chaque score dans le bon sens, et ne juge pas un texte', () => {
+    expect(compareMeasure('dash', '46', '11')?.trend).toBe('amelioration')
+    expect(compareMeasure('koos', '86', '42')?.trend).toBe('degradation')
+    expect(compareMeasure('dn4', '1', '0')?.trend).toBe('amelioration')
+    expect(compareMeasure('had', 'A:6 / D:5', 'A:4 / D:2')?.trend).toBeNull()
   })
 })
 

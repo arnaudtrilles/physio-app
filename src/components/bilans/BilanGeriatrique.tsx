@@ -120,6 +120,8 @@ export const BilanGeriatrique = forwardRef<BilanGeriatriqueHandle, { initialData
   const [douleurLoc, setDouleurLoc] = useState((_d.localisation as string) ?? '')
   const [douleurLocSecondaire, setDouleurLocSecondaire] = useState((_d.localisationSecondaire as string) ?? '')
   const [evaMoyenne, setEvaMoyenne] = useState((_d.evaMoyenne as string) ?? (_d.evnRepos as string) ?? '')
+  const [evnRepos, setEvnRepos] = useState((_d.evnRepos as string) ?? '')
+  const [evnMvt, setEvnMvt] = useState((_d.evnMvt as string) ?? '')
   const [derouillage, setDerouillage] = useState((_d.derouillageMatinal as string) ?? '')
   const [derouillageDuree, setDerouillageDuree] = useState((_d.derouillageTemps as string) ?? '')
   const [retentissement, setRetentissement] = useState((_d.retentissement as string) ?? '')
@@ -210,7 +212,7 @@ export const BilanGeriatrique = forwardRef<BilanGeriatriqueHandle, { initialData
       redFlags: rf,
       douleur: {
         localisation: douleurLoc, localisationSecondaire: douleurLocSecondaire,
-        evaMoyenne,
+        evaMoyenne, evnRepos, evnMvt,
         derouillageMatinal: derouillage, derouillageTemps: derouillageDuree,
         retentissement,
       },
@@ -257,6 +259,8 @@ export const BilanGeriatrique = forwardRef<BilanGeriatriqueHandle, { initialData
       if (d.localisation !== undefined)           setDouleurLoc(d.localisation as string)
       if (d.localisationSecondaire !== undefined) setDouleurLocSecondaire(d.localisationSecondaire as string)
       if (d.evaMoyenne !== undefined)          setEvaMoyenne(d.evaMoyenne as string)
+      if (d.evnRepos !== undefined) setEvnRepos(d.evnRepos as string)
+      if (d.evnMvt !== undefined) setEvnMvt(d.evnMvt as string)
       if (d.derouillageMatinal !== undefined) setDerouillage(d.derouillageMatinal as string)
       if (d.derouillageTemps !== undefined)   setDerouillageDuree(d.derouillageTemps as string)
       if (d.retentissement !== undefined)     setRetentissement(d.retentissement as string)
@@ -396,6 +400,9 @@ export const BilanGeriatrique = forwardRef<BilanGeriatriqueHandle, { initialData
 
                   <div style={{ marginBottom: 12, padding: '10px 12px', background: 'var(--secondary)', borderRadius: 10, border: '1px solid var(--border-color)' }}>
                     <EVASlider label="EVA moyenne (0-10)" value={evaMoyenne} onChange={setEvaMoyenne} compact />
+                    {/* Points de départ comparés au bilan intermédiaire. */}
+                    <EVASlider label="EVA au repos" value={evnRepos} onChange={setEvnRepos} compact />
+                    <EVASlider label="EVA au mouvement" value={evnMvt} onChange={setEvnMvt} compact />
                   </div>
 
                   <OuiNon label="Dérouillage matinal" value={derouillage} onChange={setDerouillage} />

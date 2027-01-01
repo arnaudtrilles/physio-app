@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { IconActivity, IconChevronRight, IconFlag, IconLock, IconPlayCircle, IconRefresh, IconUser } from '../../design/icons'
+import { IconActivity, IconChevronRight, IconFlag, IconLock, IconPlayCircle, IconRefresh, IconUser, IconUsers } from '../../design/icons'
 import { ConfirmDialog, ScreenHeader } from '../../design/ui'
 import type { Theme } from '../../hooks/useTheme'
 import type { SyncStatus } from '../../hooks/useSync'
@@ -28,6 +28,9 @@ type SettingsPageProps = {
   onEnableAppLock: (password: string) => Promise<{ biometricEnrolled: boolean }>
   /** Désactive le verrou : efface l'enrôlement local. */
   onDisableAppLock: () => Promise<void>
+  patientCount: number
+  /** Remplace tous les patients par des dossiers fictifs. Absent hors comptes développeurs. */
+  onLoadDemo?: () => Promise<void>
 }
 
 const SYNC_LABELS: Record<SyncStatus, { tone: string; label: string }> = {
@@ -51,7 +54,20 @@ export function SettingsPage({
   onProfile, onPricing, onRelaunchTutorial, onSignOut,
   analyticsEnabled, onToggleAnalytics,
   appLockEnabled, onEnableAppLock, onDisableAppLock,
+  patientCount, onLoadDemo,
 }: SettingsPageProps) {
+  const [confirmingDemo, setConfirmingDemo] = useState(false)
+  const [demoStep, setDemoStep] = useState<'loading' | 'failed' | null>(null)
+  const handleLoadDemo = async () => {
+    setConfirmingDemo(false)
+    setDemoStep('loading')
+    try {
+      await onLoadDemo?.()
+      setDemoStep(null)
+    } catch {
+      setDemoStep('failed')
+    }
+  }
   const sync = isOnline ? SYNC_LABELS[syncStatus] : { tone: 'muted', label: 'Hors ligne' }
   const [confirmingLost, setConfirmingLost] = useState(false)
 
@@ -205,8 +221,24 @@ export function SettingsPage({
           <LinkRow icon={<IconPlayCircle size={20} />} label="Revoir la visite guidée" sub="Les premiers pas, de l’accueil au bilan" onClick={onRelaunchTutorial} />
         </Group>
 
+        {onLoadDemo && (
+          <Group title="Développeurs">
+            <LinkRow icon={<IconUsers size={20} />} label="Patients de démonstration" sub={demoStep === 'loading' ? 'Chargement…' : 'Remplace tous vos patients par 10 dossiers fictifs complets'} onClick={() => setConfirmingDemo(true)} />
+            {demoStep === 'failed' && <div className="set-body" role="status"><Result tone="danger">Chargement impossible. Rien n’a été supprimé, réessayez.</Result></div>}
+          </Group>
+        )}
+
         <button type="button" className="ui-btn" style={{ width: '100%', marginTop: 24, color: 'var(--danger)' }} onClick={onSignOut}>Se déconnecter</button>
       </div>
+
+      {confirmingDemo && (
+        <ConfirmDialog danger title="Remplacer tous vos patients ?" confirmLabel="Tout remplacer" onCancel={() => setConfirmingDemo(false)} onConfirm={() => { void handleLoadDemo() }}>
+          {patientCount > 0
+            ? `${patientCount > 1 ? `Vos ${patientCount} patients actuels seront supprimés` : 'Votre patient actuel sera supprimé'} définitivement, avec les bilans, séances, documents et courriers, sur cet appareil et en ligne. `
+            : 'Vous n’avez aucun patient pour le moment. '}
+          Les 10 dossiers fictifs prendront la place.
+        </ConfirmDialog>
+      )}
 
       {confirmingLost && repairResult && (
         <ConfirmDialog danger title={`Retirer ${plural(repairResult.lost.length, 'document')} ?`} confirmLabel="Retirer" onCancel={() => setConfirmingLost(false)}

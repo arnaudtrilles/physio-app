@@ -59,6 +59,8 @@ function compare(key: string, initial: unknown, current: unknown, label?: string
   return { label: label ?? known, initial: show(a), current: show(b), trend }
 }
 
+export const compareMeasure = (key: string, initial: unknown, current: unknown): MeasureTrend | null => compare(key, initial, current)
+
 /** @param baseline données du bilan initial, si on les a sous la main. */
 export function measureTrends(data: Obj | undefined, baseline?: Obj): MeasureTrend[] {
   if (!data) return []

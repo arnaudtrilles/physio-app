@@ -1702,12 +1702,12 @@ function App() {
   }
 
   /** Suppression définitive : l'appareil tout de suite, le cloud dès qu'il répond. */
-  const erasePatient = (patKey: string) => {
+  const removePatient = (patKey: string): boolean => {
     const files = patientFiles({ db, dbPatientDocs, dbPrescriptions }, patKey)
     // Sans synchro active, le cloud ne le saurait pas et le dossier reviendrait.
     if (!erasePatientFromCloud(patKey, files) && user) {
       showToast('La synchronisation démarre. Réessayez dans un instant.', 'error')
-      return
+      return false
     }
     setDb(prev => withoutPatient('db', prev, patKey))
     setDbIntermediaires(prev => withoutPatient('dbIntermediaires', prev, patKey))
@@ -1721,9 +1721,37 @@ function App() {
     setDbAICallAudit(prev => withoutPatient('dbAICallAudit', prev, patKey))
     setDbPatientSexe(prev => Object.fromEntries(Object.entries(prev).filter(([k]) => k !== patKey)))
     deletePatientRecoveries(patKey).catch(err => console.warn('[vocal] suppression impossible', (err as Error).name))
+    return true
+  }
+
+  const erasePatient = (patKey: string) => {
+    if (!removePatient(patKey)) return
     if (pk(formData.nom || 'Anonyme', formData.prenom) === patKey) resetForm()
     setSelectedPatient(null)
     showToast('Patient supprimé', 'success')
+  }
+
+  // Archivés et fiches orphelines compris.
+  const allPatientKeys = [...new Set([
+    ...db.map(r => pk(r.nom || 'Anonyme', r.prenom || '')),
+    ...[dbIntermediaires, dbNotes, dbObjectifs, dbPatientDocs, dbPrescriptions, dbLetters, dbClosedTreatments].flatMap(rows => rows.map(r => r.patientKey)),
+  ])]
+
+  /** Comptes développeurs : remplace tous les patients par les dossiers de démonstration. */
+  const loadDemoPatients = async () => {
+    // Préparés avant toute suppression : un échec ne laisse pas un compte vide.
+    const [{ demoPatients }, { dessinerSilhouette }] = await Promise.all([import('./demo'), import('./demo/dessin')])
+    const demo = demoPatients(new Date(), dessinerSilhouette)
+    if (!allPatientKeys.every(removePatient)) return
+    setDb(prev => [...prev, ...demo.db])
+    setDbIntermediaires(prev => [...prev, ...demo.dbIntermediaires])
+    setDbNotes(prev => [...prev, ...demo.dbNotes])
+    setDbObjectifs(prev => [...prev, ...demo.dbObjectifs])
+    setDbPrescriptions(prev => [...prev, ...demo.dbPrescriptions])
+    setDbPatientSexe(prev => ({ ...prev, ...demo.dbPatientSexe }))
+    resetForm()
+    openPatientList()
+    showToast(`${demo.db.length} patients de démonstration chargés`, 'success')
   }
 
   // Patients archivés : données conservées, masquées dans l'UI
@@ -2096,6 +2124,8 @@ function App() {
           appLockEnabled={appLockEnabled}
           onEnableAppLock={handleEnableAppLock}
           onDisableAppLock={handleDisableAppLock}
+          patientCount={allPatientKeys.length}
+          onLoadDemo={isDeveloper(authEmail) || import.meta.env.DEV ? loadDemoPatients : undefined}
         />
       )}
 
