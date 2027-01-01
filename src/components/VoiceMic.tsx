@@ -70,12 +70,20 @@ function ProcessingOverlay() {
       background: 'var(--secondary)', borderRadius: 'inherit',
       border: '1.5px solid var(--border-color)',
     }}>
-      <span className="ai-inline" role="status" style={{ fontSize: '0.925rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-        <KnodeRings size={24} />Écrit ce que vous avez dit
+      <span className="ai-inline" role="status" style={{ fontSize: '1rem' }}>
+        <KnodeRings size={24} /><span className="ai-inline-step">Écrit ce que vous avez dit</span>
       </span>
     </div>
   )
 }
+
+/** Sous le champ tant que la dictée brute n'est pas encore mise au propre. */
+function PolishingNote() {
+  return <div className="ai-inline dictation-note" role="status"><KnodeRings size={18} /><span className="ai-inline-step">Met au propre</span></div>
+}
+/** Texte estompé pendant la mise au propre, puis rendu à sa couleur : le changement se voit. */
+const fieldText = (style: React.CSSProperties | undefined, polishing: boolean): React.CSSProperties =>
+  ({ ...style, transition: 'color 0.5s ease', ...(polishing && { color: 'var(--text-faint)' }) })
 
 function ErrorOverlay({ message, onDismiss }: { message: string; onDismiss: () => void }) {
   return (
@@ -323,7 +331,7 @@ export function useVoiceRecorder(onResult: (text: string) => void, fieldHint: st
   return { state, bars, errorMsg, start, stop, dismissError, polishing: polishing > 0 }
 }
 
-function MicButton({ onClick, style, polishing }: { onClick: () => void; style?: React.CSSProperties; polishing?: boolean }) {
+function MicButton({ onClick, style }: { onClick: () => void; style?: React.CSSProperties }) {
   return (
     <button
       type="button"
@@ -334,14 +342,14 @@ function MicButton({ onClick, style, polishing }: { onClick: () => void; style?:
         borderRadius: 6, background: 'transparent', cursor: 'pointer',
         color: 'var(--text-muted)', flexShrink: 0, ...style,
       }}
-      title={polishing ? 'Mise au propre de la dictée' : 'Dicter'}
+      title="Dicter"
     >
-      {polishing ? <span className="ai-inline"><KnodeRings size={22} /></span> : <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <rect x="9" y="1" width="6" height="12" rx="3" />
         <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
         <line x1="12" y1="19" x2="12" y2="23" />
         <line x1="8" y1="23" x2="16" y2="23" />
-      </svg>}
+      </svg>
     </button>
   )
 }
@@ -426,6 +434,7 @@ export function DictableInput({ inputStyle: is, value, onChange, placeholder, ..
   delete textareaCompatRest.type
 
   return (
+    <>
     <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
       <textarea
         {...textareaCompatRest}
@@ -434,10 +443,12 @@ export function DictableInput({ inputStyle: is, value, onChange, placeholder, ..
         onChange={e => onChange({ target: { value: e.target.value } } as React.ChangeEvent<HTMLInputElement>)}
         placeholder={placeholder}
         rows={1}
-        style={{ ...is, paddingRight: 36, resize: 'none', overflow: 'hidden', boxSizing: 'border-box' }}
+        style={{ ...fieldText(is, polishing), paddingRight: 36, resize: 'none', overflow: 'hidden', boxSizing: 'border-box' }}
       />
-      <MicButton onClick={start} polishing={polishing} style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)' }} />
+      <MicButton onClick={start} style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)' }} />
     </div>
+    {polishing && <PolishingNote />}
+    </>
   )
 }
 
@@ -494,8 +505,9 @@ export function DictableTextarea({ textareaStyle: ts, value, onChange, placehold
   const micTop = minHeight !== undefined && minHeight < 40 ? Math.max(0, Math.round((minHeight - 28) / 2)) : 7
   return (
     <div style={{ position: 'relative' }}>
-      <textarea {...rest} ref={taRef} value={value} onChange={onChange} placeholder={placeholder} style={{ ...ts, paddingRight: 36, resize: 'none', overflow: 'hidden', boxSizing: 'border-box' }} />
-      <MicButton onClick={start} polishing={polishing} style={{ position: 'absolute', right: 6, top: micTop }} />
+      <textarea {...rest} ref={taRef} value={value} onChange={onChange} placeholder={placeholder} style={{ ...fieldText(ts, polishing), paddingRight: 36, resize: 'none', overflow: 'hidden', boxSizing: 'border-box' }} />
+      <MicButton onClick={start} style={{ position: 'absolute', right: 6, top: micTop }} />
+      {polishing && <PolishingNote />}
     </div>
   )
 }
