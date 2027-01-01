@@ -8,6 +8,8 @@
 import { readableDate } from '../utils/bilanContent'
 import { anonymizePatientData, patientLines, sexeOf, type BilanContext } from '../utils/clinicalPrompt'
 import { insertTrendTable, measureTrends, measureLabel, trendLine, type MeasureTrend } from '../utils/measureTrends'
+import type { Raisonnement } from '../types'
+import { insertRaisonnement } from '../utils/raisonnement'
 import { bilanText, splitDictation } from '../utils/patientDossier'
 import {
   professionWords, rules, ruleVocabulary, sexeLine, tag,
@@ -176,7 +178,8 @@ export function buildSortiePDFPrompt({ patient, zone, bilanData: data, initialBi
 }
 
 /** Met en page la réponse de l'IA : tableau des mesures puis numérotation. */
-export const finishDocument = (markdown: string, trends: MeasureTrend[] = []): string => numberSections(insertTrendTable(unfence(markdown), trends))
+export const finishDocument = (markdown: string, trends: MeasureTrend[] = [], raisonnement?: Raisonnement): string =>
+  numberSections(insertRaisonnement(insertTrendTable(unfence(markdown), trends), raisonnement))
 
 /** À changer quand les consignes changent : les PDF gardés en mémoire sont alors régénérés. */
 export const PDF_PROMPT_VERSION = 5

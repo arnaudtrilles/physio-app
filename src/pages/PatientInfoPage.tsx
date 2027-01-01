@@ -5,28 +5,28 @@ import { useEffect } from 'react'
  *
  * Calquée sur le modèle Heidi Health (transparence radicale, ton accessible) et
  * conforme à l'article 13 du RGPD (information du patient lors de la collecte
- * de ses données). Le praticien reste le responsable de traitement ; Canode
+ * de ses données). Le praticien reste le responsable de traitement ; Knode
  * agit en sous-traitant au sens de l'article 28 du RGPD.
  */
 export default function PatientInfoPage() {
   useEffect(() => {
-    document.title = 'Canode — Information patient'
+    document.title = 'Knode — Information patient'
   }, [])
 
   return (
     <div style={S.page}>
       <header style={S.header}>
         <div style={S.brandWrap}>
-          <span style={S.logo}>Canode</span>
+          <span style={S.logo}>Knode</span>
           <span style={S.tag}>Assistant clinique pour kinésithérapeutes</span>
         </div>
       </header>
 
       <main style={S.main}>
         <section style={S.hero}>
-          <h1 style={S.h1}>Votre kinésithérapeute utilise Canode.</h1>
+          <h1 style={S.h1}>Votre kinésithérapeute utilise Knode.</h1>
           <p style={S.lead}>
-            Canode est un assistant numérique qui aide votre kinésithérapeute à rédiger
+            Knode est un assistant numérique qui aide votre kinésithérapeute à rédiger
             ses notes cliniques pendant la consultation. Cette page vous explique exactement
             ce que cela signifie pour vous, ce qui est enregistré, ce qui ne l'est pas, et
             les droits dont vous disposez.
@@ -34,12 +34,12 @@ export default function PatientInfoPage() {
         </section>
 
         <section style={S.section}>
-          <h2 style={S.h2}>Ce que fait Canode</h2>
+          <h2 style={S.h2}>Ce que fait Knode</h2>
           <p style={S.p}>
             Pendant votre consultation, votre kinésithérapeute peut activer un mode dictée
-            ou enregistrement vocal. Canode transcrit alors la conversation en texte, puis
+            ou enregistrement vocal. Knode transcrit alors la conversation en texte, puis
             génère automatiquement un compte rendu structuré : motif de consultation, examen
-            clinique, tests réalisés, plan de traitement.
+            clinique, tests réalisés, traitement prévu par votre kinésithérapeute.
           </p>
           <p style={S.p}>
             L'objectif est simple : permettre à votre kinésithérapeute de vous regarder, de
@@ -94,7 +94,7 @@ export default function PatientInfoPage() {
             professionnel auquel il est tenu.
           </p>
           <p style={S.p}>
-            <strong>Canode</strong> agit en qualité de sous-traitant au sens de l'article 28
+            <strong>Knode</strong> agit en qualité de sous-traitant au sens de l'article 28
             du RGPD. Nous traitons vos données uniquement sur instruction de votre
             kinésithérapeute, pour les seules finalités prévues, et sans réutilisation pour
             entraîner un quelconque modèle d'intelligence artificielle.
@@ -125,7 +125,7 @@ export default function PatientInfoPage() {
         <section style={S.section}>
           <h2 style={S.h2}>Consentement</h2>
           <p style={S.p}>
-            Avant d'utiliser Canode lors de votre consultation, votre kinésithérapeute
+            Avant d'utiliser Knode lors de votre consultation, votre kinésithérapeute
             recueille votre consentement oral, après vous avoir expliqué le fonctionnement
             de l'outil. Ce consentement est tracé dans votre dossier, sans qu'aucune
             signature ne vous soit demandée.
@@ -150,7 +150,7 @@ export default function PatientInfoPage() {
         <section style={S.section}>
           <h2 style={S.h2}>Nous contacter</h2>
           <p style={S.p}>
-            Pour toute question concernant le traitement de vos données par Canode en
+            Pour toute question concernant le traitement de vos données par Knode en
             qualité de sous-traitant : <a style={S.a} href="mailto:contact@canode.app">contact@canode.app</a>.
           </p>
           <p style={S.pMuted}>
@@ -160,7 +160,7 @@ export default function PatientInfoPage() {
         </section>
 
         <footer style={S.footer}>
-          <div>Canode — Assistant clinique pour kinésithérapeutes et physiothérapeutes</div>
+          <div>Knode — Assistant clinique pour kinésithérapeutes et physiothérapeutes</div>
           <div style={S.footerSmall}>Cette page d'information est mise à jour régulièrement.</div>
         </footer>
       </main>

@@ -89,6 +89,10 @@ Preuves dans le code :
   hypothèse, risque et conseil ; `parseLecture` retire les phrases qui en
   contiendraient (listes de termes, non exhaustives). **Zone grise** : elle
   traite des données propres à un patient, à soumettre en priorité au conseil.
+- `src/utils/raisonnement.ts` — « Raisonnement clinique » : le praticien écrit
+  ses hypothèses et classe lui-même les faits. Aucune IA, aucune suggestion,
+  aucun tri : questions de méthode fixes, identiques pour tous. À faire
+  confirmer par le conseil avec le reste.
 - Moteur d'inférence clinique historique **supprimé** (archivable via tag git
   `dm-clinical-inference-archive`), composants `BilanAnalyse*` retirés du dépôt.
 

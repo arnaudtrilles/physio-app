@@ -104,6 +104,7 @@ export interface BilanRecord {
   /** Diagnostic en physiothérapie/kinésithérapie saisi par le thérapeute (champ libre, optionnel). */
   diagnosticPhysio?: string
   lecture?: Lecture
+  raisonnement?: Raisonnement
   /** Compte rendu rédactionnel auto-généré au save du bilan — reformulation des données saisies, sans inférence clinique. */
   compteRendu?: CompteRendu
   /** Erreur dernière tentative de génération du compte rendu (pour retry à la demande). */
@@ -263,6 +264,22 @@ export interface BilanIntermediaireRecord {
    *  (la synchro est un full-replace ; cf. treatmentEpisodes). La date clinique
    *  (dateBilan/dateSeance/datePrescription) reste le signal DURABLE d'épisode. */
   createdAt?: string
+}
+
+/** Raisonnement écrit par le praticien. L'IA n'y participe pas. */
+export interface Hypothese {
+  id: string
+  texte: string
+  statut: 'ouverte' | 'retenue' | 'ecartee'
+  poseeLe: string
+  decideLe?: string
+  faits: { texte: string; source: string; sens: 'pour' | 'contre' | 'verifier' }[]
+}
+export interface Raisonnement {
+  hypotheses: Hypothese[]
+  conclusion?: string
+  /** Vrai si le praticien ne veut pas le voir dans le bilan PDF. */
+  horsPdf?: boolean
 }
 
 /** Relecture du dossier par l'IA : faits rapprochés et questions, sans conclusion clinique. */

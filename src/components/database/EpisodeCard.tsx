@@ -16,6 +16,8 @@ import { TreatmentBodyChart } from '../TreatmentBodyChart'
 import { ZoneIcon } from '../shared/ZonePicker'
 import { useDatabaseContext, type TreatmentEpisode } from './DatabaseContext'
 import { LecturePanel } from './LecturePanel'
+import { RaisonnementSheet } from './RaisonnementSheet'
+import { factGroups, hasRaisonnement, STATUTS } from '../../utils/raisonnement'
 import { useDossierActions, type LectureDoc } from './useDossierActions'
 import { flagsAnsweredYes } from '../../utils/bilanContent'
 import { measureTrends } from '../../utils/measureTrends'
@@ -160,7 +162,7 @@ export function EpisodeCard({ patientKey, zone, episode, episodeCount }: Episode
             <div>
               <div className="ui-section-head"><h3>Historique</h3></div>
               <div className="timeline">
-                {shown.map(entry => <TimelineEntry key={entry.key} entry={entry} open={openTimelineKey === entry.key} onToggle={() => toggleTimeline(entry.key)} />)}
+                {shown.map(entry => <TimelineEntry key={entry.key} entry={entry} interms={interms} notes={notes} open={openTimelineKey === entry.key} onToggle={() => toggleTimeline(entry.key)} />)}
               </div>
               {entries.length > RECENT_ENTRIES && (
                 <button type="button" className="ui-link" onClick={() => setShowAll(v => !v)}>
@@ -230,7 +232,9 @@ function Tile({ icon, children, onClick, busy }: { icon: ReactNode; children: Re
   return <button type="button" className="tile" onClick={onClick} disabled={busy}>{busy ? <span className="spinner-sm" /> : icon}{children}</button>
 }
 
-function TimelineEntry({ entry, open, onToggle }: { entry: Entry; open: boolean; onToggle: () => void }) {
+interface FollowUps { interms: BilanIntermediaireRecord[]; notes: NoteSeanceRecord[] }
+
+function TimelineEntry({ entry, interms, notes, open, onToggle }: FollowUps & { entry: Entry; open: boolean; onToggle: () => void }) {
   const { tone, Icon } = ENTRY_STYLE[entry.kind]
   const incomplete = entry.kind !== 'note' && entry.record.status === 'incomplet'
   const preview = entry.kind === 'note' && !open ? entry.record.data.interventions?.join(', ') : ''
@@ -251,7 +255,7 @@ function TimelineEntry({ entry, open, onToggle }: { entry: Entry; open: boolean;
       </button>
       {open && (
         <div className="entry-panel">
-          {entry.kind === 'bilan' ? <BilanPanel record={entry.record} num={entry.num} /> : entry.kind === 'note' ? <NotePanel note={entry.record} /> : <IntermPanel rec={entry.record} />}
+          {entry.kind === 'bilan' ? <BilanPanel record={entry.record} num={entry.num} interms={interms} notes={notes} /> : entry.kind === 'note' ? <NotePanel note={entry.record} /> : <IntermPanel rec={entry.record} />}
         </div>
       )}
     </div>
@@ -288,10 +292,11 @@ function useLecture(doc: LectureDoc) {
   }
 }
 
-function BilanPanel({ record, num }: { record: BilanRecord; num: number }) {
+function BilanPanel({ record, num, interms, notes }: FollowUps & { record: BilanRecord; num: number }) {
   const { exportBilanFromRecord, exportingRecordId, setDb, setDeletingBilanId, setResumeBilan } = useDatabaseContext()
   const { editBilan, openReport, bilanExercises } = useDossierActions()
   const [title, setTitle] = useState<string | null>(null)
+  const [reasoning, setReasoning] = useState(false)
   const lecture = useLecture({ kind: 'bilan', record })
   const remove = () => setDeletingBilanId(record.id)
 
@@ -304,6 +309,7 @@ function BilanPanel({ record, num }: { record: BilanRecord; num: number }) {
     )
   }
 
+  const since = (date: string) => parseFrDate(date) >= parseFrDate(record.dateBilan)
   const saveTitle = () => {
     const customLabel = title?.trim() || undefined
     setDb(prev => prev.map(r => (r.id === record.id ? { ...r, customLabel } : r)))
@@ -311,9 +317,21 @@ function BilanPanel({ record, num }: { record: BilanRecord; num: number }) {
   }
   return (
     <>
+      {hasRaisonnement(record.raisonnement) && (
+        <div className="entry-detail">
+          {record.raisonnement.hypotheses.filter(h => h.texte.trim()).map(h => <p key={h.id}><b>{STATUTS.find(s => s.id === h.statut)!.label} :</b> {h.texte}</p>)}
+          {record.raisonnement.conclusion?.trim() && <p><b>Conclusion :</b> {record.raisonnement.conclusion}</p>}
+        </div>
+      )}
+      {reasoning && (
+        <RaisonnementSheet initial={record.raisonnement} onClose={() => setReasoning(false)}
+          groups={factGroups(record, interms.filter(r => since(r.dateBilan)), notes.filter(n => since(n.dateSeance)))}
+          onSave={raisonnement => setDb(prev => prev.map(r => (r.id === record.id ? { ...r, raisonnement } : r)))} />
+      )}
       {lecture.panel}
       <div className="tiles">
         {lecture.tile}
+        <Tile icon={<IconFlag size={21} />} onClick={() => setReasoning(true)}>Raisonnement</Tile>
         <Tile icon={<IconFileText size={21} />} onClick={() => openReport(record)}>Compte rendu</Tile>
         <Tile icon={<IconBookOpen size={21} />} onClick={() => setResumeBilan({ record, bilanNum: num })}>Résumé</Tile>
         <Tile icon={<IconDumbbell size={21} />} onClick={() => bilanExercises(record)}>Exercices</Tile>

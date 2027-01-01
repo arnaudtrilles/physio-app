@@ -64,6 +64,7 @@ import { buildPDFReportPrompt, buildSortiePDFPrompt, finishDocument, pdfBilanSys
 import { generalInfoFor, withGeneralInfo } from './utils/generalInfo'
 import { measureTrends } from './utils/measureTrends'
 import { buildPatientDossier } from './utils/patientDossier'
+import { raisonnementText } from './utils/raisonnement'
 import { isNoData, professionWords } from './utils/promptRules'
 import { buildSynthesePrompt } from './utils/sortieSynthesePrompt'
 import { pk, renamePatientInCloud } from './lib/syncEngine'
@@ -1364,6 +1365,7 @@ function App() {
 
   const handleExportPDF = async () => {
     const bilanData = getBilanData()
+    const raisonnement = db.find(r => r.id === currentBilanId)?.raisonnement
     setPdfPreviewZone(selectedBodyZone ?? '')
     setPdfPreviewTitle(`BILAN EN ${metierTitle}`)
 
@@ -1377,7 +1379,7 @@ function App() {
         notesLibres: bilanNotes || undefined,
         diagnostic: diagnosticPhysio || undefined,
       })
-      setPdfPreviewReview({ source: userPrompt, worsened: [], hasDocuments: bilanDocuments.length > 0 })
+      setPdfPreviewReview({ source: `${userPrompt}\n${raisonnementText(raisonnement)}`, worsened: [], hasDocuments: bilanDocuments.length > 0 })
       const cacheHash = hashInputs({
         flow: 'pdf_analyse',
         version: PDF_PROMPT_VERSION,
@@ -1388,6 +1390,7 @@ function App() {
         bilanData,
         notesLibres: bilanNotes || '',
         diagnostic: diagnosticPhysio || '',
+        raisonnement: raisonnementText(raisonnement),
         patient: {
           nom: formData.nom,
           prenom: formData.prenom,
@@ -1422,7 +1425,7 @@ function App() {
           category: 'pdf_analyse',
           onAudit: recordAIAudit,
         })
-        const document = finishDocument(report)
+        const document = finishDocument(report, [], raisonnement)
         setCachedAnalysePDF(cacheHash, document)
         setPdfPreviewMarkdown(document)
         setPdfPreviewSource('analyse-ia')
@@ -1441,7 +1444,7 @@ function App() {
         const out = await generatePDF(formDataAsPatientInfo(formData), formDataAsPatientInfo(formData), silhouetteData,
           bilanData ? { sectionTitle: selectedBodyZone ?? '', data: bilanData } : null,
           entries.length > 0 ? { generalScore: patientGeneralScore(patKey), bilans: entries } : null,
-          bilanNotes || undefined)
+          [bilanNotes, raisonnementText(raisonnement)].filter(Boolean).join('\n\n') || undefined)
         attachPdfToPatient(out.blob, out.fileName, patKey, 'bilan')
       } finally {
         setExportingPDF(false)
@@ -1455,7 +1458,7 @@ function App() {
     const out = await generatePDF(formDataAsPatientInfo(formData), formDataAsPatientInfo(formData), silhouetteData,
       bilanData ? { sectionTitle: selectedBodyZone ?? '', data: bilanData } : null,
       entries.length > 0 ? { generalScore: patientGeneralScore(patKey), bilans: entries } : null,
-      bilanNotes || undefined)
+      [bilanNotes, raisonnementText(raisonnement)].filter(Boolean).join('\n\n') || undefined)
     attachPdfToPatient(out.blob, out.fileName, patKey, 'bilan')
   }
 
@@ -1513,7 +1516,7 @@ function App() {
             diagnostic: record.diagnosticPhysio || undefined,
           })
       setPdfPreviewReview({
-        source: userPrompt,
+        source: `${userPrompt}\n${raisonnementText(record.raisonnement)}`,
         worsened: trends.filter(t => t.trend === 'degradation').map(t => t.label),
         hasDocuments: !!record.documents?.length,
         bilanDate: record.dateBilan,
@@ -1529,6 +1532,7 @@ function App() {
         bilanData: record.bilanData,
         notesLibres: record.notes || '',
         diagnostic: record.diagnosticPhysio || '',
+        raisonnement: raisonnementText(record.raisonnement),
         initialBilanRef: initialBilanRef ?? null,
         trends,
         patient: {
@@ -1565,7 +1569,7 @@ function App() {
           category: 'pdf_bilan',
           onAudit: recordAIAudit,
         })
-        const document = finishDocument(report, trends)
+        const document = finishDocument(report, trends, record.raisonnement)
         setCachedBilanPDF(cacheHash, document)
         setPdfPreviewMarkdown(document)
         setPdfPreviewSource('bilan')
@@ -1583,7 +1587,7 @@ function App() {
         const out = await generatePDF(pi, pi, record.silhouetteData ?? {},
           record.bilanData ? { sectionTitle: record.zone ?? '', data: record.bilanData } : null,
           entries.length > 0 ? { generalScore: patientGeneralScore(patKey), bilans: entries } : null,
-          record.notes || undefined)
+          [record.notes, raisonnementText(record.raisonnement)].filter(Boolean).join('\n\n') || undefined)
         attachPdfToPatient(out.blob, out.fileName, patKey, 'bilan')
       } finally {
         setExportingRecordId(null)
@@ -1596,7 +1600,7 @@ function App() {
       const out = await generatePDF(pi, pi, record.silhouetteData ?? {},
         record.bilanData ? { sectionTitle: record.zone ?? '', data: record.bilanData } : null,
         entries.length > 0 ? { generalScore: patientGeneralScore(patKey), bilans: entries } : null,
-        record.notes || undefined)
+        [record.notes, raisonnementText(record.raisonnement)].filter(Boolean).join('\n\n') || undefined)
       attachPdfToPatient(out.blob, out.fileName, patKey, 'bilan')
     }
   }

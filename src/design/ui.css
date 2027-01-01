@@ -300,6 +300,15 @@ button.ui-row:active { background: var(--surface-muted); }
 .lecture-old { color: var(--warning); font-weight: 600; }
 .entry-detail .lecture-note { margin-top: 14px; font-size: 0.8rem; color: var(--text-muted); }
 
+.facts { list-style: none; padding: 0 !important; }
+.facts li { padding: 10px 0; }
+.facts li + li { border-top: 1px solid var(--border-soft); }
+.facts p { padding: 0 0 8px; line-height: 1.45; color: var(--text-main); overflow-wrap: anywhere; }
+.hypothesis { display: block; width: 100%; padding: 14px 16px; border: 1px solid var(--border-color); border-radius: 16px; background: var(--surface); color: var(--text-main); text-align: left; line-height: 1.4; }
+.hypothesis small { display: block; margin-top: 4px; font-size: 0.85rem; color: var(--text-muted); }
+.check-line { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--text-main); }
+.check-line input { width: 20px; height: 20px; accent-color: var(--primary); }
+
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; }
 .tile {
   min-height: 72px;

@@ -265,6 +265,7 @@ export async function downloadAll(userId: string): Promise<CloudSnapshot> {
       compteRendu: meta.compteRendu as BilanRecord['compteRendu'],
       archivedAt: meta.archivedAt as string | undefined,
       lecture: meta.lecture as BilanRecord['lecture'],
+      raisonnement: meta.raisonnement as BilanRecord['raisonnement'],
     }
   })
 

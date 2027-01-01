@@ -6,7 +6,7 @@ import { ScreenHeader } from '../../design/ui'
  * Étape de consentement verbal — remplace l'ancienne signature PDF.
  *
  * Modèle aligné sur Heidi Health / Nabla / Abridge :
- * le praticien reste responsable de traitement (RGPD art. 4.7), Canode est
+ * le praticien reste responsable de traitement (RGPD art. 4.7), Knode est
  * sous-traitant (art. 28). Le consentement patient est recueilli oralement
  * par le praticien à partir d'un script standardisé, puis confirmé via un
  * toggle dans l'app. Un marqueur horodaté est persisté en preuve.

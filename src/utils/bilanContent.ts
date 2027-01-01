@@ -1,3 +1,4 @@
+import { raisonnementText } from './raisonnement'
 import type { BilanRecord, BilanIntermediaireRecord } from '../types'
 import { BILAN_LABELS, BILAN_VALUES } from './bilanLabels'
 import { measureTrends, trendLine } from './measureTrends'
@@ -207,6 +208,7 @@ export function archiveInitial(b: BilanRecord): ArchivedBilan {
       ...(silhouette.length ? [{ title: 'Zones douloureuses', fields: silhouette }] : []),
       ...contentSections(b.bilanData),
       ...single('Diagnostic physiothérapeutique', b.diagnosticPhysio),
+      ...single('Raisonnement clinique', raisonnementText(b.raisonnement && { ...b.raisonnement, horsPdf: false })),
       ...single('Notes', b.notes),
       ...contentSections(b.compteRendu?.data as unknown as Obj | undefined)
         .map(s => ({ ...s, title: `Compte rendu - ${s.title}` })),

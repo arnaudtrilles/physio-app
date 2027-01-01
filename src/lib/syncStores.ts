@@ -118,7 +118,7 @@ const bilans: SyncStore<BilanRecord> = {
     bilan_type: b.bilanType || null,
     bilan_data: withMeta(
       b.sexe ? { ...(b.bilanData ?? {}), _patientSexe: b.sexe } : b.bilanData,
-      { createdAt: b.createdAt, diagnosticPhysio: b.diagnosticPhysio, compteRendu: b.compteRendu, archivedAt: b.archivedAt, lecture: b.lecture },
+      { createdAt: b.createdAt, diagnosticPhysio: b.diagnosticPhysio, compteRendu: b.compteRendu, archivedAt: b.archivedAt, lecture: b.lecture, raisonnement: b.raisonnement },
     ),
     notes: b.notes || null, silhouette_data: b.silhouetteData || null,
     documents: (b.documents ?? []).map(doc => ({
