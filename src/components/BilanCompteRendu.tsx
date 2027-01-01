@@ -1,5 +1,5 @@
 import { ScreenHeader } from '../design/ui'
-import { IconClose } from '../design/icons'
+import { IconClose, IconDumbbell, IconEdit, IconFileText } from '../design/icons'
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import type { CompteRendu, CompteRenduData } from '../types'
 import { computeAge } from '../utils/age'
@@ -49,7 +49,7 @@ interface BilanCompteRenduProps {
  * les détails techniques.
  */
 export function BilanCompteRendu({
-  patient, zone, bilanType, profession = 'Kinésithérapeute',
+  patient, zone, bilanType, 
   compteRendu, compteRenduError, generating = false,
   apiKey, dateBilan,
   onBack, onClose, onExport, exporting = false, onGoToProfile,
@@ -81,7 +81,7 @@ export function BilanCompteRendu({
     age !== null ? `${age} ans` : null,
     sexeSymbol,
     zone || bilanType || null,
-    dateBilan ? formatDateShort(dateBilan) : null,
+    dateBilan || null,
   ].filter(Boolean) as string[]
 
   const handleCopy = async () => {
@@ -104,13 +104,6 @@ export function BilanCompteRendu({
         </>} />
 
       <div className="scroll-area" style={{ paddingBottom: '5.5rem' }}>
-
-        {/* Hero — bandeau introductif style Niveau 1 */}
-        <div className="ai-hero">
-          <div className="ai-hero-text">
-            <p>Vos données saisies, remises en forme. Le diagnostic et les décisions vous reviennent.</p>
-          </div>
-        </div>
 
         {/* Pas d'API key */}
         {!apiKey && (
@@ -192,53 +185,17 @@ export function BilanCompteRendu({
         {hasContent && (
           <div className="ai-footer" style={{ marginTop: 14 }}>
             <div className="ai-dot" />
-            <p>Reformulation et structuration des données saisies. Aucune inférence clinique IA — le diagnostic et les décisions thérapeutiques restent du ressort du {profession === 'Physiothérapeute' ? 'physiothérapeute' : 'kinésithérapeute'}.</p>
+            <p>Vos données saisies, remises en forme. Le diagnostic et les décisions vous reviennent.</p>
           </div>
         )}
 
         {/* CTAs */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
-          <button
-            className="btn-primary-luxe"
-            style={{ marginBottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: exporting ? 0.7 : 1, cursor: exporting ? 'wait' : 'pointer' }}
-            onClick={onExport}
-            disabled={exporting}
-          >
-            {exporting ? <div className="spinner" /> : (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                <polyline points="14 2 14 8 20 8"/>
-                <line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
-              </svg>
-            )}
-            {exporting ? 'Génération du document…' : 'Exporter le compte rendu'}
-          </button>
-          {onFicheExercice && (
-            <button
-              onClick={onFicheExercice}
-              style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-lg)', background: 'var(--success-soft)', border: '1.5px solid var(--success-border)', color: 'var(--success)', fontSize: '1rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
-              </svg>
-              Fiche d'exercices
-            </button>
-          )}
-          {/* Régénération d'un CR DÉJÀ rempli : le squelette ne s'affiche pas
-              (hasContent reste vrai), donc sans ce retour visuel le bouton
-              disparaîtrait sans rien montrer. On affiche un bouton « en cours ». */}
-          {hasContent && onRegenerate && generating && (
-            <button
-              disabled
-              style={{ width: '100%', padding: '0.65rem', borderRadius: 'var(--radius-lg)', border: '1.5px solid var(--border-color)', background: 'var(--surface)', color: 'var(--text-muted)', fontSize: '0.975rem', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: 0.8, cursor: 'wait' }}
-            >
-              <div className="spinner" />
-              Régénération en cours…
-            </button>
-          )}
-          {hasContent && onRegenerate && !generating && (
-            <RegenerateControl onRegenerate={onRegenerate} />
-          )}
+        <div className="doc-actions">
+          <button type="button" className="ui-btn primary" onClick={onExport} disabled={exporting}><IconFileText size={18} />{exporting ? 'Rédaction du document…' : 'Créer le PDF'}</button>
+          {onFicheExercice && <button type="button" className="ui-btn" onClick={onFicheExercice}><IconDumbbell size={18} />Exercices à la maison</button>}
+          {hasContent && onRegenerate && (generating
+            ? <button type="button" className="ui-btn" disabled>Rédaction en cours…</button>
+            : <RegenerateControl onRegenerate={onRegenerate} />)}
         </div>
       </div>
     </div>
@@ -267,13 +224,7 @@ function RegenerateControl({ onRegenerate }: { onRegenerate: (instructions?: str
 
   if (!open) {
     return (
-      <button
-        onClick={() => setOpen(true)}
-        style={{ width: '100%', padding: '0.65rem', borderRadius: 'var(--radius-lg)', border: '1.5px solid var(--border-color)', background: 'var(--surface)', color: 'var(--text-muted)', fontSize: '0.975rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
-      >
-        <RefreshIcon size={15} color="var(--text-muted)" />
-        Regénérer
-      </button>
+      <button type="button" className="ui-btn" onClick={() => setOpen(true)}><IconEdit size={18} />Demander une correction</button>
     )
   }
 
@@ -1081,12 +1032,6 @@ function parseEvnValue(raw: string): { score: string; context: string | null } {
     return { score, context: rest || null }
   }
   return { score: raw.trim(), context: null }
-}
-
-function formatDateShort(iso: string): string {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return iso
-  return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
 }
 
 /**

@@ -11,7 +11,10 @@ const FOLLOW_UPS = [{
     troncCommun: { evn: { pireActuel: '0', pireInitial: '4', moyActuel: '1', moyInitial: '4' } },
   },
 }]
-const REPLY = `### Patient et motif
+const REPLY = `### En bref
+Patiente de 85 ans suivie pour l'équilibre. La douleur a diminué, mais le TUG s'est allongé.
+
+### Patient et motif
 Patiente de 85 ans suivie pour l'équilibre et la marche.
 
 ### Évolution depuis le bilan initial
@@ -43,8 +46,14 @@ test('bilan intermédiaire PDF : mesures comparées par l’app, chiffre inconnu
   expect(sent).toContain('TUG : 17 s au départ, 21,6 s maintenant, dégradation')
   expect(sent).not.toContain('FICTIF')
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true })
+  await page.getByRole('button', { name: 'Modifier', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Synthèse' }).fill('Progrès sur la douleur, recul du TUG.')
+  await page.getByRole('button', { name: 'Retirer la rubrique Patient et motif' }).click()
+  await page.getByRole('button', { name: 'Terminé' }).click()
+  await expect(page.getByText('Chiffre absent')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: '1. Évolution depuis le bilan initial' })).toBeVisible()
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Exporter en PDF' }).click()
+  await page.getByRole('button', { name: 'Télécharger le PDF' }).click()
   const file = await download
   if (process.env.PDF_OUT) await file.saveAs(process.env.PDF_OUT)
 })

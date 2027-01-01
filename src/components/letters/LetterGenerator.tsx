@@ -1,13 +1,16 @@
 import { ScreenHeader } from '../../design/ui'
 import { IconLock } from '../../design/icons'
 import { useMemo, useState } from 'react'
+import { PdfButtons } from '../PdfButtons'
+import { ReviewNote, type DocumentReview } from '../ReviewNote'
+import { buildLetter } from '../../lib/pdf/letter'
+import { computeAge } from '../../utils/age'
 import type { LetterType, LetterFormData, LetterRecord, ProfileData, BilanRecord, BilanIntermediaireRecord, NoteSeanceRecord, LetterAuditEntry } from '../../types'
-import { LETTER_TYPES, buildLetterPrompt, letterTitleFor, getLetterTypeMeta, buildPatientPrefill, tidyLetter } from '../../utils/letterPrompts'
+import { LETTER_TYPES, buildLetterPrompt, letterTitleFor, getLetterTypeMeta, buildPatientPrefill, tidyLetter, letterObject, letterRecipient, comparedMeasures, trendsSentence } from '../../utils/letterPrompts'
 import { buildZonePrompt, type ConfectableField } from '../../utils/letterZonePrompts'
 import { buildPatientDossier } from '../../utils/patientDossier'
 import { isNoData } from '../../utils/promptRules'
 import { callClaude, ClaudeAuthError } from '../../utils/claudeClient'
-import { generateLetterPDF } from '../../utils/pdfGenerator'
 import { CLAUDE_MODELS } from '../../utils/claudeModels'
 import { maskKnownNames, pseudonymizeForm, rehydrateText } from '../../utils/pseudonymize'
 import { scanFormForPII, type PIIMatch } from '../../utils/piiScanner'
@@ -93,7 +96,9 @@ export function LetterGenerator(props: LetterGeneratorProps) {
           })
         const resultatsParts: string[] = []
         if (sd.resultatsObtenus) resultatsParts.push(String(sd.resultatsObtenus))
-        if (objectifsLines.length > 0) resultatsParts.push(`Objectifs SMART :\n${objectifsLines.join('\n')}`)
+        const measures = trendsSentence(comparedMeasures(bilans, intermediaires))
+        if (measures) resultatsParts.push(measures)
+        if (objectifsLines.length > 0) resultatsParts.push(`Objectifs :\n${objectifsLines.join('\n')}`)
         if (resultatsParts.length > 0) base.resultats = resultatsParts.join('\n\n')
 
         // Recommandations : auto-exercices + précautions
@@ -314,153 +319,10 @@ export function LetterGenerator(props: LetterGeneratorProps) {
     if (!createdAt) setCreatedAt(record.createdAt)
   }
 
-  const buildPraticienData = () => ({
-    nom: profile.nom,
-    prenom: profile.prenom,
-    profession: profile.profession,
-    specialisationsLibelle: profile.specialisationsLibelle,
-    rcc: profile.rcc,
-    adresse: profile.adresse,
-    adresseComplement: profile.adresseComplement,
-    codePostal: profile.codePostal,
-    ville: profile.ville,
-    telephone: profile.telephone,
-    email: profile.email,
-    signatureImage: profile.signatureImage ?? null,
-  })
-
-  const handleDownloadPDF = () => {
-    if (!meta) return
-    handleSaveFinal()
-    try {
-      generateLetterPDF({
-        praticien: buildPraticienData(),
-        patientNom: form.nomPatient,
-        patientPrenom: form.prenomPatient,
-        titreCourrier: meta.label,
-        corps: generatedText,
-      })
-    } catch (e) {
-      showToast(`Erreur PDF : ${(e as Error).message}`, 'error')
-    }
-  }
-
-  const handlePrint = () => {
-    if (!meta) return
-    handleSaveFinal()
-    let blob: Blob | undefined
-    try {
-      blob = generateLetterPDF({
-        praticien: buildPraticienData(),
-        patientNom: form.nomPatient,
-        patientPrenom: form.prenomPatient,
-        titreCourrier: meta.label,
-        corps: generatedText,
-        download: false,
-      }) as Blob | undefined
-    } catch (e) {
-      showToast(`Erreur PDF : ${(e as Error).message}`, 'error')
-      return
-    }
-    if (!blob) {
-      showToast("Erreur : PDF non généré.", 'error')
-      return
-    }
-    const url = URL.createObjectURL(blob)
-    const w = window.open(url)
-    if (!w) {
-      URL.revokeObjectURL(url)
-      showToast("Pop-up bloqué. Autorisez-le pour imprimer.", 'error')
-      return
-    }
-    // Cleanup : libère l'object URL après ouverture (le navigateur garde le contenu)
-    const onLoad = () => {
-      try { w.print() } catch { /* ignore */ }
-      // Révoque l'URL après quelques secondes (laisse le temps au print dialog)
-      setTimeout(() => URL.revokeObjectURL(url), 60_000)
-    }
-    w.addEventListener('load', onLoad, { once: true })
-  }
-
-  const handleEmail = () => {
-    if (!meta) return
-    handleSaveFinal()
-    try {
-      generateLetterPDF({
-        praticien: buildPraticienData(),
-        patientNom: form.nomPatient,
-        patientPrenom: form.prenomPatient,
-        titreCourrier: meta.label,
-        corps: generatedText,
-        download: true,
-      })
-    } catch (e) {
-      showToast(`Erreur PDF : ${(e as Error).message}`, 'error')
-      return
-    }
-    // Mailto avec objet pré-rempli
-    const subject = encodeURIComponent(`${meta.label} — ${form.prenomPatient} ${form.nomPatient}`)
-    const body = encodeURIComponent(
-      `Bonjour,\n\nVeuillez trouver ci-joint le courrier concernant votre patient ${form.prenomPatient} ${form.nomPatient}.\n\nCordialement,\n${profile.prenom ?? ''} ${profile.nom ?? ''}`
-    )
-    window.location.href = `mailto:?subject=${subject}&body=${body}`
-    showToast('PDF téléchargé. Joignez-le à votre mail.', 'info')
-  }
-
-  const handleWhatsApp = async () => {
-    if (!meta) return
-    handleSaveFinal()
-    let blob: Blob | undefined
-    try {
-      blob = generateLetterPDF({
-        praticien: buildPraticienData(),
-        patientNom: form.nomPatient,
-        patientPrenom: form.prenomPatient,
-        titreCourrier: meta.label,
-        corps: generatedText,
-        download: false,
-      }) as Blob | undefined
-    } catch (e) {
-      showToast(`Erreur PDF : ${(e as Error).message}`, 'error')
-      return
-    }
-    if (!blob) {
-      showToast("Erreur : PDF non généré.", 'error')
-      return
-    }
-    // Si l'API Web Share est disponible et supporte les fichiers
-    const file = new File([blob], `Courrier_${meta.label}.pdf`, { type: 'application/pdf' })
-    const nav = navigator as Navigator & {
-      canShare?: (d: { files?: File[] }) => boolean
-      share?: (d: { files?: File[]; title?: string; text?: string }) => Promise<void>
-    }
-    if (nav.canShare && nav.canShare({ files: [file] }) && nav.share) {
-      try {
-        await nav.share({ files: [file], title: meta.label, text: meta.label })
-        return
-      } catch {
-        // Utilisateur a annulé ou erreur — fallback ci-dessous
-      }
-    }
-    // Fallback : télécharge le PDF + ouvre WhatsApp Web sans fichier
-    try {
-      generateLetterPDF({
-        praticien: buildPraticienData(),
-        patientNom: form.nomPatient,
-        patientPrenom: form.prenomPatient,
-        titreCourrier: meta.label,
-        corps: generatedText,
-      })
-    } catch (e) {
-      showToast(`Erreur PDF : ${(e as Error).message}`, 'error')
-      return
-    }
-    // Pas d'identité patient dans l'URL wa.me (transite par les serveurs Meta) —
-    // le PDF, joint manuellement, porte déjà les informations nominatives.
-    const text = encodeURIComponent(meta.label)
-    window.open(`https://wa.me/?text=${text}`, '_blank')
-    showToast('PDF téléchargé. Attachez-le dans WhatsApp.', 'info')
-  }
+  const review = useMemo((): DocumentReview => ({
+    source: [...Object.values(form), String((form.dateNaissancePatient && computeAge(form.dateNaissancePatient)) ?? '')].join('\n'),
+    worsened: [], hasDocuments: false,
+  }), [form])
 
   // ── Rendu ──────────────────────────────────────────────────────────────
 
@@ -564,55 +426,24 @@ export function LetterGenerator(props: LetterGeneratorProps) {
                 {genError}
               </div>
             )}
-            <p style={{ fontSize: '0.925rem', color: 'var(--text-muted)', marginBottom: 6 }}>
-              Vous pouvez modifier manuellement le texte avant d'exporter le PDF.
-            </p>
-            <textarea
-              value={generatedText}
-              onChange={e => setGeneratedText(e.target.value)}
-              style={{
-                width: '100%',
-                minHeight: 420,
-                padding: '1rem 1.1rem',
-                borderRadius: 'var(--radius-lg)',
-                border: '1px solid var(--border-color)',
-                background: 'var(--surface)',
-                fontSize: '1rem',
-                fontFamily: 'Georgia, "Times New Roman", serif',
-                lineHeight: 1.6,
-                color: 'var(--text-main)',
-                boxSizing: 'border-box',
-                resize: 'vertical',
-              }}
-            />
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 14 }}>
-              <button
-                onClick={handleDownloadPDF}
-                style={{ padding: '0.85rem', borderRadius: 'var(--radius-lg)', background: 'var(--primary)', color: 'white', border: 'none', fontWeight: 700, fontSize: '1rem', cursor: 'pointer' }}>
-                📄 Télécharger PDF
-              </button>
-              <button
-                onClick={handlePrint}
-                style={{ padding: '0.85rem', borderRadius: 'var(--radius-lg)', background: 'var(--secondary)', color: 'var(--text-main)', border: '1px solid var(--border-color)', fontWeight: 700, fontSize: '1rem', cursor: 'pointer' }}>
-                🖨 Imprimer
-              </button>
-              <button
-                onClick={handleEmail}
-                style={{ padding: '0.85rem', borderRadius: 'var(--radius-lg)', background: 'var(--secondary)', color: 'var(--text-main)', border: '1px solid var(--border-color)', fontWeight: 700, fontSize: '1rem', cursor: 'pointer' }}>
-                ✉ Email
-              </button>
-              <button
-                onClick={handleWhatsApp}
-                style={{ padding: '0.85rem', borderRadius: 'var(--radius-lg)', background: '#25d366', color: 'white', border: 'none', fontWeight: 700, fontSize: '1rem', cursor: 'pointer' }}>
-                💬 WhatsApp
-              </button>
+            <ReviewNote review={review} markdown={generatedText} />
+            <div className="doc-editor">
+              <section>
+                <h2>Objet : {type && letterObject(type, form)}</h2>
+                <textarea aria-label="Texte du courrier" value={generatedText} rows={18} onChange={e => setGeneratedText(e.target.value)} />
+              </section>
             </div>
-            <button
-              onClick={() => { handleGenerate() }}
-              disabled={generating}
-              style={{ width: '100%', marginTop: 8, padding: '0.75rem', borderRadius: 'var(--radius-lg)', background: 'transparent', color: 'var(--primary)', border: '1.5px dashed var(--primary)', fontWeight: 600, fontSize: '0.975rem', cursor: generating ? 'wait' : 'pointer' }}>
-              {generating ? 'Confection…' : '↻ Re-confectionner le courrier'}
-            </button>
+            <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>Touchez le texte pour le corriger. L’en-tête, le destinataire et votre signature s’ajoutent au PDF.</p>
+            <div className="doc-actions">
+              <PdfButtons
+                build={() => buildLetter({
+                  praticien: profile, patientNom: form.nomPatient, patientPrenom: form.prenomPatient, civilite: form.civilitePatient,
+                  dateNaissance: form.dateNaissancePatient, destinataire: letterRecipient(form), titreCourrier: letterObject(type!, form), corps: generatedText,
+                })}
+                onDone={handleSaveFinal}
+              />
+              <button type="button" className="ui-btn" onClick={handleGenerate} disabled={generating}>{generating ? 'Rédaction…' : 'Rédiger à nouveau'}</button>
+            </div>
           </div>
         )}
 
@@ -624,42 +455,9 @@ export function LetterGenerator(props: LetterGeneratorProps) {
           {genError && (
             <div style={{ fontSize: '0.925rem', color: 'var(--danger)', marginBottom: 8 }}>{genError}</div>
           )}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.6fr', gap: 8 }}>
-            <button
-              onClick={handleSaveDraft}
-              style={{
-                padding: '0.95rem 0.5rem',
-                borderRadius: 'var(--radius-lg)',
-                background: 'var(--secondary)',
-                color: 'var(--primary)',
-                border: '1.5px solid var(--primary)',
-                fontWeight: 700,
-                fontSize: '1rem',
-                cursor: 'pointer',
-              }}>
-              Brouillon
-            </button>
-            <button
-              onClick={handleGenerate}
-              disabled={generating || missingApiKey}
-              style={{
-                padding: '0.95rem',
-                borderRadius: 'var(--radius-lg)',
-                background: generating || missingApiKey ? 'var(--secondary)' : 'var(--primary)',
-                color: generating || missingApiKey ? 'var(--text-muted)' : 'white',
-                border: 'none',
-                fontWeight: 700,
-                fontSize: '1rem',
-                cursor: generating || missingApiKey ? 'not-allowed' : 'pointer',
-                display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-              }}>
-              {generating ? (
-                <>
-                  <span style={{ width: 14, height: 14, border: '2px solid rgba(255,255,255,0.35)', borderTopColor: 'currentColor', borderRadius: '50%', animation: 'spin 0.8s linear infinite', display: 'inline-block' }} />
-                  Confection…
-                </>
-              ) : 'Confectionner le courrier'}
-            </button>
+          <div style={{ display: 'flex', gap: 10, width: '100%' }}>
+            <button type="button" className="ui-btn" onClick={handleSaveDraft}>Brouillon</button>
+            <button type="button" className="ui-btn primary grow" onClick={handleGenerate} disabled={generating || missingApiKey}>{generating ? 'Rédaction…' : 'Confectionner le courrier'}</button>
           </div>
         </div>
       )}
@@ -908,12 +706,12 @@ function LetterForm({ type, form, update, confectField, confectingField, generat
         </div>
       </div>
 
-      <label style={labelStyle}>Indication de PEC</label>
+      <label style={labelStyle}>Motif de la prise en charge</label>
       <input {...field('indication')} style={inputStyle} />
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
         <div>
-          <label style={labelStyle}>Début PEC</label>
+          <label style={labelStyle}>Début</label>
           <DateField value={form.dateDebutPec ?? ''} onValueChange={v => update('dateDebutPec', v)} />
         </div>
         <div>
@@ -934,7 +732,7 @@ function LetterForm({ type, form, update, confectField, confectingField, generat
         <>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             <div>
-              <label style={labelStyle}>Date de fin PEC</label>
+              <label style={labelStyle}>Date de fin</label>
               <DateField value={form.dateFinPec ?? ''} onValueChange={v => update('dateFinPec', v)} />
             </div>
             <div>
@@ -983,7 +781,7 @@ function LetterForm({ type, form, update, confectField, confectingField, generat
 
       {type === 'demande_avis' && (
         <>
-          {zone('Résumé de la PEC', 'resumePec')}
+          {zone('Résumé de la prise en charge', 'resumePec')}
           <DictableTextarea {...field('resumePec')} placeholder="Ce qui a été fait, résultats obtenus, limites rencontrées…" textareaStyle={textareaStyle} />
           <label style={labelStyle}>Type de professionnel suggéré</label>
           <select {...field('typePro')} style={inputStyle}>

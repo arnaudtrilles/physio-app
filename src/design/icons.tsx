@@ -60,6 +60,7 @@ export const IconZap = make(<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 1
 export const IconSettings = make(<><line x1="4" y1="8" x2="20" y2="8" /><line x1="4" y1="16" x2="20" y2="16" /><circle cx="15" cy="8" r="2.6" fill="var(--surface)" /><circle cx="9" cy="16" r="2.6" fill="var(--surface)" /></>)
 export const IconDumbbell = make(<><path d="M6.5 7v10" /><path d="M17.5 7v10" /><path d="M3.5 9.5v5" /><path d="M20.5 9.5v5" /><path d="M6.5 12h11" /></>)
 export const IconDownload = make(<><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></>)
+export const IconSend = make(<><line x1="22" y1="2" x2="11" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" /></>)
 export const IconArchive = make(<><rect x="3" y="4" width="18" height="5" rx="1.5" /><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9" /><path d="M10 13h4" /></>)
 export const IconRefresh = make(<><path d="M20 11a8 8 0 0 0-14-4.5L4 9" /><path d="M4 4v5h5" /><path d="M4 13a8 8 0 0 0 14 4.5L20 15" /><path d="M20 20v-5h-5" /></>)
 export const IconClock = make(<><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15.5 14" /></>)

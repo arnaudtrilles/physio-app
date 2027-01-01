@@ -577,3 +577,24 @@ body[data-recording] .ui-action-bar { display: none; }
 .splash > div { text-align: center; }
 .splash p { min-height: 1.5em; margin: 18px 0 0; color: var(--text-muted); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* ── Document à relire : même mise en page que le PDF ── */
+.doc-paper { background: var(--surface); border-radius: 20px; box-shadow: var(--shadow-sm); padding: 22px 20px; line-height: 1.6; color: var(--text-main); }
+.doc-paper section + section { margin-top: 22px; }
+.doc-paper h2, .doc-editor h2 { font-size: 1.05rem; font-weight: 700; color: var(--primary); margin: 0 0 6px; }
+.doc-paper p { margin: 0 0 8px; }
+.doc-paper ul { margin: 0 0 8px; padding-left: 20px; }
+.doc-paper li { margin: 3px 0; }
+.doc-paper li::marker { color: var(--primary); }
+.doc-brief { border: 1.5px solid var(--primary); border-radius: 16px; padding: 14px 16px 8px; font-size: 1.05rem; }
+.doc-brief h2 { font-size: 0.9rem; }
+.doc-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; margin: 6px 0 12px; }
+.doc-table th { text-align: left; font-size: 0.85rem; font-weight: 600; color: var(--text-muted); padding: 6px 8px 6px 0; border-bottom: 1.5px solid var(--primary); }
+.doc-table td { padding: 9px 8px 9px 0; border-bottom: 1px solid var(--border-color); vertical-align: top; line-height: 1.4; }
+.doc-table.compared td:nth-child(3) { font-weight: 700; }
+.doc-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.doc-editor section { background: var(--surface); border-radius: 18px; padding: 10px 14px 14px; margin-bottom: 12px; }
+.doc-editor header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.doc-editor h2 { margin: 0; }
+.doc-editor label { display: block; font-size: 0.9rem; font-weight: 600; color: var(--text-muted); margin-top: 8px; }
+.doc-editor textarea { field-sizing: content; width: 100%; margin-top: 4px; padding: 12px 14px; border: 1px solid var(--border-color); border-radius: 14px; background: var(--input-bg); color: var(--text-main); font: inherit; font-weight: 400; font-size: 1rem; line-height: 1.55; resize: vertical; }

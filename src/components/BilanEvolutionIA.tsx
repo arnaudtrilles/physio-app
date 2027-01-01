@@ -15,7 +15,8 @@ interface BilanEvolutionIAProps {
   onBack: () => void
   onGoToProfile: () => void
   /** Export PDF du rapport d'évolution courant. Parent reçoit l'objet EvolutionIA prêt à rendre. */
-  onExportPDF?: (evolution: EvolutionIA) => void
+  /** `source` : ce qui a été transmis à l'IA, pour vérifier les chiffres. */
+  onExportPDF?: (evolution: EvolutionIA, source: string) => void
 }
 
 function SkeletonBlock({ h, w = '100%' }: { h: number; w?: string }) {
@@ -431,14 +432,14 @@ export function BilanEvolutionIA({ apiKey, context, patientKey, profession, onAu
           )}
           {evolution && !loading && onExportPDF && (
             <button
-              onClick={() => onExportPDF(evolution)}
+              onClick={() => onExportPDF(evolution, buildEvolutionPrompt({ ...context, therapistNote: therapistNote.trim() || undefined }))}
               style={{ width: '100%', padding: '0.85rem', borderRadius: 'var(--radius-lg)', background: 'var(--primary)', border: 'none', color: 'white', fontWeight: 700, fontSize: '0.95rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
                 <polyline points="14 2 14 8 20 8"/>
                 <line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
               </svg>
-              Exporter le rapport en PDF
+              Mettre en page le rapport
             </button>
           )}
           {evolution && !loading && (

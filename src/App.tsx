@@ -39,7 +39,11 @@ import type { PatientDocumentSource } from './types'
 import type { BilanRecord, BilanIntermediaireRecord, NoteSeanceRecord, SmartObjectif, ExerciceBankEntry, ProfileData, FicheExercice, BilanDocument, PatientDocument, PatientPrescription, LetterRecord, LetterAuditEntry, AICallAuditEntry, ClosedTreatment, BilanType, PrescriptionDocument } from './types'
 import { callClaudeSecure, UnmaskedDocumentsError } from './utils/claudeSecure'
 import { parseExercicesFromMarkdown, addExercicesToBank } from './utils/parseExercices'
-import { downloadExercicesPDF } from './utils/exercicesDomicilePdf'
+import { buildExerciseSheet, fromSession } from './lib/pdf/exercises'
+import { loadDocumentFonts } from './lib/pdf/layout'
+import { evolutionMarkdown } from './lib/evolutionReport'
+import { painSeries } from './utils/painPoints'
+import type { EvolutionPoint } from './components/EvolutionChart'
 import { backupSchema } from './utils/validation'
 import { objectifsToItems } from './utils/contratObjectifs'
 const FicheExerciceIA = lazy(() => import('./components/FicheExerciceIA').then(m => ({ default: m.FicheExerciceIA })))
@@ -51,7 +55,8 @@ import { NoteSeance } from './components/NoteSeance'
 import { previousSessions } from './components/session/sessionModel'
 import type { NoteSeanceHandle, NoteSeanceData, ExerciceDomicile } from './components/NoteSeance'
 import { DictableTextarea } from './components/VoiceMic'
-import { PDFPreview, type DocumentReview } from './components/PDFPreview'
+import { PDFPreview } from './components/PDFPreview'
+import type { DocumentReview } from './components/ReviewNote'
 import { BilanArchiveCard } from './components/profile/BilanArchiveCard'
 import { BilanResumeModal } from './components/BilanResumeModal'
 import { useOnlineStatus } from './hooks/useOnlineStatus'
@@ -563,8 +568,7 @@ function App() {
   const [pdfPreviewZone, setPdfPreviewZone] = useState('')
   const [pdfPreviewTitle, setPdfPreviewTitle] = useState('')
   // null = signature sans titre numéroté : le nombre de rubriques varie d'un bilan à l'autre.
-  const [pdfPreviewSignatureTitle, setPdfPreviewSignatureTitle] = useState<string | null | undefined>(null)
-  const [pdfPreviewFilenamePrefix, setPdfPreviewFilenamePrefix] = useState<string | undefined>(undefined)
+  const [pdfPreviewPain, setPdfPreviewPain] = useState<EvolutionPoint[]>([])
   // Origine attachée au PDF auto-sauvegardé dans le dossier patient.
   const [pdfPreviewSource, setPdfPreviewSource] = useState<Exclude<PatientDocumentSource, 'upload'>>('analyse-ia')
   const [pdfPreviewPatientKey, setPdfPreviewPatientKey] = useState<string>('')
@@ -811,13 +815,13 @@ function App() {
     }))
   }, [apiKey, formData.nom, formData.prenom, profile.profession])
 
-  const handleExportExercicesPDF = useCallback((exercices: ExerciceDomicile[]) => {
+  const handleExportExercicesPDF = useCallback(async (exercices: ExerciceDomicile[]) => {
     if (exercices.length === 0) return
-    downloadExercicesPDF(exercices, {
-      patient: { nom: formData.nom, prenom: formData.prenom },
-      zone: noteSeanceZone ?? undefined,
-    })
-  }, [formData.nom, formData.prenom, noteSeanceZone])
+    await loadDocumentFonts()
+    buildExerciseSheet({
+      patient: { nom: formData.nom, prenom: formData.prenom }, zone: noteSeanceZone ?? undefined, praticien: profile, exercises: fromSession(exercices),
+    }).save()
+  }, [formData.nom, formData.prenom, noteSeanceZone, profile])
 
   const handleSaveNote = () => {
     const data = noteSeanceRef.current?.getData()
@@ -1359,7 +1363,7 @@ function App() {
     sexe: (f.sexe === 'masculin' || f.sexe === 'feminin') ? f.sexe : undefined,
   })
 
-  const metierTitle = professionWords(profile.profession).metier.toUpperCase()
+  const { metier } = professionWords(profile.profession)
 
   /** Antécédents saisis dans la fiche du patient, réunis en une ligne. */
 
@@ -1367,7 +1371,8 @@ function App() {
     const bilanData = getBilanData()
     const raisonnement = db.find(r => r.id === currentBilanId)?.raisonnement
     setPdfPreviewZone(selectedBodyZone ?? '')
-    setPdfPreviewTitle(`BILAN EN ${metierTitle}`)
+    setPdfPreviewTitle(`Bilan de ${metier}`)
+    setPdfPreviewPain([])
 
     if (apiKey && bilanData) {
       // Cache hit : même bilan + analyse + patient + sexe + documents → on resert le
@@ -1379,7 +1384,7 @@ function App() {
         notesLibres: bilanNotes || undefined,
         diagnostic: diagnosticPhysio || undefined,
       })
-      setPdfPreviewReview({ source: `${userPrompt}\n${raisonnementText(raisonnement)}`, worsened: [], hasDocuments: bilanDocuments.length > 0 })
+      setPdfPreviewReview({ source: `${userPrompt}\n${raisonnementText(raisonnement)}`, worsened: [], hasDocuments: bilanDocuments.length > 0, bilanDate: db.find(r => r.id === currentBilanId)?.dateBilan })
       const cacheHash = hashInputs({
         flow: 'pdf_analyse',
         version: PDF_PROMPT_VERSION,
@@ -1408,7 +1413,7 @@ function App() {
         return
       }
       setExportingPDF(true)
-      showToast('Génération du rapport en cours…', 'success')
+      const writing = showToast('Rédaction du document en cours…', 'info')
       try {
         const report = await callClaudeWithDocGuard({
           apiKey,
@@ -1438,7 +1443,7 @@ function App() {
           setExportingPDF(false)
           return
         }
-        showToast('Erreur analyse — export classique', 'error')
+        showToast('Rédaction indisponible : voici les données du bilan, sans mise en phrases.', 'error')
         const patKey = pk(formData.nom || 'Anonyme', formData.prenom)
         const entries = buildImprovementEntries(getPatientBilans(patKey))
         const out = await generatePDF(formDataAsPatientInfo(formData), formDataAsPatientInfo(formData), silhouetteData,
@@ -1447,6 +1452,7 @@ function App() {
           [bilanNotes, raisonnementText(raisonnement)].filter(Boolean).join('\n\n') || undefined)
         attachPdfToPatient(out.blob, out.fileName, patKey, 'bilan')
       } finally {
+        removeToast(writing)
         setExportingPDF(false)
       }
       return
@@ -1462,6 +1468,12 @@ function App() {
     attachPdfToPatient(out.blob, out.fileName, patKey, 'bilan')
   }
 
+  /** Douleur relevée sur la zone jusqu'à la date du document. */
+  const painFor = (patientKey: string, type: BilanType, until?: string) => {
+    const inZone = (r: { bilanType?: BilanType; zone?: string }) => (r.bilanType ?? getBilanType(r.zone ?? '')) === type
+    return painSeries(getPatientBilans(patientKey).filter(inZone), getPatientIntermediaires(patientKey).filter(inZone), getPatientNotes(patientKey).filter(inZone), until)
+  }
+
   // Export un bilan depuis le dossier patient — génère avec IA puis ouvre l'aperçu modifiable
   const exportBilanFromRecord = async (record: BilanRecord, mode: 'initial' | 'intermediaire' | 'sortie' = 'initial') => {
     phCapture('pdf_exported', { mode, bilanType: record.bilanType ?? null, zone: record.zone ?? null })
@@ -1469,10 +1481,11 @@ function App() {
     setFormData(prev => ({ ...prev, nom: record.nom, prenom: record.prenom, dateNaissance: record.dateNaissance, sexe: recSexe ?? prev.sexe }))
     setPdfPreviewZone(record.zone ?? '')
     setPdfPreviewTitle(
-      mode === 'sortie' ? `BILAN DE SORTIE EN ${metierTitle}`
-        : mode === 'intermediaire' ? `BILAN INTERMÉDIAIRE EN ${metierTitle}`
-        : `BILAN EN ${metierTitle}`
+      mode === 'sortie' ? `Bilan de fin de ${metier}`
+        : mode === 'intermediaire' ? `Bilan intermédiaire de ${metier}`
+        : `Bilan de ${metier}`
     )
+    setPdfPreviewPain(mode === 'initial' ? [] : painFor(pk(record.nom || 'Anonyme', record.prenom || ''), record.bilanType ?? getBilanType(record.zone ?? ''), record.dateBilan))
 
     if (apiKey && record.bilanData) {
       // Pour le bilan de sortie : récupérer la référence du bilan initial (EVN, date) pour le comparatif
@@ -1552,7 +1565,7 @@ function App() {
         return
       }
       setExportingRecordId(record.id)
-      showToast('Mise en forme du bilan en cours…', 'success')
+      const writing = showToast('Rédaction du document en cours…', 'info')
       try {
         const report = await callClaudeWithDocGuard({
           apiKey,
@@ -1580,7 +1593,7 @@ function App() {
           showToast('Export annulé', 'info')
           return
         }
-        showToast('Erreur analyse — export classique', 'error')
+        showToast('Rédaction indisponible : voici les données du bilan, sans mise en phrases.', 'error')
         const patKey = pk(record.nom || 'Anonyme', record.prenom || '')
         const entries = buildImprovementEntries(getPatientBilans(patKey))
         const pi = { nom: record.nom, prenom: record.prenom, dateNaissance: record.dateNaissance, sexe: recSexe, ...generalInfoFor(getPatientBilans(patKey), record.id) }
@@ -1590,6 +1603,7 @@ function App() {
           [record.notes, raisonnementText(record.raisonnement)].filter(Boolean).join('\n\n') || undefined)
         attachPdfToPatient(out.blob, out.fileName, patKey, 'bilan')
       } finally {
+        removeToast(writing)
         setExportingRecordId(null)
       }
     } else {
@@ -2454,13 +2468,10 @@ function App() {
 
             <div style={{ marginTop: 28, display: 'flex', flexDirection: 'column', gap: 10 }}>
               <button type="button" className="ui-btn primary" onClick={handleSaveAndAnalyse}><IconFileText size={19} />Enregistrer et rédiger le compte rendu</button>
-              <div className="ui-row-actions">
-                <button type="button" className="ui-btn grow"
-                  onClick={() => { saveBilan('complet'); setCurrentBilanId(null); setCurrentBilanDataOverride(null); setBilanZoneBackStep('identity'); goToPatientRecord() }}>
-                  Enregistrer seulement
-                </button>
-                <button type="button" className="ui-btn grow" onClick={handleExportPDF} disabled={exportingPDF}>{exportingPDF ? 'Création du PDF…' : 'Télécharger le PDF'}</button>
-              </div>
+              <button type="button" className="ui-btn"
+                onClick={() => { saveBilan('complet'); setCurrentBilanId(null); setCurrentBilanDataOverride(null); setBilanZoneBackStep('identity'); goToPatientRecord() }}>
+                Enregistrer seulement
+              </button>
             </div>
           </div>
         </div>
@@ -2517,172 +2528,23 @@ function App() {
             onAudit={recordAIAudit}
             onBack={() => { setEvolutionZoneType(null); setStep('database') }}
             onGoToProfile={() => setStep('profile')}
-            onExportPDF={(evolution) => {
-              const hasText = (v: string | undefined | null): v is string => !!v && v.trim().length > 0
-              const sanitizeCell = (v: string) => v.replace(/\|/g, '/').replace(/\s+/g, ' ').trim()
-
-              // Accord grammatical selon le sexe (règle Phase E §4)
-              const isFem = formData.sexe === 'feminin'
-              const Patient = isFem ? 'La patiente' : 'Le patient'
-              const ageWord = isFem ? 'âgée' : 'âgé'
-              const neWord = isFem ? 'née' : 'né'
-              const suiviWord = isFem ? 'Suivie' : 'Suivi'
-
-              // Bornes temporelles de la PEC (min/max sur bilans + intermédiaires + séances)
-              const parseFr = (s: string): number => {
-                const [d, m, y] = s.split('/').map(Number)
-                return d && m && y ? new Date(y, m - 1, d).getTime() : 0
+            onExportPDF={(evolution, source) => {
+              const latest = [...evolutionIntermediaires].sort((a, b) => parseFrDate(a.date) - parseFrDate(b.date)).pop()
+              const baseline = latest && [...evolutionBilans].filter(b => parseFrDate(b.date) <= parseFrDate(latest.date)).pop()
+              const trends = !latest ? [] : latest.sortie ? sortieTrends(latest.data, baseline?.evn ?? undefined) : measureTrends(latest.data, baseline?.bilanData)
+              const facts = {
+                feminin: getPatientSexe(patKey) === 'feminin',
+                age: formData.dateNaissance ? computeAge(formData.dateNaissance) : null,
+                profession: formData.profession, sport: formData.sport,
+                motif: currentZoneLabel ?? evolutionBilans[0]?.zone ?? '',
+                bilans: evolutionBilans.length + evolutionIntermediaires.length, seances: evolutionSeances.length,
+                dates: [...evolutionBilans, ...evolutionIntermediaires, ...evolutionSeances].map(s => s.date),
               }
-              const allDates = [
-                ...evolutionBilans.map(b => b.date),
-                ...evolutionIntermediaires.map(i => i.date),
-                ...evolutionSeances.map(s => s.date),
-              ].filter(Boolean)
-              const sortedTs = allDates.map(parseFr).filter(t => t > 0).sort((a, b) => a - b)
-              const dateDebut = sortedTs.length
-                ? allDates.find(d => parseFr(d) === sortedTs[0]) ?? null
-                : null
-              const dateFin = sortedTs.length
-                ? allDates.find(d => parseFr(d) === sortedTs[sortedTs.length - 1]) ?? null
-                : null
-              const dureeJours = sortedTs.length > 1
-                ? Math.max(0, Math.round((sortedTs[sortedTs.length - 1] - sortedTs[0]) / 86400000))
-                : 0
-
-              const motif = currentZoneLabel ?? evolutionBilans[0]?.zone ?? ''
-              const age = formData.dateNaissance ? computeAge(formData.dateNaissance) : null
-
-              const md: string[] = []
-
-              // SECTION 1 — Contexte de la prise en charge (prose déterministe)
-              md.push('### 1. Contexte de la prise en charge')
-              const contextLines: string[] = []
-              const identityBits: string[] = []
-              if (age !== null) identityBits.push(`${ageWord} de ${age} ans`)
-              if (formData.dateNaissance) identityBits.push(`${neWord} le ${formData.dateNaissance}`)
-              contextLines.push(`${Patient}${identityBits.length ? ', ' + identityBits.join(', ') : ''}.`)
-
-              const profSportBits: string[] = []
-              if (hasText(formData.profession)) profSportBits.push(`profession : ${formData.profession}`)
-              if (hasText(formData.sport)) profSportBits.push(`activité sportive : ${formData.sport}`)
-              if (profSportBits.length) contextLines.push(profSportBits.join(' ; ').replace(/^./, c => c.toUpperCase()) + '.')
-
-              if (motif) contextLines.push(`${suiviWord} en rééducation pour ${motif.toLowerCase()}.`)
-
-              if (dateDebut && dateFin) {
-                const seancesTotal = evolutionSeances.length
-                const bilansTotal = evolutionBilans.length + evolutionIntermediaires.length
-                const duree = dureeJours > 0
-                  ? `Prise en charge du ${dateDebut} au ${dateFin}, soit ${dureeJours} jour${dureeJours > 1 ? 's' : ''}`
-                  : `Prise en charge au ${dateDebut}`
-                const bilanTxt = bilansTotal > 0 ? `${bilansTotal} bilan${bilansTotal > 1 ? 's' : ''}` : ''
-                const seanceTxt = seancesTotal > 0
-                  ? `${seancesTotal} séance${seancesTotal > 1 ? 's' : ''} documenté${seancesTotal > 1 ? 'es' : 'e'}`
-                  : ''
-                const details = [bilanTxt, seanceTxt].filter(Boolean).join(' et ')
-                contextLines.push(details ? `${duree} — ${details}.` : `${duree}.`)
-              }
-              md.push(contextLines.join(' '))
-              md.push('')
-
-              // SECTION 2 — Tableau clinique initial
-              md.push('### 2. Tableau clinique initial')
-              md.push(hasText(evolution.tableauInitial) ? evolution.tableauInitial : '—')
-              md.push('')
-
-              // SECTION 3 — Évolution clinique (fusion prose, sans sous-titres)
-              md.push('### 3. Évolution clinique')
-              const ev = evolution.evolutionClinique
-              const evolutionParagraphs: string[] = []
-              if (ev) {
-                if (hasText(ev.syntheseGlobale)) evolutionParagraphs.push(ev.syntheseGlobale)
-                if (hasText(ev.evolutionSymptomatique)) evolutionParagraphs.push(ev.evolutionSymptomatique)
-                if (hasText(ev.evolutionFonctionnelle)) evolutionParagraphs.push(ev.evolutionFonctionnelle)
-                if (hasText(ev.evolutionObjective)) evolutionParagraphs.push(ev.evolutionObjective)
-              }
-              if (evolutionParagraphs.length) {
-                evolutionParagraphs.forEach((p, i) => {
-                  md.push(p)
-                  if (i < evolutionParagraphs.length - 1) md.push('')
-                })
-              } else {
-                md.push('—')
-              }
-              md.push('')
-
-              // SECTION 4 — Chronologie du suivi (tableau GFM)
-              md.push('### 4. Chronologie du suivi')
-              if (evolution.progression.length) {
-                md.push('| Date | Étape | EVN | Observation clinique |')
-                md.push('| --- | --- | --- | --- |')
-                evolution.progression.forEach(p => {
-                  const date = sanitizeCell(p.date ?? '—')
-                  const etape = sanitizeCell(p.etape ?? `Étape ${p.bilanNum}`)
-                  const evn = p.evn != null ? String(p.evn) : '—'
-                  const obs = sanitizeCell(p.commentaire ?? '—')
-                  md.push(`| ${date} | ${etape} | ${evn} | ${obs} |`)
-                })
-              } else {
-                md.push('—')
-              }
-              md.push('')
-
-              // SECTION 5 — Interventions réalisées (fusion prose)
-              md.push('### 5. Interventions réalisées')
-              const ir = evolution.interventionsRealisees
-              const interventionParagraphs: string[] = []
-              if (ir) {
-                if (hasText(ir.techniquesManuelles)) interventionParagraphs.push(ir.techniquesManuelles)
-                if (hasText(ir.exercicesProgrammes)) interventionParagraphs.push(ir.exercicesProgrammes)
-                if (hasText(ir.educationConseils)) interventionParagraphs.push(ir.educationConseils)
-              }
-              if (interventionParagraphs.length) {
-                interventionParagraphs.forEach((p, i) => {
-                  md.push(p)
-                  if (i < interventionParagraphs.length - 1) md.push('')
-                })
-              } else {
-                md.push('—')
-              }
-              md.push('')
-
-              // SECTION 6 — État actuel
-              md.push('### 6. État actuel')
-              const ea = evolution.etatActuel
-              const etatParagraphs: string[] = []
-              if (ea) {
-                if (hasText(ea.symptomes)) etatParagraphs.push(ea.symptomes)
-                if (hasText(ea.fonctionnel)) etatParagraphs.push(ea.fonctionnel)
-                if (hasText(ea.objectif)) etatParagraphs.push(ea.objectif)
-              }
-              etatParagraphs.forEach((p, i) => {
-                md.push(p)
-                if (i < etatParagraphs.length - 1) md.push('')
-              })
-              if (etatParagraphs.length) md.push('')
-
-              // pointsForts / pointsVigilance : vraies puces (pas de format hybride
-              // "intro : item1 ; item2 ; item3." qui mélange prose et liste).
-              if (evolution.pointsForts.length) {
-                md.push('Ce qui a progressé :')
-                evolution.pointsForts.forEach(pt => md.push(`- ${pt.replace(/\.$/, '')}.`))
-                md.push('')
-              }
-              if (evolution.pointsVigilance.length) {
-                md.push('Ce qui n’a pas progressé :')
-                evolution.pointsVigilance.forEach(pt => md.push(`- ${pt.replace(/\.$/, '')}.`))
-                md.push('')
-              }
-
-              // SECTION 7 — Signature (rendue automatiquement sous ce titre)
-              md.push('### 7. Signature')
-
-              setPdfPreviewMarkdown(md.join('\n'))
-              setPdfPreviewReview(null)
+              setPdfPreviewMarkdown(finishDocument(evolutionMarkdown(evolution, facts), trends))
+              setPdfPreviewReview({ source: [source, facts.age, facts.bilans, facts.profession, facts.sport].join('\n'), worsened: trends.filter(t => t.trend === 'degradation').map(t => t.label), hasDocuments: false })
+              setPdfPreviewPain(targetBt ? painFor(patKey, targetBt) : [])
               setPdfPreviewZone(currentZoneLabel ?? '')
-              setPdfPreviewTitle(`RAPPORT D'ÉVOLUTION EN ${metierTitle}`)
-              setPdfPreviewSignatureTitle(null)
-              setPdfPreviewFilenamePrefix('Rapport_Evolution')
+              setPdfPreviewTitle('Rapport d’évolution')
               setPdfPreviewSource('evolution')
               setPdfPreviewPatientKey(selectedPatient ?? '')
               setStep('pdf_preview')
@@ -2784,29 +2646,13 @@ function App() {
           zone={pdfPreviewZone}
           markdown={pdfPreviewMarkdown}
           review={pdfPreviewReview}
-          pdfTitle={pdfPreviewTitle}
-          signatureTitle={pdfPreviewSignatureTitle}
-          filenamePrefix={pdfPreviewFilenamePrefix}
-          praticien={{
-            nom: profile.nom,
-            prenom: profile.prenom,
-            profession: profile.profession,
-            specialisationsLibelle: profile.specialisationsLibelle,
-            rcc: profile.rcc,
-            adresse: profile.adresse,
-            adresseComplement: profile.adresseComplement,
-            codePostal: profile.codePostal,
-            ville: profile.ville,
-            telephone: profile.telephone,
-            email: profile.email,
-            signatureImage: profile.signatureImage,
-          }}
+          title={pdfPreviewTitle ?? 'Bilan'}
+          pain={pdfPreviewPain}
+          praticien={profile}
           onExported={(blob, fileName) => {
             attachPdfToPatient(blob, fileName, pdfPreviewPatientKey, pdfPreviewSource)
           }}
           onBack={() => {
-            setPdfPreviewSignatureTitle(null)
-            setPdfPreviewFilenamePrefix(undefined)
             setStep('database')
           }}
         />
@@ -2894,6 +2740,7 @@ function App() {
         <FicheExerciceIA
           apiKey={apiKey}
           profession={profile.profession}
+          praticien={profile}
           patient={{ nom: formData.nom, prenom: formData.prenom }}
           zone={ficheExerciceContextOverride?.zone ?? selectedBodyZone ?? ''}
           patientKey={selectedPatient ?? pk(formData.nom || 'Anonyme', formData.prenom)}

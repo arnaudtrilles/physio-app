@@ -51,6 +51,14 @@ test('letter form: Brouillon and Confectionner buttons work', async ({ page }) =
   await brouillonBtn.click()
   await expect(page.getByText(/Brouillon enregistré/i)).toBeVisible({ timeout: 3000 })
 
+  // 9. Rédaction, chiffre à vérifier, puis PDF
+  await page.route('**/api/claude', r => { const text = 'Bonjour Docteur,\n\nLa flexion est passée à 987 degrés.\n\nBien cordialement,'; return r.fulfill({ json: { text, result: text, content: text } }) })
+  await confectionnerBtn.click()
+  await expect(page.getByText('Chiffre absent de la saisie : 987.')).toBeVisible()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Télécharger le PDF' }).click()
+  expect((await download).suggestedFilename()).toMatch(/^Courrier_Fin_de_prise_en_charge_BERGER/)
+
   const fatal = errors.filter(e => !/Failed to load resource|favicon|manifest|service.?worker/i.test(e))
   expect(fatal, `unexpected errors: ${fatal.join('\n')}`).toEqual([])
 })

@@ -25,6 +25,7 @@ export function useToast() {
     setTimeout(() => {
       setToasts(prev => prev.filter(t => t.id !== id))
     }, 5000)
+    return id
   }, [])
 
   const removeToast = useCallback((id: number) => {

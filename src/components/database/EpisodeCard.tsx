@@ -1,15 +1,17 @@
 import { formatMeasures } from '../session/sessionModel'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { BilanIntermediaireRecord, BilanRecord, BilanType, NoteSeanceRecord } from '../../types'
 import { isInEpisode } from '../../lib/treatmentEpisodes'
 import { DEFAULT_ZONE_FOR_BILAN, getBilanType } from '../../utils/bilanRouter'
 import { ZONE_NAMES } from '../../utils/patientOverview'
 import { parseFrDate } from '../../utils/parseFrDate'
 import {
-  IconActivity, IconBookOpen, IconCheckCircle, IconChevronDown, IconClipboard, IconDownload, IconDumbbell, IconEdit,
-  IconFileText, IconFlag, IconLockOpen, IconPlus, IconRefresh, IconSparkles, IconTrash, IconTrendUp,
+  IconActivity, IconBookOpen, IconCheckCircle, IconChevronDown, IconClipboard, IconDumbbell, IconEdit,
+  IconFileText, IconFlag, IconLockOpen, IconMoreH, IconPlus, IconRefresh, IconSparkles, IconTrash, IconTrendUp,
 } from '../../design/icons'
 import { ConfirmDialog } from '../../design/ui'
+import { ActionSheet, type ActionItem } from '../../design/sheets'
+import { bilanPain, intermPain, toNumber } from '../../utils/painPoints'
 import { EvolutionChart, type EvolutionPoint } from '../EvolutionChart'
 import { ScoreEvolutionChart } from '../ScoreEvolutionChart'
 import { TreatmentBodyChart } from '../TreatmentBodyChart'
@@ -23,24 +25,6 @@ import { flagsAnsweredYes } from '../../utils/bilanContent'
 import { measureTrends } from '../../utils/measureTrends'
 
 const RECENT_ENTRIES = 6
-
-const toNumber = (...values: unknown[]): number | null => {
-  for (const v of values) {
-    const n = parseFloat(String(v ?? ''))
-    if (!isNaN(n)) return n
-  }
-  return null
-}
-
-/** EVN du bilan initial, à défaut la première mesure renseignée dans la partie douleur. */
-const bilanPain = (b: BilanRecord) => {
-  const d = b.bilanData?.douleur as Record<string, unknown> | undefined
-  return toNumber(b.evn, d?.evnPire, d?.evnMoy, d?.evnMvt, d?.evnRepos, d?.evnMieux)
-}
-const intermPain = (r: BilanIntermediaireRecord) => {
-  const evn = (r.data?.troncCommun as { evn?: Record<string, unknown> } | undefined)?.evn
-  return toNumber(evn?.pireActuel, evn?.moyActuel)
-}
 
 type Entry = { key: string; date: string; id: number; createdAt?: string; pain: number | null } & (
   | { kind: 'bilan'; title: string; record: BilanRecord; num: number }
@@ -239,8 +223,12 @@ function TimelineEntry({ entry, interms, notes, open, onToggle }: FollowUps & { 
   const incomplete = entry.kind !== 'note' && entry.record.status === 'incomplet'
   const preview = entry.kind === 'note' && !open ? entry.record.data.interventions?.join(', ') : ''
 
+  // Ouvrir une ligne en bas d'écran ne doit pas cacher ce qu'elle contient.
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (open) box.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [open])
+
   return (
-    <div className="entry">
+    <div className="entry" ref={box}>
       <span className={`entry-icon tone-${tone}`}><Icon size={18} /></span>
       <button type="button" className="entry-main" aria-expanded={open} onClick={onToggle}>
         <span style={{ flex: 1, minWidth: 0 }}>
@@ -262,15 +250,20 @@ function TimelineEntry({ entry, interms, notes, open, onToggle }: FollowUps & { 
   )
 }
 
-function QuietActions({ onEdit, onDelete, extra }: { onEdit?: () => void; onDelete: () => void; extra?: ReactNode }) {
+/** Ce qui sert moins souvent : rangé derrière une seule tuile, avec une explication. */
+function MoreTile({ title, actions }: { title: string; actions: ActionItem[] }) {
+  const [open, setOpen] = useState(false)
   return (
-    <div className="quiet-actions">
-      {onEdit && <button type="button" onClick={onEdit}><IconEdit size={15} />Modifier</button>}
-      {extra}
-      <button type="button" className="danger" onClick={onDelete}><IconTrash size={15} />Supprimer</button>
-    </div>
+    <>
+      <Tile icon={<IconMoreH size={21} />} onClick={() => setOpen(true)}>Plus</Tile>
+      <ActionSheet open={open} onClose={() => setOpen(false)} title={title} actions={actions} />
+    </>
   )
 }
+
+const edit = (onClick: () => void): ActionItem => ({ label: 'Modifier', description: 'Reprendre la saisie', icon: <IconEdit size={19} />, onClick })
+const removal = (onClick: () => void): ActionItem => ({ label: 'Supprimer', tone: 'danger', icon: <IconTrash size={19} />, onClick })
+const exercises = (onClick: () => void): ActionItem => ({ label: 'Exercices à la maison', description: 'Une fiche claire à remettre au patient', icon: <IconDumbbell size={19} />, onClick })
 
 /** Lecture du dossier : le résultat, et la tuile qui la lance. */
 function useLecture(doc: LectureDoc) {
@@ -304,7 +297,7 @@ function BilanPanel({ record, num, interms, notes }: FollowUps & { record: Bilan
     return (
       <>
         <button type="button" className="ui-btn primary" onClick={() => editBilan(record)}>Reprendre le bilan</button>
-        <QuietActions onDelete={remove} />
+        <div className="quiet-actions"><button type="button" className="danger" onClick={remove}><IconTrash size={15} />Supprimer</button></div>
       </>
     )
   }
@@ -332,22 +325,21 @@ function BilanPanel({ record, num, interms, notes }: FollowUps & { record: Bilan
       <div className="tiles">
         {lecture.tile}
         <Tile icon={<IconFlag size={21} />} onClick={() => setReasoning(true)}>Raisonnement</Tile>
-        <Tile icon={<IconFileText size={21} />} onClick={() => openReport(record)}>Compte rendu</Tile>
-        <Tile icon={<IconBookOpen size={21} />} onClick={() => setResumeBilan({ record, bilanNum: num })}>Résumé</Tile>
-        <Tile icon={<IconDumbbell size={21} />} onClick={() => bilanExercises(record)}>Exercices</Tile>
-        <Tile icon={<IconDownload size={21} />} busy={exportingRecordId === record.id} onClick={() => exportBilanFromRecord(record)}>Bilan PDF</Tile>
+        <Tile icon={<IconFileText size={21} />} busy={exportingRecordId === record.id} onClick={() => exportBilanFromRecord(record)}>Bilan PDF</Tile>
+        <MoreTile title={`Bilan n°${num}`} actions={[
+          { label: 'Compte rendu', description: 'Le bilan remis en forme, à lire à l’écran', icon: <IconClipboard size={19} />, onClick: () => openReport(record) },
+          { label: 'Résumé', description: 'L’essentiel du bilan en un coup d’œil', icon: <IconBookOpen size={19} />, onClick: () => setResumeBilan({ record, bilanNum: num }) },
+          exercises(() => bilanExercises(record)),
+          edit(() => editBilan(record)),
+          { label: record.customLabel ? 'Renommer' : 'Donner un titre', icon: <IconFlag size={19} />, onClick: () => setTitle(record.customLabel ?? '') },
+          removal(remove),
+        ]} />
       </div>
-      {title !== null ? (
+      {title !== null && (
         <form style={{ display: 'flex', gap: 8 }} onSubmit={e => { e.preventDefault(); saveTitle() }}>
           <input autoFocus aria-label="Titre du bilan" className="input-luxe" style={{ flex: 1, minWidth: 0, padding: '0 14px', height: 46 }} placeholder="Ex. : tendinopathie de la coiffe" value={title} onChange={e => setTitle(e.target.value)} />
           <button type="submit" className="ui-btn primary small" style={{ minHeight: 46 }}>OK</button>
         </form>
-      ) : (
-        <QuietActions
-          onEdit={() => editBilan(record)}
-          extra={<button type="button" onClick={() => setTitle(record.customLabel ?? '')}>{record.customLabel ? 'Renommer' : 'Donner un titre'}</button>}
-          onDelete={remove}
-        />
       )}
     </>
   )
@@ -363,7 +355,7 @@ function IntermPanel({ rec }: { rec: BilanIntermediaireRecord }) {
     return (
       <>
         <button type="button" className="ui-btn primary" onClick={() => editInterm(rec)}>Reprendre le bilan</button>
-        <QuietActions onDelete={remove} />
+        <div className="quiet-actions"><button type="button" className="danger" onClick={remove}><IconTrash size={15} />Supprimer</button></div>
       </>
     )
   }
@@ -372,10 +364,11 @@ function IntermPanel({ rec }: { rec: BilanIntermediaireRecord }) {
       {lecture.panel}
       <div className="tiles">
         {lecture.tile}
-        {rec.type !== 'sortie' && <Tile icon={<IconDumbbell size={21} />} onClick={() => intermExercises(rec)}>Exercices</Tile>}
-        <Tile icon={<IconDownload size={21} />} busy={exportingRecordId === rec.id} onClick={() => exportInterm(rec)}>Bilan PDF</Tile>
+        <Tile icon={<IconFileText size={21} />} busy={exportingRecordId === rec.id} onClick={() => exportInterm(rec)}>Bilan PDF</Tile>
+        <MoreTile title={rec.type === 'sortie' ? 'Bilan de sortie' : 'Bilan intermédiaire'} actions={[
+          ...(rec.type === 'sortie' ? [] : [exercises(() => intermExercises(rec))]), edit(() => editInterm(rec)), removal(remove),
+        ]} />
       </div>
-      <QuietActions onEdit={() => editInterm(rec)} onDelete={remove} />
     </>
   )
 }
@@ -419,8 +412,8 @@ function NotePanel({ note }: { note: NoteSeanceRecord }) {
       <div className="tiles">
         {lecture.tile}
         <Tile icon={<IconDumbbell size={21} />} onClick={() => noteExercises(note)}>Exercices</Tile>
+        <MoreTile title={`Séance n°${note.numSeance}`} actions={[edit(() => editNote(note)), removal(() => setDeletingNoteSeanceId(note.id))]} />
       </div>
-      <QuietActions onEdit={() => editNote(note)} onDelete={() => setDeletingNoteSeanceId(note.id)} />
     </>
   )
 }

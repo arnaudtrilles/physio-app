@@ -1,9 +1,11 @@
 import { ScreenHeader } from '../design/ui'
 import { useState, useRef, useEffect } from 'react'
-import { jsPDF } from 'jspdf'
 import { DictableTextarea } from './VoiceMic'
 import type { FicheExercice, AICallAuditEntry } from '../types'
 import { buildFicheExercicePrompt, ficheExerciceSystemPrompt } from '../utils/clinicalPrompt'
+import { PdfButtons } from './PdfButtons'
+import { buildExerciseSheet, fromMarkdown } from '../lib/pdf/exercises'
+import type { Praticien } from '../lib/pdf/layout'
 import { callClaudeSecure } from '../utils/claudeSecure'
 
 interface FicheExerciceIAProps {
@@ -12,6 +14,7 @@ interface FicheExerciceIAProps {
   zone: string
   patientKey: string
   profession?: string
+  praticien: Praticien
   cached?: FicheExercice | null
   onAudit?: (entry: AICallAuditEntry) => void
   onResult: (fiche: FicheExercice) => void
@@ -89,24 +92,17 @@ function MarkdownFiche({ markdown }: { markdown: string }) {
   )
 }
 
-export function FicheExerciceIA({ apiKey, patient, zone, patientKey, profession, cached, onAudit, onResult, onBack, onGoToProfile }: FicheExerciceIAProps) {
+export function FicheExerciceIA({ apiKey, patient, zone, patientKey, profession, praticien, cached, onAudit, onResult, onBack, onGoToProfile }: FicheExerciceIAProps) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [fiche, setFiche] = useState<FicheExercice | null>(cached ?? null)
   const [notesSeance, setNotesSeance] = useState(cached?.notesSeance ?? '')
-  const [copied, setCopied] = useState(false)
-  const [shared, setShared] = useState(false)
 
-  // Cleanup : annule les setTimeout des feedbacks copied/shared après unmount
   const isMountedRef = useRef(true)
-  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const sharedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => {
     isMountedRef.current = true
     return () => {
       isMountedRef.current = false
-      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current)
-      if (sharedTimerRef.current) clearTimeout(sharedTimerRef.current)
     }
   }, [])
 
@@ -148,216 +144,6 @@ export function FicheExerciceIA({ apiKey, patient, zone, patientKey, profession,
     }
   }
 
-  const handleCopy = async () => {
-    if (!fiche) return
-    try {
-      await navigator.clipboard.writeText(fiche.markdown)
-      setCopied(true)
-      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current)
-      copiedTimerRef.current = setTimeout(() => {
-        copiedTimerRef.current = null
-        if (isMountedRef.current) setCopied(false)
-      }, 2000)
-    } catch { /* ignore */ }
-  }
-
-  const sanitize = (text: string): string =>
-    text.replace(/[\u2018\u2019\u2032]/g, "'").replace(/[\u201C\u201D]/g, '"')
-      .replace(/\u2013/g, '-').replace(/\u2014/g, '-').replace(/\u2026/g, '...')
-      .replace(/\u00A0/g, ' ').replace(/\u200B|\u200C|\u200D|\uFEFF/g, '')
-      .replace(/\u00B2/g, '2').replace(/\u00B3/g, '3')
-      .replace(/\u2265/g, '>=').replace(/\u2264/g, '<=')
-
-  const buildPDF = (): jsPDF => {
-    const doc = new jsPDF()
-    const W = 210
-    const ML = 18
-    const MR = 18
-    const MW = W - ML - MR
-    let y = 20
-    const check = (need = 10) => { if (y + need > 282) { doc.addPage(); y = 20 } }
-    const split = (text: string, maxW: number) => doc.splitTextToSize(sanitize(text), maxW)
-
-    // Header vert
-    doc.setFillColor(5, 150, 105)
-    doc.rect(0, 0, W, 30, 'F')
-    doc.setFillColor(4, 120, 87)
-    doc.rect(0, 30, W, 1.5, 'F')
-    doc.setFontSize(16)
-    doc.setFont('helvetica', 'bold')
-    doc.setTextColor(255, 255, 255)
-    doc.text(sanitize("FICHE D'EXERCICES A DOMICILE"), ML, 13)
-    doc.setFontSize(9)
-    doc.setFont('helvetica', 'normal')
-    doc.text(sanitize(`${patient.prenom} ${patient.nom}  ·  ${zone}`), ML, 22)
-    const dateStr = new Date(fiche!.generatedAt).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })
-    doc.text(sanitize(dateStr), W - MR - doc.getTextWidth(sanitize(dateStr)), 22)
-    doc.setTextColor(31, 41, 55)
-    y = 40
-
-    // Parse markdown
-    const lines = fiche!.markdown.split('\n')
-    for (const line of lines) {
-      if (/^\s*#{1,2}\s*$/.test(line)) continue
-      if (line.startsWith('### ')) {
-        y += 3
-        check(12)
-        doc.setFont('helvetica', 'bold')
-        doc.setFontSize(13)
-        doc.setTextColor(5, 150, 105)
-        const tl = split(line.slice(4), MW)
-        for (const t of tl) { check(7); doc.text(t, ML, y); y += 6 }
-        doc.setTextColor(31, 41, 55)
-        y += 2
-      } else if (line.startsWith('#### ')) {
-        y += 3
-        check(12)
-        doc.setFillColor(240, 253, 244)
-        doc.roundedRect(ML - 1, y - 6, MW + 2, 9, 1, 1, 'F')
-        doc.setFillColor(5, 150, 105)
-        doc.rect(ML - 1, y - 6, 2.5, 9, 'F')
-        doc.setFont('helvetica', 'bold')
-        doc.setFontSize(11)
-        doc.setTextColor(4, 120, 87)
-        doc.text(sanitize(line.slice(5)), ML + 4, y)
-        doc.setTextColor(31, 41, 55)
-        y += 8
-      } else if (line.trim() === '---') {
-        check(5)
-        doc.setDrawColor(229, 231, 235)
-        doc.setLineWidth(0.3)
-        doc.line(ML, y, W - MR, y)
-        y += 4
-      } else if (line.match(/^- \*\*(.+?)\*\*(.*)$/)) {
-        const m = line.match(/^- \*\*(.+?)\*\*(.*)$/)!
-        check(7)
-        doc.setFont('helvetica', 'bold')
-        doc.setFontSize(9.5)
-        const bullet = sanitize(`• ${m[1]}`)
-        const bw = doc.getTextWidth(bullet)
-        doc.text(bullet, ML + 4, y)
-        if (m[2].trim()) {
-          doc.setFont('helvetica', 'normal')
-          const rest = split(m[2].trimStart(), MW - 4 - bw - 2)
-          doc.text(rest[0] ?? '', ML + 4 + bw + 1, y)
-          y += 5
-          for (let r = 1; r < rest.length; r++) { check(5); doc.text(rest[r], ML + 4 + bw + 1, y); y += 4.5 }
-        } else {
-          y += 5
-        }
-      } else if (/^\s*>\s/.test(line)) {
-        const text = line.replace(/^\s*>\s*/, '').replace(/\*\*(.+?)\*\*/g, '$1')
-        check(7)
-        doc.setFont('helvetica', 'normal')
-        doc.setFontSize(9)
-        doc.setTextColor(75, 85, 99)
-        const bl = split(text, MW - 12)
-        for (const b of bl) { check(5); doc.text(b, ML + 10, y); y += 4.5 }
-        doc.setTextColor(31, 41, 55)
-        y += 1
-      } else if (line.startsWith('- ')) {
-        const text = line.replace(/^- /, '').replace(/\*\*(.+?)\*\*/g, '$1')
-        check(7)
-        doc.setFont('helvetica', 'normal')
-        doc.setFontSize(9)
-        const bl = split(`• ${text}`, MW - 6)
-        for (const b of bl) { check(5); doc.text(b, ML + 4, y); y += 4.5 }
-        y += 1
-      } else if (line.trim() === '') {
-        y += 3
-      } else {
-        const text = line.replace(/\*\*(.+?)\*\*/g, '$1')
-        if (text.trim()) {
-          doc.setFont('helvetica', 'normal')
-          doc.setFontSize(9)
-          const tl = split(text, MW)
-          for (const t of tl) { check(5); doc.text(t, ML, y); y += 4.5 }
-          y += 1
-        }
-      }
-    }
-
-    // Footer sur chaque page
-    const totalPages = (doc as unknown as { internal: { getNumberOfPages: () => number } }).internal.getNumberOfPages()
-    for (let p = 1; p <= totalPages; p++) {
-      doc.setPage(p)
-      doc.setDrawColor(229, 231, 235)
-      doc.setLineWidth(0.3)
-      doc.line(ML, 286, W - MR, 286)
-      doc.setFontSize(6.5)
-      doc.setFont('helvetica', 'italic')
-      doc.setTextColor(107, 114, 128)
-      doc.text(sanitize('Arretez en cas de douleur intense et contactez votre therapeute'), ML, 291)
-      doc.text(`Page ${p}/${totalPages}`, W - MR - 18, 291)
-      doc.setTextColor(31, 41, 55)
-    }
-
-    return doc
-  }
-
-  const safePatientNames = () => {
-    const nom = (patient.nom || 'Anonyme').replace(/\s+/g, '_')
-    const prenom = (patient.prenom || '').replace(/\s+/g, '_')
-    return { nom, prenom }
-  }
-
-  const handleExportPDF = () => {
-    if (!fiche) return
-    try {
-      const doc = buildPDF()
-      const { nom, prenom } = safePatientNames()
-      const dateFile = new Date(fiche.generatedAt).toISOString().split('T')[0]
-      doc.save(`Exercices_${nom}_${prenom}_${dateFile}.pdf`)
-    } catch (e) {
-      setError(`Erreur PDF : ${(e as Error).message}`)
-    }
-  }
-
-  const handleShare = async () => {
-    if (!fiche) return
-    let doc: jsPDF
-    try {
-      doc = buildPDF()
-    } catch (e) {
-      setError(`Erreur PDF : ${(e as Error).message}`)
-      return
-    }
-    const { nom, prenom } = safePatientNames()
-    const dateFile = new Date(fiche.generatedAt).toISOString().split('T')[0]
-    const filename = `Exercices_${nom}_${prenom}_${dateFile}.pdf`
-    const pdfBlob = doc.output('blob')
-    const pdfFile = new File([pdfBlob], filename, { type: 'application/pdf' })
-
-    const triggerSharedFeedback = () => {
-      if (!isMountedRef.current) return
-      setShared(true)
-      if (sharedTimerRef.current) clearTimeout(sharedTimerRef.current)
-      sharedTimerRef.current = setTimeout(() => {
-        sharedTimerRef.current = null
-        if (isMountedRef.current) setShared(false)
-      }, 2000)
-    }
-
-    // Try Web Share API with file (mobile)
-    if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
-      try {
-        await navigator.share({ title: `Exercices — ${zone}`, files: [pdfFile] })
-        triggerSharedFeedback()
-        return
-      } catch { /* user cancelled or not supported */ }
-    }
-    // Fallback: télécharge le PDF
-    try {
-      const url = URL.createObjectURL(pdfBlob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = filename
-      a.click()
-      URL.revokeObjectURL(url)
-      triggerSharedFeedback()
-    } catch { /* ignore */ }
-  }
-
   return (
     <div className="general-info-screen slide-in-left">
       <ScreenHeader title="Fiche d’exercices" subtitle={`${patient.prenom} ${patient.nom}, ${zone}`} onBack={onBack} />
@@ -367,7 +153,7 @@ export function FicheExerciceIA({ apiKey, patient, zone, patientKey, profession,
         {/* Hero */}
         <div className="ai-hero">
           <div className="ai-hero-text">
-            <p>Listez les exercices que vous prescrivez. L'IA rédige uniquement la description technique pour le patient — elle n'invente aucun exercice.</p>
+            <p>Listez les exercices que vous prescrivez. Ils sont expliqués en mots simples pour le patient, sans en ajouter.</p>
           </div>
         </div>
 
@@ -419,9 +205,6 @@ export function FicheExerciceIA({ apiKey, patient, zone, patientKey, profession,
               <h4 style={{ color: 'var(--success)' }}>Liste des exercices à prescrire</h4>
             </div>
             <div className="ai-section-body">
-              <p style={{ fontSize: '0.975rem', color: 'var(--text-muted)', margin: '0 0 10px', lineHeight: 1.5 }}>
-                Listez ou dictez les exercices à prescrire (un par ligne ou en phrase). L'IA rédigera la description technique pour le patient — elle n'invente, ne propose et ne juge aucun exercice.
-              </p>
               <DictableTextarea
                 value={notesSeance}
                 onChange={e => setNotesSeance(e.target.value)}
@@ -441,40 +224,8 @@ export function FicheExerciceIA({ apiKey, patient, zone, patientKey, profession,
                 <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
                   Générée le {new Date(fiche.generatedAt).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}
                 </div>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <button
-                    onClick={handleCopy}
-                    style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 8, border: '1.5px solid var(--border-color)', background: copied ? 'var(--success-soft)' : 'white', color: copied ? 'var(--success)' : 'var(--text-muted)', fontSize: '0.925rem', fontWeight: 600, cursor: 'pointer', transition: 'all 0.2s' }}>
-                    {copied ? (
-                      <><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Copié</>
-                    ) : (
-                      <><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copier</>
-                    )}
-                  </button>
-                  <button
-                    onClick={handleExportPDF}
-                    style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 8, border: '1.5px solid var(--success-border)', background: 'var(--success-soft)', color: 'var(--success)', fontSize: '0.925rem', fontWeight: 600, cursor: 'pointer' }}>
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
-                    </svg>
-                    PDF
-                  </button>
-                  <button
-                    onClick={handleShare}
-                    style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 8, border: '1.5px solid var(--seance-border)', background: shared ? 'var(--seance-soft)' : 'white', color: shared ? 'var(--seance)' : 'var(--seance)', fontSize: '0.925rem', fontWeight: 600, cursor: 'pointer' }}>
-                    {shared ? (
-                      <><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Envoyé</>
-                    ) : (
-                      <><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>Partager</>
-                    )}
-                  </button>
-                </div>
               </div>
               <MarkdownFiche markdown={fiche.markdown} />
-            </div>
-            <div className="ai-footer">
-              <div className="ai-dot" />
-              <p>Vous avez prescrit ces exercices. Arrêtez en cas de douleur intense ou de symptôme inhabituel et contactez votre thérapeute.</p>
             </div>
           </div>
         )}
@@ -505,25 +256,9 @@ export function FicheExerciceIA({ apiKey, patient, zone, patientKey, profession,
           )}
           {fiche && !loading && (
             <>
-              <button
-                onClick={handleShare}
-                style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-lg)', background: shared ? 'var(--seance-soft)' : 'var(--seance)', border: shared ? '1.5px solid var(--seance-border)' : 'none', color: shared ? 'var(--seance)' : 'white', fontSize: '1rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-                {shared ? 'Copié — prêt à envoyer au patient' : 'Envoyer au patient'}
-              </button>
-              <button
-                onClick={handleExportPDF}
-                style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-lg)', background: 'var(--success-soft)', border: '1.5px solid var(--success-border)', color: 'var(--success)', fontSize: '1rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
-                </svg>
-                Exporter en PDF
-              </button>
-              <button
-                onClick={() => { setFiche(null); setNotesSeance(fiche.notesSeance) }}
-                style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-lg)', border: '1.5px solid var(--border-color)', background: 'var(--surface)', color: 'var(--text-muted)', fontSize: '1rem', fontWeight: 600, cursor: 'pointer' }}>
-                Modifier les notes et regénérer
-              </button>
+              <PdfButtons shareLabel="Envoyer au patient"
+                build={() => buildExerciseSheet({ patient, zone, praticien, date: new Date(fiche.generatedAt), exercises: fromMarkdown(fiche.markdown) })} />
+              <button type="button" className="ui-btn" onClick={() => { setFiche(null); setNotesSeance(fiche.notesSeance) }}>Changer les exercices</button>
             </>
           )}
         </div>

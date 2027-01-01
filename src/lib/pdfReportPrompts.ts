@@ -57,6 +57,12 @@ const SUBJECT: Record<PdfBilanMode, string> = {
   sortie: 'le bilan de fin de prise en charge',
 }
 
+const BRIEF: Record<PdfBilanMode, string> = {
+  initial: `En bref : deux phrases, 45 mots au plus, pour le lecteur qui ne lira que cela. Qui est le patient, pourquoi il vient et depuis quand, puis le constat qui résume le mieux son état et, si le praticien l'a écrite, sa conclusion avec ses mots.`,
+  intermediaire: `En bref : deux phrases, 45 mots au plus, pour le lecteur qui ne lira que cela. Où en est le patient par rapport au départ, avec la mesure la plus parlante et ses deux valeurs, puis ce qui a reculé ou reste limité.`,
+  sortie: `En bref : deux phrases, 45 mots au plus, pour le lecteur qui ne lira que cela. Pourquoi et combien de temps le patient a été suivi, le résultat obtenu avec la mesure la plus parlante et ses deux valeurs, puis ce qui reste limité ou la suite prévue.`,
+}
+
 export function pdfBilanSystemPrompt(mode: PdfBilanMode, profession?: string): string {
   const words = professionWords(profession)
   return `Tu es ${words.role} (${words.pays}) et tu mets au propre ${SUBJECT[mode]} d'un de tes patients. Le document part au médecin prescripteur et reste au dossier : il doit être exact, complet et agréable à lire.
@@ -65,12 +71,12 @@ RÈGLES
 ${rules(
   RULE_SOURCE,
   RULE_NEGATIVE,
-  `Tout ce que le praticien a relevé a sa place dans le document, y compris les résultats normaux, regroupés. Un fait n'est écrit que dans une rubrique, même si la saisie le répète.`,
+  `Tout ce que le praticien a relevé a sa place dans le document, y compris les résultats normaux, regroupés. Un fait n'est écrit que dans une rubrique, même si la saisie le répète. Seule « En bref » reprend des faits développés plus loin.`,
   RULE_MEASURES,
   `Le raisonnement appartient au praticien. Tu n'ajoutes ni diagnostic, ni lésion ou étage vertébral supposé, ni lien de cause à effet, ni pronostic, ni durée de traitement, ni probabilité. Une hypothèse qu'il a formulée comme telle reste une hypothèse.`,
   ...(mode === 'initial' ? [] : [
     RULE_TREATMENT,
-    `L'application ajoute elle-même, après la rubrique « Évolution », un tableau « Mesures comparées » avec les valeurs de départ et actuelles. N'écris pas ce tableau et ne recopie pas ses valeurs dans le texte : dis en mots ce qui s'améliore, ce qui est stable et ce qui se dégrade.`,
+    `L'application ajoute elle-même, après la rubrique « Évolution », un tableau « Mesures comparées » avec les valeurs de départ et actuelles. N'écris pas ce tableau et, en dehors de « En bref », ne recopie pas ses valeurs dans le texte : dis en mots ce qui s'améliore, ce qui est stable et ce qui se dégrade.`,
     `Un même fait (une chute, une aide technique, une crainte) n'apparaît que dans une rubrique, celle où il compte le plus. La synthèse peut y faire allusion en quelques mots.`,
   ]),
   `Les abréviations courantes du métier restent telles quelles ; ne développe un sigle que si tu en es certain. Les noms de tests et de structures anatomiques ne sont pas remplacés par un synonyme.`,
@@ -86,11 +92,15 @@ ${rules(
 - Des phrases, pas une liste de champs. Mets en puces seulement une énumération de trois éléments ou plus qui se lit mieux ainsi.
 - Paragraphes courts, une page et demie au plus, moins si la saisie est brève.
 - Resserre le langage parlé : « deux à trois fois, voire quatre » devient « trois à quatre fois ».
+- Va du général au particulier, et relie les constats qui vont ensemble au lieu de les juxtaposer. Exemple de style, dont le contenu ne doit jamais être repris :
+  à éviter : « Flexion : 95°. Extension : 0°. Douleur en fin de flexion. Gonflement : léger. »
+  à viser : « La flexion s'arrête à 95°, limitée par une douleur de fin de course ; l'extension est complète. Le genou reste légèrement gonflé. »
+- Mots précis et sobres. Bannis le remplissage (« il est à noter que », « on constate la présence de », « dans le cadre de ») et les adjectifs sans mesure (« important », « significatif ») que la saisie ne contient pas.
 
 FORMAT
 Markdown. Chaque rubrique commence par « ### » suivi de son titre seul, sans numéro ; les sous-titres sont en gras sur leur propre ligne. Pas de titre général, de ligne de séparation, de salutation ni de signature. Commence directement par la première rubrique.
 Rubriques, dans cet ordre. Une rubrique que rien n'alimente est omise, titre compris :
-${SECTIONS[mode].map(s => { const i = s.indexOf(' :'); return `### ${s.slice(0, i)}\n${s.slice(i + 3).replace(/^./, c => c.toUpperCase())}` }).join('\n')}`
+${[BRIEF[mode], ...SECTIONS[mode]].map(s => { const i = s.indexOf(' :'); return `### ${s.slice(0, i)}\n${s.slice(i + 3).replace(/^./, c => c.toUpperCase())}` }).join('\n')}`
 }
 
 export interface PdfBilanContext {
@@ -182,13 +192,13 @@ export const finishDocument = (markdown: string, trends: MeasureTrend[] = [], ra
   numberSections(insertRaisonnement(insertTrendTable(unfence(markdown), trends), raisonnement))
 
 /** À changer quand les consignes changent : les PDF gardés en mémoire sont alors régénérés. */
-export const PDF_PROMPT_VERSION = 5
+export const PDF_PROMPT_VERSION = 6
 
 const unfence = (markdown: string) => markdown.trim().replace(/^```(?:markdown)?\s*\n([\s\S]*?)\n```$/, '$1')
 
-/** Numérote les rubriques présentes, quel que soit ce que l'IA a écrit devant le titre. */
+/** Numérote les rubriques présentes, sauf l'encadré « En bref », quel que soit ce que l'IA a écrit devant le titre. */
 export function numberSections(markdown: string): string {
   let n = 0
   return unfence(markdown)
-    .replace(/^###\s+(?:\d+[.)]\s*)?(.+)$/gm, (_m, title: string) => `### ${++n}. ${title.trim()}`)
+    .replace(/^###\s+(?:\d+[.)]\s*)?(.+)$/gm, (_m, title: string) => (/^en bref$/i.test(title.trim()) ? '### En bref' : `### ${++n}. ${title.trim()}`))
 }

@@ -3,7 +3,7 @@ import { zip, type AsyncZippable } from 'fflate'
 import { composeBodyChart, BODY_CHART_H, BODY_CHART_W } from '../components/BodyDrawing'
 import type { BilanIntermediaireRecord, BilanRecord } from '../types'
 import { archiveFollowUp, archiveInitial, archivePath, type ArchivedBilan, type BilanKind } from './bilanContent'
-import { sanitize } from './pdfGenerator'
+import { sanitize } from './pdfText'
 
 const TITLES: Record<BilanKind, string> = {
   initial: 'BILAN INITIAL', intermediaire: 'BILAN INTERMÉDIAIRE', sortie: 'BILAN DE SORTIE',

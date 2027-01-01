@@ -51,7 +51,8 @@ test('Résumé d\'un bilan avec objectifs en Array ne crash pas (page blanche)',
   await bilanTile.click()
   await page.waitForTimeout(400)
 
-  const resumeBtn = page.getByRole('button', { name: /^Résumé$/ })
+  await page.getByRole('button', { name: 'Plus', exact: true }).click()
+  const resumeBtn = page.getByRole('button', { name: /^Résumé/ })
   await expect(resumeBtn).toBeVisible({ timeout: 4000 })
   await resumeBtn.click()
   await page.waitForTimeout(500)

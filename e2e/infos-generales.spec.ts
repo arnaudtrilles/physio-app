@@ -16,7 +16,10 @@ test('profession et antécédents restent dans le bilan, sans passer au patient 
     await page.getByRole('button', { name: 'Patients', exact: true }).first().click()
     await page.getByRole('region', { name: 'Liste des patients' }).getByRole('button', { name }).click()
     await page.getByText(/Bilan n°1/).first().click()
-    await page.getByRole('button', { name: /^(Reprendre le bilan|Modifier)$/ }).first().click()
+    const more = page.getByRole('button', { name: 'Plus', exact: true })
+    await page.getByRole('button', { name: 'Reprendre le bilan' }).or(more).first().waitFor()
+    if (await more.count()) await more.click()
+    await page.getByRole('button', { name: /^(Reprendre le bilan|Modifier)/ }).first().click()
     const header = page.getByRole('button', { name: /Infos générales/ })
     if (await header.getAttribute('aria-expanded') === 'false') await header.click()
   }

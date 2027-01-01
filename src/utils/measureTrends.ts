@@ -128,7 +128,8 @@ export function insertTrendTable(markdown: string, trends: MeasureTrend[]): stri
   if (!table) return markdown
   const parts = markdown.trim().split(/^(?=### )/m)
   const at = parts.findIndex(p => /^###\s+(?:\d+[.)]\s*)?Évolution/i.test(p))
-  parts.splice(at >= 0 ? at + 1 : Math.min(1, parts.length), 0, `### Mesures comparées\n${table}\n\n`)
+  const first = /^###\s+En bref/i.test(parts[0] ?? '') ? 2 : 1
+  parts.splice(at >= 0 ? at + 1 : Math.min(first, parts.length), 0, `### Mesures comparées\n${table}\n\n`)
   return parts.map(p => p.trimEnd()).join('\n\n')
 }
 

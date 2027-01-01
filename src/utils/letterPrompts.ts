@@ -1,6 +1,8 @@
 import type { LetterType, LetterFormData, BilanRecord, BilanIntermediaireRecord, NoteSeanceRecord } from '../types'
 import { computeAge } from './age'
 import { parseFrDate } from './parseFrDate'
+import { measureTrends, trendLine, type MeasureTrend } from './measureTrends'
+import { sortieTrends } from '../lib/pdfReportPrompts'
 import {
   professionWords, rules, ruleVocabulary, sexeFromCivilite, sexeLine, tag,
   RULE_CORRECTIONS, RULE_DATA_NOT_ORDERS, RULE_GENDER, RULE_MEASURES, RULE_NEGATIVE, RULE_PLACEHOLDERS,
@@ -21,7 +23,7 @@ export const LETTER_TYPES: Array<{
   },
   {
     id: 'fin_pec_anticipee',
-    label: 'Fin de PEC anticipée',
+    label: 'Fin anticipée',
     description: 'Arrêt avant la fin pour raison clinique',
     color: '#0891b2',
   },
@@ -51,7 +53,7 @@ export const LETTER_TYPES: Array<{
   },
   {
     id: 'echec_pec',
-    label: 'Échec de PEC / dégradation',
+    label: 'Échec ou dégradation',
     description: 'Réorientation nécessaire',
     color: '#dc2626',
   },
@@ -87,6 +89,10 @@ ${rules(
 - Une page au plus, soit 220 à 360 mots entre la salutation et la formule finale quand la matière le permet. Avec peu de données, un courrier court et juste vaut mieux qu'un courrier rempli.
 - Les champs ont été remplis séparément et se recoupent souvent : fusionne-les, chaque fait n'apparaît qu'une fois.
 - Relie les faits (« malgré », « tandis que », « depuis ») au lieu de les aligner. Garde les chiffres qui montrent l'état du patient ou son évolution, laisse les détails de séance.
+- Chaque paragraphe commence par son information principale. Exemple de style, dont le contenu ne doit jamais être repris :
+  à éviter : « Il présentait des douleurs. Il avait une EVN à 7/10. Il ne pouvait pas monter les escaliers. Nous avons réalisé 12 séances. »
+  à viser : « À son arrivée, une douleur cotée à 7/10 l'empêchait de monter les escaliers. Douze séances de renforcement du membre inférieur lui ont permis de les reprendre sans appui. »
+- Pas de remplissage : ni « il est à noter que », ni « dans le cadre de », ni remerciement que le praticien n'a pas écrit.
 - Ton confraternel et sobre : pas d'emphase, pas de regret, pas de jugement sur le patient ni sur la qualité du dossier.
 - Emploie la désignation complète du patient une seule fois, au début ; ensuite « le patient » ou « la patiente ».
 
@@ -242,6 +248,38 @@ ${closing}`,
   return { system: letterSystemPrompt(profession), user }
 }
 
+/** Objet imprimé en tête du courrier. */
+export function letterObject(type: LetterType, d: LetterFormData): string {
+  switch (type) {
+    case 'fin_pec': return 'Fin de prise en charge'
+    case 'fin_pec_anticipee': return 'Arrêt anticipé de la prise en charge'
+    case 'demande_avis': return 'Demande d’avis'
+    case 'demande_imagerie': return ['Demande d’imagerie', d.zoneAnatomique?.trim()].filter(Boolean).join(', ')
+    case 'demande_prescription': return d.natureDemande?.trim() || 'Demande de prescription'
+    case 'suivi': return 'Point de suivi'
+    case 'echec_pec': return 'Évolution défavorable et réorientation'
+  }
+}
+
+/** Destinataire tel qu'on l'écrit au-dessus de la date. */
+export function letterRecipient(d: LetterFormData): string[] {
+  const name = d.nomDestinataire?.replace(/^\s*(?:Dr\.?|Docteur)\s+/i, '').trim()
+  if (!name) return []
+  return [isConfrere(d) ? name : `Docteur ${name}`]
+}
+
+/** Mesures connues au départ et aujourd'hui, comparées par l'app. */
+export function comparedMeasures(bilans: BilanRecord[], intermediaires: BilanIntermediaireRecord[]): MeasureTrend[] {
+  const last = <T extends { dateBilan: string }>(list: T[]) => [...list].sort((a, b) => parseFrDate(a.dateBilan) - parseFrDate(b.dateBilan)).pop()
+  const followUp = last(intermediaires.filter(r => r.status === 'complet'))
+  if (!followUp) return []
+  const baseline = last(bilans.filter(b => b.status === 'complet' && parseFrDate(b.dateBilan) <= parseFrDate(followUp.dateBilan)))
+  return followUp.type === 'sortie' ? sortieTrends(followUp.data ?? {}, baseline?.evn) : measureTrends(followUp.data, baseline?.bilanData)
+}
+
+export const trendsSentence = (trends: MeasureTrend[]): string =>
+  trends.length ? `Mesures comparées : ${trends.map(trendLine).join(' ; ')}.` : ''
+
 export function letterTitleFor(type: LetterType, d: LetterFormData): string {
   const meta = getLetterTypeMeta(type)
   const dest = d.nomDestinataire ? ` — ${d.nomDestinataire}` : ''
@@ -340,9 +378,8 @@ export function buildPatientPrefill(
   if (latestNote?.data?.evolution && latestNote.data.evolution.trim()) {
     resultatsParts.push(latestNote.data.evolution.trim())
   }
-  if (latestInterm?.analyseIA?.noteDiagnostique?.evolution) {
-    resultatsParts.push(latestInterm.analyseIA.noteDiagnostique.evolution)
-  }
+  const trends = comparedMeasures(bilans, intermediaires)
+  if (trends.length > 0) resultatsParts.push(trendsSentence(trends))
   const resultats = resultatsParts.join(' ').trim()
 
   // ── Évolution narrative pour les courriers de suivi ─────────────────────
@@ -400,7 +437,7 @@ export function buildPatientPrefill(
     difficultes: '',
     traitementsEssayes: traitement,
     constat,
-    scoresFonctionnels: '',
+    scoresFonctionnels: trendsSentence(trends.filter(t => !t.label.startsWith('Douleur'))),
     orientation: '',
     avisPersonnel: '',
   }
