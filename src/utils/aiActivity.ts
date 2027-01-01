@@ -11,8 +11,10 @@ let nextId = 0
 const listeners = new Set<() => void>()
 const set = (next: AiActivity[]) => { activities = next; listeners.forEach(l => l()) }
 
-export const STEP_READ = 'Lit les informations transmises'
-export const STEP_PREPARE = 'Organise les informations avant d’écrire'
+// Courtes : elles s'affichent dans le bouton pressé.
+export const STEP_START = 'Se prépare'
+export const STEP_READ = 'Lit le dossier'
+export const STEP_PREPARE = 'Organise les faits'
 export const STEP_WRITE = 'Rédige'
 
 export function startActivity(task: string): { step: (step: string) => void; end: () => void } {
@@ -27,13 +29,24 @@ export function startActivity(task: string): { step: (step: string) => void; end
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
 export const useAiActivities = (): AiActivity[] => useSyncExternalStore(subscribe, () => activities)
 
+// Tâches déjà montrées dans le bouton qui les a lancées. `undefined` : toutes.
+let claims: (string | undefined)[] = []
+export function claimActivity(task?: string): () => void {
+  claims = [...claims, task]
+  set([...activities])
+  return () => { claims = claims.filter((_, i) => i !== claims.indexOf(task)); set([...activities]) }
+}
+/** Générations sans bouton visible : lancées en arrière-plan, ou écran quitté entre-temps. */
+export const useBackgroundActivities = (): AiActivity[] =>
+  useAiActivities().filter(a => !claims.some(c => c === undefined || c === a.task))
+
 /** Rubriques des réponses structurées, telles que l'écran les nomme. */
 const FIELDS: Record<string, string> = {
   anamnese: 'Anamnèse', symptomatologie: 'Symptomatologie', drapeaux: 'Drapeaux', examenClinique: 'Examen clinique',
   testsSpecifiques: 'Tests spécifiques', projetTherapeutique: 'Projet thérapeutique', conseilsPatient: 'Conseils au patient',
   resume: 'Résumé', tableauInitial: 'Tableau initial', evolutionClinique: 'Évolution clinique', progression: 'Chronologie',
   interventionsRealisees: 'Traitement réalisé', etatActuel: 'État actuel', pointsForts: 'Ce qui a progressé', pointsVigilance: 'Ce qui n’a pas progressé',
-  essentiel: 'L’essentiel', regards: 'Les rapprochements', ecarts: 'Les écarts', suites: 'Ce qui a suivi', suspens: 'Ce qui reste en suspens', questions: 'Les questions',
+  essentiel: 'L’essentiel', regards: 'Les rapprochements', ecarts: 'Les écarts', suites: 'Ce qui a suivi', suspens: 'Ce qui reste en suspens',
 }
 
 /** Étape en cours d'après le texte déjà reçu : la dernière rubrique commencée. */

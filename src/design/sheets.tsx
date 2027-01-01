@@ -64,7 +64,7 @@ export function BottomSheet({ open, onClose, title, subtitle, children, maxHeigh
   if (!open) return null
   // Hors du flux : un parent animé ou défilant rognerait la feuille.
   return createPortal(
-    <div className="ui-sheet-backdrop" onClick={dismiss}>
+    <div className="ui-sheet-backdrop" onClick={dismiss} style={closing ? { background: 'transparent', transition: 'background 0.3s ease' } : undefined}>
       <div
         role="dialog"
         aria-modal="true"

@@ -57,6 +57,10 @@ export const rules = (...items: string[]): string => items.map((r, i) => `${i + 
 
 export const tag = (name: string, content: string): string => `<${name}>\n${content.trim()}\n</${name}>`
 
+/** « Gériatrie » nomme un type de bilan : écrit comme une zone, l'IA en fait un service hospitalier. */
+export const zoneLine = (zone: string): string =>
+  /^gériatrie$/i.test(zone.trim()) ? '- Bilan gériatrique, patient âgé suivi en libéral (n’écris pas « en gériatrie »)' : `- Zone : ${zone}`
+
 export type SexePrompt = 'feminin' | 'masculin' | null | undefined
 export const sexeLine = (sexe: SexePrompt): string => `SEXE_PATIENT : ${sexe || 'inconnu'}`
 

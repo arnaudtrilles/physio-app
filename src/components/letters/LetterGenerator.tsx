@@ -1,4 +1,6 @@
-import { ScreenHeader } from '../../design/ui'
+import { ConfirmDialog, ScreenHeader } from '../../design/ui'
+import { BottomSheet } from '../../design/sheets'
+import { AiProgress } from '../ui/AiProgress'
 import { IconLock } from '../../design/icons'
 import { useMemo, useState } from 'react'
 import { PdfButtons } from '../PdfButtons'
@@ -143,7 +145,6 @@ export function LetterGenerator(props: LetterGeneratorProps) {
   const [showHistory, setShowHistory] = useState(false)
   const [deletingId, setDeletingId] = useState<number | null>(null)
   const [piiWarnings, setPiiWarnings] = useState<PIIMatch[] | null>(null)
-  const [piiAcknowledged, setPiiAcknowledged] = useState(false)
   // Champ en cours de confection IA (Haiku) — pour afficher le spinner sur le bon bouton.
   const [confectingField, setConfectingField] = useState<ConfectableField | null>(null)
 
@@ -228,13 +229,13 @@ export function LetterGenerator(props: LetterGeneratorProps) {
     setGenError('')
   }
 
-  const handleGenerate = async () => {
+  const handleGenerate = async (checked = false) => {
     if (!type) return
 
     // ── Scan PII des champs texte libre avant génération ──────────────────
     // Détecte les noms/téléphones/NIR/etc. que le praticien aurait pu oublier
     // de pseudonymiser manuellement dans des champs "notes libres".
-    if (!piiAcknowledged) {
+    if (!checked) {
       const warnings = scanFormForPII(form)
       if (warnings.length > 0) {
         setPiiWarnings(warnings)
@@ -280,7 +281,6 @@ export function LetterGenerator(props: LetterGeneratorProps) {
         resultLength: cleaned.length,
       })
       // Reset flags pour la prochaine génération
-      setPiiAcknowledged(false)
       setPiiWarnings(null)
     } catch (e) {
       if (e instanceof ClaudeAuthError) {
@@ -451,7 +451,7 @@ export function LetterGenerator(props: LetterGeneratorProps) {
                 })}
                 onDone={handleSaveFinal}
               />
-              <button type="button" className="ui-btn" onClick={handleGenerate} disabled={generating}>{generating ? 'Rédaction…' : 'Rédiger à nouveau'}</button>
+              <button type="button" className="ui-btn" onClick={() => handleGenerate()} disabled={generating}>{generating ? <AiProgress task="Courrier" /> : 'Rédiger à nouveau'}</button>
             </div>
           </div>
         )}
@@ -466,92 +466,38 @@ export function LetterGenerator(props: LetterGeneratorProps) {
           )}
           <div style={{ display: 'flex', gap: 10, width: '100%' }}>
             <button type="button" className="ui-btn" onClick={handleSaveDraft}>Brouillon</button>
-            <button type="button" className="ui-btn primary grow" onClick={handleGenerate} disabled={generating || missingApiKey}>{generating ? 'Rédaction…' : 'Confectionner le courrier'}</button>
+            <button type="button" className="ui-btn primary grow" onClick={() => handleGenerate()} disabled={generating || missingApiKey}>{generating ? <AiProgress task="Courrier" /> : 'Confectionner le courrier'}</button>
           </div>
         </div>
       )}
 
-      {/* ── Alerte PII détectée dans un champ texte libre ─── */}
-      {piiWarnings && piiWarnings.length > 0 && (
-        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2100, padding: '1rem' }}>
-          <div style={{ background: 'var(--surface)', borderRadius: 'var(--radius-xl)', width: '100%', maxWidth: 520, boxShadow: 'var(--shadow-2xl)', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ padding: '1.1rem 1.3rem 0.8rem', borderBottom: '1px solid var(--border-color)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-                <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--warning-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--warning)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                </div>
-                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--primary-dark)' }}>Données potentiellement identifiantes détectées</h3>
-              </div>
-              <p style={{ margin: '6px 0 0 42px', fontSize: '0.975rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
-                Le système a détecté des éléments susceptibles d'identifier le patient ou un tiers dans les champs texte libre. La pseudonymisation automatique ne traite <strong>pas</strong> ces champs — vérifiez et modifiez avant de générer le courrier.
-              </p>
-            </div>
-            <div style={{ flex: 1, overflowY: 'auto', padding: '0.9rem 1.3rem' }}>
-              {piiWarnings.map((w, i) => (
-                <div key={i} style={{ padding: '0.7rem 0.85rem', background: 'var(--warning-soft)', border: '1px solid var(--warning)', borderRadius: 'var(--radius-md)', marginBottom: 8 }}>
-                  <div style={{ fontSize: '0.925rem', fontWeight: 700, color: 'var(--warning)', letterSpacing: '0.03em', marginBottom: 3 }}>
-                    {w.fieldLabel}
-                  </div>
-                  <div style={{ fontSize: '0.975rem', color: 'var(--warning)', marginBottom: 4 }}>
-                    <strong>Détecté :</strong> {w.reason}
-                  </div>
-                  <div style={{ fontSize: '0.925rem', color: 'var(--warning)', fontFamily: 'Georgia, serif', fontStyle: 'italic', background: 'var(--surface)', padding: '4px 8px', borderRadius: 4, border: '1px solid var(--warning-border)' }}>
-                    « {w.snippet} »
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div style={{ padding: '0.9rem 1.3rem', borderTop: '1px solid var(--border-color)', display: 'flex', gap: 10 }}>
-              <button
-                onClick={() => { setPiiWarnings(null); setPiiAcknowledged(false) }}
-                style={{ flex: 1, padding: '0.75rem', borderRadius: 'var(--radius-lg)', background: 'var(--primary)', color: 'white', border: 'none', fontWeight: 700, fontSize: '1rem', cursor: 'pointer' }}>
-                Corriger
-              </button>
-              <button
-                onClick={() => { setPiiAcknowledged(true); setPiiWarnings(null); handleGenerate() }}
-                style={{ flex: 1, padding: '0.75rem', borderRadius: 'var(--radius-lg)', background: 'var(--secondary)', color: 'var(--text-main)', border: '1px solid var(--border-color)', fontWeight: 600, fontSize: '0.975rem', cursor: 'pointer' }}>
-                Ignorer et continuer
-              </button>
-            </div>
+      {/* ── Éléments identifiants oubliés dans un champ libre ─── */}
+      <BottomSheet open={!!piiWarnings?.length} onClose={() => setPiiWarnings(null)} title="Un nom ou un contact à retirer ?"
+        subtitle="Vos textes partent à l’IA. Le nom du patient est masqué, mais ces passages pourraient désigner quelqu’un d’autre."
+        footer={(
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button type="button" className="ui-btn grow" onClick={() => setPiiWarnings(null)}>Corriger</button>
+            <button type="button" className="ui-btn primary grow" onClick={() => { setPiiWarnings(null); void handleGenerate(true) }}>C’est bon, continuer</button>
           </div>
-        </div>
-      )}
+        )}>
+        <ul className="plain-list">
+          {(piiWarnings ?? []).map((w, i) => <li key={i}><b>{w.fieldLabel}</b><br />« {w.snippet} »<br /><small>{w.reason}</small></li>)}
+        </ul>
+      </BottomSheet>
 
-      {/* ── Confirmation suppression courrier ─── */}
       {deletingId !== null && (
-        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: '1.5rem' }}>
-          <div style={{ background: 'var(--surface)', padding: '1.5rem', borderRadius: 'var(--radius-xl)', width: '100%', maxWidth: 360, boxShadow: 'var(--shadow-2xl)' }}>
-            <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--primary-dark)' }}>Supprimer ce courrier ?</h3>
-            <p style={{ fontSize: '0.975rem', color: 'var(--text-main)', lineHeight: 1.5, margin: '0.6rem 0 1.25rem' }}>
-              Cette action est irréversible.
-            </p>
-            <div style={{ display: 'flex', gap: '0.75rem' }}>
-              <button
-                onClick={() => setDeletingId(null)}
-                style={{ flex: 1, padding: '0.7rem', borderRadius: 'var(--radius-lg)', background: 'var(--secondary)', border: '1px solid var(--border-color)', color: 'var(--text-main)', fontWeight: 600, fontSize: '1rem', cursor: 'pointer' }}>
-                Annuler
-              </button>
-              <button
-                onClick={() => {
-                  if (deletingId !== null) {
-                    onDelete(deletingId)
-                    // Si on supprime le courrier en cours d'édition, revenir à la sélection
-                    if (editingId === deletingId) {
-                      setEditingId(null)
-                      setCreatedAt('')
-                      setPhase('select')
-                      setType(null)
-                    }
-                  }
-                  setDeletingId(null)
-                  showToast('Courrier supprimé', 'success')
-                }}
-                style={{ flex: 1, padding: '0.7rem', borderRadius: 'var(--radius-lg)', background: 'var(--danger)', border: 'none', color: 'white', fontWeight: 700, fontSize: '1rem', cursor: 'pointer' }}>
-                Supprimer
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmDialog title="Supprimer ce courrier ?" confirmLabel="Supprimer" danger onCancel={() => setDeletingId(null)} onConfirm={() => {
+          onDelete(deletingId)
+          // Courrier en cours d'édition : retour à la sélection.
+          if (editingId === deletingId) {
+            setEditingId(null)
+            setCreatedAt('')
+            setPhase('select')
+            setType(null)
+          }
+          setDeletingId(null)
+          showToast('Courrier supprimé', 'success')
+        }}>Cette action est définitive.</ConfirmDialog>
       )}
     </div>
   )

@@ -294,7 +294,6 @@ export interface Lecture {
   suites: { fait: string; suite: string; source: string }[]
   suspens: LectureFact[]
   patient: LectureFact[]
-  questions: string[]
 }
 
 export interface AnalyseSeanceMini {

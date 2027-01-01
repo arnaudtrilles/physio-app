@@ -1,3 +1,4 @@
+import { AiProgress } from '../ui/AiProgress'
 import { useState } from 'react'
 import type { ExerciceDomicile, ExerciceProtocole } from '../NoteSeance'
 import { DictableTextarea } from '../VoiceMic'
@@ -90,7 +91,7 @@ export function HomeExercises({ exercises, onChange, onGenerate, onExport }: Pro
       {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
       <div className="ui-row-actions">
         {text.trim() && <button type="button" className="ui-btn small" disabled={busy} onClick={addPlain}>Ajouter tel quel</button>}
-        {text.trim() && onGenerate && <button type="button" className="ui-btn soft small" disabled={busy} onClick={() => { void generate() }}>{busy ? <span className="spinner-sm" /> : <IconSparkles size={17} />}{busy ? 'Mise en forme…' : 'Rédiger la fiche'}</button>}
+        {text.trim() && onGenerate && <button type="button" className="ui-btn soft small" disabled={busy} onClick={() => { void generate() }}>{busy ? <AiProgress size={20} /> : <><IconSparkles size={17} />Rédiger la fiche</>}</button>}
         {!text.trim() && exercises.length > 0 && onExport && <button type="button" className="ui-btn small" onClick={() => onExport(exercises)}><IconDownload size={17} />Fiche patient en PDF</button>}
       </div>
     </div>

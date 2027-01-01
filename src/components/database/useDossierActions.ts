@@ -141,7 +141,6 @@ export function useDossierActions() {
     lectureSource,
     readDossier: async (doc: LectureDoc) => {
       if (!apiKey) { showToast('La lecture n’est pas disponible pour le moment.', 'error'); return }
-      showToast('Lecture du dossier en cours…', 'info')
       const { record } = doc
       try {
         const { user, hash } = lectureSource(doc)

@@ -23,8 +23,8 @@ const MEASURES: Record<string, [label: string, better: Better, unit?: string]> =
   tug: ['TUG', 'low', ' s'], cinqLeverTime: ['5 levers de chaise', 'low', ' s'], sppbTotal: ['SPPB', 'high', '/12'], tinetti: ['Tinetti', 'high', '/28'],
   sppbEquilibre: ['SPPB, équilibre', 'high', '/4'], sppbVitesse: ['SPPB, vitesse de marche', 'high', '/4'], sppbLever: ['SPPB, lever de chaise', 'high', '/4'],
   equilibreUnipodal: ['Équilibre unipodal', 'high', ' s'], vitesseMarche: ['Vitesse de marche', 'high', ' m/s'],
-  fesI: ['FES-I (peur de tomber)', 'low'], miniGds: ['Mini GDS', 'low'], fried: ['Critères de Fried', 'low'],
-  katzAdl: ['Katz ADL', 'high'], lawtonIadl: ['Lawton IADL', 'high'], mnaSf: ['MNA-SF (nutrition)', 'high'], doubleTache: ['Double tâche', null],
+  fesI: ['FES-I (peur de tomber)', 'low', '/64'], miniGds: ['Mini GDS', 'low', '/4'], fried: ['Critères de Fried', 'low', '/5'],
+  katzAdl: ['Katz ADL', 'high', '/6'], lawtonIadl: ['Lawton IADL', 'high', '/8'], mnaSf: ['MNA-SF (nutrition)', 'high', '/14'], doubleTache: ['Double tâche', null],
   ndi: ['NDI', 'low'], had: ['Échelle HAD', 'low'], dn4: ['DN4', 'low'], painDetect: ['painDETECT', 'low'],
   sensibilisation: ['Sensibilisation centrale (CSI)', 'low'], sensiC: ['Sensibilisation centrale (CSI)', 'low'],
   startBack: ['STarT Back', 'low'], orebro: ['Örebro', 'low'], fabq: ['FABQ', 'low'], eifel: ['EIFEL / Roland Morris', 'low'],
@@ -45,14 +45,37 @@ const num = (v: string): number | null => {
   return m ? Number(m[1].replace(',', '.')) : null
 }
 
+/** « A:12 / D:6 », « Phys 20/24 · Trav 35/42 » : une valeur par sous-échelle. */
+const parts = (v: string): [string, number][] =>
+  [...v.matchAll(/(\p{L}+)\.?\s*:?\s*(\d+(?:[.,]\d+)?)/gu)].map(m => [m[1].toLowerCase(), Number(m[2].replace(',', '.'))])
+
+/** Sens d'un score composé, seulement si aucune sous-échelle ne va à l'inverse des autres. */
+function compositeTrend(a: string, b: string, sense: Better): Trend | null {
+  const from = parts(a), to = parts(b)
+  if (sense === null || from.length < 2 || from.length !== to.length || from.some(([k], i) => k !== to[i][0])) return null
+  const moves = from.map(([, v], i) => Math.sign(to[i][1] - v))
+  if (moves.every(m => m === 0)) return 'stable'
+  if (moves.includes(1) && moves.includes(-1)) return null
+  return moves.includes(-1) === (sense === 'low') ? 'amelioration' : 'degradation'
+}
+
+/** Abréviations de saisie écrites en clair, avec leur maximum. */
+export function spellScore(key: string, value: string): string {
+  const unit = MEASURES[key]?.[2]
+  if (unit?.startsWith('/') && /^\d+(?:[.,]\d+)?$/.test(value)) return `${value.replace('.', ',')}${unit}`
+  if (key === 'had') return value.replace(/^A\s*:\s*(\d+)\s*\/\s*D\s*:\s*(\d+)$/i, 'anxiété $1/21, dépression $2/21')
+  if (key === 'fabq') return value.replace(/^Phys\s*:?\s*(\d+(?:\/\d+)?)\s*[·,;]\s*Trav\s*:?\s*(\d+(?:\/\d+)?)$/i, 'activité physique $1, travail $2')
+  return value
+}
+
 function compare(key: string, initial: unknown, current: unknown, label?: string, better?: Better, unit?: string): MeasureTrend | null {
   const a = str(initial), b = str(current)
   if (!a || !b) return null
   const [known, knownBetter, knownUnit] = MEASURES[key] ?? [key, null]
   const na = num(a), nb = num(b)
   const sense = better === undefined ? knownBetter : better
-  const show = (v: string) => (/^-?\d+(?:[.,]\d+)?$/.test(v) ? `${v.replace('.', ',')}${unit ?? knownUnit ?? ''}` : v)
-  const trend: Trend | null = na === null || nb === null ? null
+  const show = (v: string) => (/^-?\d+(?:[.,]\d+)?$/.test(v) ? `${v.replace('.', ',')}${unit ?? knownUnit ?? ''}` : spellScore(key, v))
+  const trend: Trend | null = na === null || nb === null ? compositeTrend(a, b, sense)
     : na === nb ? 'stable'
     : sense === null ? null
     : (nb < na) === (sense === 'low') ? 'amelioration' : 'degradation'

@@ -2536,7 +2536,8 @@ function App() {
           zone: r.zone ?? '',
           data: r.data ?? {},
         }))
-        const currentZoneLabel = targetBt ? BILAN_ZONE_LABELS[targetBt] : undefined
+        // La zone notée par le praticien (« Genou Gauche »), côté compris.
+        const currentZoneLabel = [...bilans, ...intermediaires, ...notes].find(r => r.zone)?.zone ?? (targetBt ? DEFAULT_ZONE_FOR_BILAN[targetBt] : undefined)
         const closedAntecedents = targetBt ? getClosedAntecedents(patKey, targetBt) : []
         return (
           <Suspense fallback={<LazyFallback />}>
@@ -2566,9 +2567,10 @@ function App() {
                 motif: currentZoneLabel ?? evolutionBilans[0]?.zone ?? '',
                 bilans: evolutionBilans.length + evolutionIntermediaires.length, seances: evolutionSeances.length,
                 dates: [...evolutionBilans, ...evolutionIntermediaires, ...evolutionSeances].map(s => s.date),
+                pain: targetBt ? painFor(patKey, targetBt) : [], compared: trends.some(t => t.initial),
               }
               setPdfPreviewMarkdown(finishDocument(evolutionMarkdown(evolution, facts), trends))
-              setPdfPreviewReview({ source: [source, facts.age, facts.bilans, facts.profession, facts.sport].join('\n'), worsened: trends.filter(t => t.trend === 'degradation').map(t => t.label), hasDocuments: false })
+              setPdfPreviewReview({ source: [source, facts.pain.map(p => p.value).join(' '), facts.age, facts.bilans, facts.profession, facts.sport].join('\n'), worsened: trends.filter(t => t.trend === 'degradation').map(t => t.label), hasDocuments: false })
               setPdfPreviewPain(targetBt ? painFor(patKey, targetBt) : [])
               setPdfPreviewZone(currentZoneLabel ?? '')
               setPdfPreviewTitle('Rapport d’évolution')

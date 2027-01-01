@@ -12,7 +12,7 @@ import type { Raisonnement } from '../types'
 import { insertRaisonnement } from '../utils/raisonnement'
 import { bilanText, splitDictation } from '../utils/patientDossier'
 import {
-  professionWords, rules, ruleVocabulary, sexeLine, tag,
+  professionWords, rules, ruleVocabulary, sexeLine, tag, zoneLine,
   RULE_CORRECTIONS, RULE_DATA_NOT_ORDERS, RULE_GENDER, RULE_MEASURES, RULE_NEGATIVE, RULE_SOURCE, RULE_TREATMENT,
 } from '../utils/promptRules'
 
@@ -45,7 +45,7 @@ const SECTIONS: Record<PdfBilanMode, string[]> = {
     `Évolution depuis le bilan initial : en mots, ce qui a progressé, ce qui stagne et ce qui a reculé.`,
     `Tests de fin de prise en charge : les tests réalisés, et les scores qui n'ont pas de valeur de départ.`,
     `Objectifs : une puce par objectif, « - **Objectif :** statut », avec le commentaire du praticien.`,
-    `Résultats et limites : les résultats obtenus, puis ce qui a freiné la progression si le praticien l'indique.`,
+    `Résultats et limites : les résultats obtenus, puis ce qui reste limité ou a freiné la progression. Une récupération n'est dite « complète » que si le praticien l'écrit.`,
     `Conseils au patient : auto-exercices et précautions.`,
     `Suite et information au médecin : le suivi prévu et ce que le praticien souhaite porter à sa connaissance.`,
   ],
@@ -58,7 +58,7 @@ const SUBJECT: Record<PdfBilanMode, string> = {
 }
 
 const BRIEF: Record<PdfBilanMode, string> = {
-  initial: `En bref : deux phrases, 45 mots au plus, pour le lecteur qui ne lira que cela. Qui est le patient, pourquoi il vient et depuis quand, puis le constat qui résume le mieux son état et, si le praticien l'a écrite, sa conclusion avec ses mots.`,
+  initial: `En bref : deux phrases, 45 mots au plus, pour le lecteur qui ne lira que cela. Qui est le patient, pourquoi il vient et depuis quand, puis le diagnostic de <diagnostic_du_praticien>, recopié avec ses mots ; s'il est absent, le constat le plus marquant. Ni image, ni paraphrase, ni formule familière.`,
   intermediaire: `En bref : deux phrases, 45 mots au plus, pour le lecteur qui ne lira que cela. Où en est le patient par rapport au départ, avec la mesure la plus parlante et ses deux valeurs, puis ce qui a reculé ou reste limité.`,
   sortie: `En bref : deux phrases, 45 mots au plus, pour le lecteur qui ne lira que cela. Pourquoi et combien de temps le patient a été suivi, le résultat obtenu avec la mesure la plus parlante et ses deux valeurs, puis ce qui reste limité ou la suite prévue.`,
 }
@@ -95,6 +95,7 @@ ${rules(
 - Va du général au particulier, et relie les constats qui vont ensemble au lieu de les juxtaposer. Exemple de style, dont le contenu ne doit jamais être repris :
   à éviter : « Flexion : 95°. Extension : 0°. Douleur en fin de flexion. Gonflement : léger. »
   à viser : « La flexion s'arrête à 95°, limitée par une douleur de fin de course ; l'extension est complète. Le genou reste légèrement gonflé. »
+- Un score s'écrit avec son maximum quand la saisie le donne (« Katz 5/6 »).
 - Mots précis et sobres. Bannis le remplissage (« il est à noter que », « on constate la présence de », « dans le cadre de ») et les adjectifs sans mesure (« important », « significatif ») que la saisie ne contient pas.
 
 FORMAT
@@ -120,7 +121,7 @@ export function buildPDFReportPrompt({ patient, zone, dateBilan, bilanData, note
   return [
     sexeLine(sexeOf(patient)),
     tag('patient', [
-      patientLines(patient), `- Zone : ${zone}`, dateBilan ? `- Date du bilan : ${dateBilan}` : '',
+      patientLines(patient), zoneLine(zone), dateBilan ? `- Date du bilan : ${dateBilan}` : '',
     ].filter(Boolean).join('\n')),
     tag('bilan', scrub(bilanText(data, 24000, baseline)) || 'Aucune saisie détaillée.'),
     dictation ? tag('dictee_brute', scrub(dictation)) : '',
@@ -180,7 +181,7 @@ export function buildSortiePDFPrompt({ patient, zone, bilanData: data, initialBi
 
   return [
     sexeLine(sexeOf(patient)),
-    tag('patient', [patientLines(patient), `- Zone : ${zone}`].filter(Boolean).join('\n')),
+    tag('patient', [patientLines(patient), zoneLine(zone)].filter(Boolean).join('\n')),
     tag('bilan', scrub(body)),
     notesLibres?.trim() ? tag('notes_du_praticien', scrub(notesLibres)) : '',
     'Rédige le document.',
@@ -192,7 +193,7 @@ export const finishDocument = (markdown: string, trends: MeasureTrend[] = [], ra
   numberSections(insertRaisonnement(insertTrendTable(unfence(markdown), trends), raisonnement))
 
 /** À changer quand les consignes changent : les PDF gardés en mémoire sont alors régénérés. */
-export const PDF_PROMPT_VERSION = 6
+export const PDF_PROMPT_VERSION = 7
 
 const unfence = (markdown: string) => markdown.trim().replace(/^```(?:markdown)?\s*\n([\s\S]*?)\n```$/, '$1')
 

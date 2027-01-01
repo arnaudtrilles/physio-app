@@ -1,3 +1,5 @@
+import { AiProgress } from '../ui/AiProgress'
+import { KnodeRings } from '../ui/KnodeRings'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { audioExtension, recorderMimeType } from '../../utils/audioFormat'
 import { transcribeAudio, generateNarrativeReport, TranscriptionTransientError } from '../../utils/voiceBilanClient'
@@ -684,7 +686,7 @@ export function BilanVocalMode({ zone, patientKey, initialReport, guide, onChang
 
   if (state === 'transcribing' || state === 'generating') return (
     <div className="voice-live" role="status">
-      <span className="spinner-lg" />
+      {state === 'generating' ? <AiProgress size={76} /> : <KnodeRings size={76} />}
       <h3 className="voice-title">{state === 'transcribing' ? 'Transcription en cours' : 'Rédaction en cours'}</h3>
       <p className="voice-text">{phaseDetail || 'Restez sur cet écran, cela prend quelques instants.'}</p>
     </div>

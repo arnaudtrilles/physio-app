@@ -62,7 +62,10 @@ describe('/api/claude', () => {
     await call({ userPrompt: 'x', preferredModel: 'claude-haiku-4-5-20251001' })
     const [[a], [b]] = create.mock.calls
     expect([a.model, a.output_config.effort, b.model, b.output_config.effort]).toEqual(['claude-sonnet-5-6', 'medium', 'claude-haiku-5-5', 'low'])
-    for (const p of [a, b]) for (const k of ['temperature', 'top_p', 'top_k', 'thinking']) expect(p).not.toHaveProperty(k)
+    for (const p of [a, b]) for (const k of ['temperature', 'top_p', 'top_k']) expect(p).not.toHaveProperty(k)
+    // Sonnet refuse qu'on coupe sa réflexion ; Haiku l'accepte, et la dictée arrive plus vite.
+    expect(a).not.toHaveProperty('thinking')
+    expect(b.thinking).toEqual({ type: 'disabled' })
   })
 
   it('n\'appelle jamais un ancien modèle, même si l\'app ou un vieil onglet le demande', async () => {

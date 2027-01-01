@@ -88,7 +88,7 @@ export function BilanChatBubble({
   } = useVoiceRecorder(onTranscribed, 'question clinique pour assistant IA')
 
   const isRecording = micState === 'recording'
-  const isProcessingVoice = micState === 'transcribing' || micState === 'reformulating'
+  const isProcessingVoice = micState === 'transcribing'
 
   useEffect(() => {
     if (open && scrollRef.current) {
@@ -439,7 +439,7 @@ ${tag('bilan', buildBilanContextBlock())}`
               {isRecording ? (
                 <Waveform bars={bars} />
               ) : isProcessingVoice ? (
-                <ProcessingHint label={micState === 'transcribing' ? 'Transcription…' : 'Reformulation…'} />
+                <ProcessingHint label="Transcription…" />
               ) : (
                 <input
                   ref={inputRef}

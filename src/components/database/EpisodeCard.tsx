@@ -1,3 +1,4 @@
+import { AiProgress } from '../ui/AiProgress'
 import { formatMeasures } from '../session/sessionModel'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { BilanIntermediaireRecord, BilanRecord, BilanType, NoteSeanceRecord } from '../../types'
@@ -212,8 +213,8 @@ function LastSession({ note }: { note: NoteSeanceRecord }) {
   )
 }
 
-function Tile({ icon, children, onClick, busy }: { icon: ReactNode; children: ReactNode; onClick: () => void; busy?: boolean }) {
-  return <button type="button" className="tile" onClick={onClick} disabled={busy}>{busy ? <span className="spinner-sm" /> : icon}{children}</button>
+function Tile({ icon, children, onClick, busy, task }: { icon: ReactNode; children: ReactNode; onClick: () => void; busy?: boolean; task?: string }) {
+  return <button type="button" className="tile" onClick={onClick} disabled={busy}>{busy ? <AiProgress task={task} size={30} /> : <>{icon}{children}</>}</button>
 }
 
 interface FollowUps { interms: BilanIntermediaireRecord[]; notes: NoteSeanceRecord[] }
@@ -278,7 +279,7 @@ function useLecture(doc: LectureDoc) {
         trends={doc.kind === 'suivi' ? measureTrends(data, source.baseline) : []} />
     ),
     tile: (
-      <Tile icon={<IconSparkles size={21} />} busy={busy} onClick={async () => { setBusy(true); await readDossier(doc); setBusy(false) }}>
+      <Tile icon={<IconSparkles size={21} />} busy={busy} task="Lecture du dossier" onClick={async () => { setBusy(true); await readDossier(doc); setBusy(false) }}>
         {lecture ? 'Relire' : 'Lecture du dossier'}
       </Tile>
     ),
@@ -325,7 +326,7 @@ function BilanPanel({ record, num, interms, notes }: FollowUps & { record: Bilan
       <div className="tiles">
         {lecture.tile}
         <Tile icon={<IconFlag size={21} />} onClick={() => setReasoning(true)}>Raisonnement</Tile>
-        <Tile icon={<IconFileText size={21} />} busy={exportingRecordId === record.id} onClick={() => exportBilanFromRecord(record)}>Bilan PDF</Tile>
+        <Tile icon={<IconFileText size={21} />} task="Bilan PDF" busy={exportingRecordId === record.id} onClick={() => exportBilanFromRecord(record)}>Bilan PDF</Tile>
         <MoreTile title={`Bilan n°${num}`} actions={[
           { label: 'Compte rendu', description: 'Le bilan remis en forme, à lire à l’écran', icon: <IconClipboard size={19} />, onClick: () => openReport(record) },
           { label: 'Résumé', description: 'L’essentiel du bilan en un coup d’œil', icon: <IconBookOpen size={19} />, onClick: () => setResumeBilan({ record, bilanNum: num }) },
@@ -364,7 +365,7 @@ function IntermPanel({ rec }: { rec: BilanIntermediaireRecord }) {
       {lecture.panel}
       <div className="tiles">
         {lecture.tile}
-        <Tile icon={<IconFileText size={21} />} busy={exportingRecordId === rec.id} onClick={() => exportInterm(rec)}>Bilan PDF</Tile>
+        <Tile icon={<IconFileText size={21} />} task="Bilan PDF" busy={exportingRecordId === rec.id} onClick={() => exportInterm(rec)}>Bilan PDF</Tile>
         <MoreTile title={rec.type === 'sortie' ? 'Bilan de sortie' : 'Bilan intermédiaire'} actions={[
           ...(rec.type === 'sortie' ? [] : [exercises(() => intermExercises(rec))]), edit(() => editInterm(rec)), removal(remove),
         ]} />

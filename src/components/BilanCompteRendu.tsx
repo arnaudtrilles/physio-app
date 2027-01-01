@@ -1,3 +1,4 @@
+import { AiProgress } from './ui/AiProgress'
 import { ScreenHeader } from '../design/ui'
 import { IconClose, IconDumbbell, IconEdit, IconFileText } from '../design/icons'
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
@@ -191,10 +192,10 @@ export function BilanCompteRendu({
 
         {/* CTAs */}
         <div className="doc-actions">
-          <button type="button" className="ui-btn primary" onClick={onExport} disabled={exporting}><IconFileText size={18} />{exporting ? 'Rédaction du document…' : 'Créer le PDF'}</button>
+          <button type="button" className="ui-btn primary" onClick={onExport} disabled={exporting}>{exporting ? <AiProgress task="Bilan PDF" /> : <><IconFileText size={18} />Créer le PDF</>}</button>
           {onFicheExercice && <button type="button" className="ui-btn" onClick={onFicheExercice}><IconDumbbell size={18} />Exercices à la maison</button>}
           {hasContent && onRegenerate && (generating
-            ? <button type="button" className="ui-btn" disabled>Rédaction en cours…</button>
+            ? <button type="button" className="ui-btn" disabled><AiProgress task="Compte rendu" /></button>
             : <RegenerateControl onRegenerate={onRegenerate} />)}
         </div>
       </div>

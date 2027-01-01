@@ -4,6 +4,7 @@ import type { EvolutionIA, AICallAuditEntry } from '../types'
 import { buildEvolutionPrompt, evolutionSystemPrompt, parseEvolutionIA } from '../utils/clinicalPrompt'
 import type { EvolutionContext } from '../utils/clinicalPrompt'
 import { ClaudeAuthError } from '../utils/claudeClient'
+import { AiProgress } from './ui/AiProgress'
 import { callClaudeSecure } from '../utils/claudeSecure'
 
 interface BilanEvolutionIAProps {
@@ -19,9 +20,7 @@ interface BilanEvolutionIAProps {
   onExportPDF?: (evolution: EvolutionIA, source: string) => void
 }
 
-function SkeletonBlock({ h, w = '100%' }: { h: number; w?: string }) {
-  return <div className="skeleton" style={{ height: h, width: w, borderRadius: 6, marginBottom: 8 }} />
-}
+const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`
 
 const TENDANCE_CONFIG = {
   amelioration: { label: 'Amélioration', color: 'var(--success)', bg: 'var(--success-soft)', border: 'var(--success-border)', icon: '▲' },
@@ -51,13 +50,12 @@ export function BilanEvolutionIA({ apiKey, context, patientKey, profession, onAu
     }
   }, [])
 
-  const totalEvents = context.bilans.length + (context.intermediaires?.length ?? 0) + (context.seances?.length ?? 0)
   const zoneLabel = context.bilans[0]?.zone ?? context.intermediaires?.[0]?.zone ?? context.seances?.[0]?.zone ?? ''
   const parts: string[] = []
-  if (context.bilans.length) parts.push(`${context.bilans.length} bilan(s)`)
-  if (context.intermediaires?.length) parts.push(`${context.intermediaires.length} interm.`)
-  if (context.seances?.length) parts.push(`${context.seances.length} séance(s)`)
-  const patientLabel = `${zoneLabel}${zoneLabel ? ' · ' : ''}${parts.join(' · ') || `${totalEvents} étape(s)`}`
+  if (context.bilans.length) parts.push(plural(context.bilans.length, 'bilan initial', 'bilans initiaux'))
+  if (context.intermediaires?.length) parts.push(plural(context.intermediaires.length, 'bilan de suivi', 'bilans de suivi'))
+  if (context.seances?.length) parts.push(plural(context.seances.length, 'séance', 'séances'))
+  const patientLabel = `${zoneLabel}${zoneLabel ? ' · ' : ''}${parts.join(' · ')}`
 
   const runAnalysis = async (attempt = 0) => {
     if (!isMountedRef.current) return
@@ -106,7 +104,6 @@ export function BilanEvolutionIA({ apiKey, context, patientKey, profession, onAu
     }
   }
 
-  const isLoading = loading && !evolution
   const tendanceCfg = evolution ? (TENDANCE_CONFIG[evolution.tendance] ?? TENDANCE_CONFIG.mixte) : null
 
   return (
@@ -118,7 +115,7 @@ export function BilanEvolutionIA({ apiKey, context, patientKey, profession, onAu
         {/* Hero */}
         <div className="ai-hero">
           <div className="ai-hero-text">
-            <p>Analyse chronologique de la progression : bilans initiaux, bilans intermédiaires et notes de séance. À titre indicatif uniquement.</p>
+            <p>Tout le suivi raconté dans l’ordre : point de départ, traitement, ce qui a changé et ce qui n’a pas changé. Vous le relisez avant de l’envoyer.</p>
           </div>
         </div>
 
@@ -156,22 +153,6 @@ export function BilanEvolutionIA({ apiKey, context, patientKey, profession, onAu
             <div style={{ fontWeight: 700, color: 'var(--danger)', marginBottom: 4 }}>Erreur de connexion</div>
             <p style={{ fontSize: '0.975rem', color: 'var(--danger)', margin: 0 }}>{retryCount > 0 ? `Tentative ${retryCount}/2 échouée. ` : ''}{error}</p>
             <button onClick={() => { setRetryCount(0); runAnalysis(0) }} style={{ marginTop: 8, fontSize: '0.975rem', color: 'var(--primary)', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>Réessayer</button>
-          </div>
-        )}
-
-        {/* Skeleton */}
-        {isLoading && (
-          <div>
-            <div className="ai-section-card">
-              <div className="ai-section-header"><SkeletonBlock h={30} w="30px" /><SkeletonBlock h={14} w="55%" /></div>
-              <div className="ai-section-body"><SkeletonBlock h={70} /><SkeletonBlock h={14} w="75%" /></div>
-            </div>
-            <div className="ai-section-card">
-              <div className="ai-section-header"><SkeletonBlock h={30} w="30px" /><SkeletonBlock h={14} w="45%" /></div>
-              <div className="ai-section-body">
-                {[1, 2, 3].map(i => <div key={i} style={{ marginBottom: 10 }}><SkeletonBlock h={12} w="60%" /><SkeletonBlock h={8} w="40%" /></div>)}
-              </div>
-            </div>
           </div>
         )}
 
@@ -425,9 +406,8 @@ export function BilanEvolutionIA({ apiKey, context, patientKey, profession, onAu
             </button>
           )}
           {loading && (
-            <button className="btn-primary-luxe" disabled style={{ marginBottom: 0, opacity: 0.7, background: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-              <div className="spinner" />
-              Analyse en cours…
+            <button className="btn-primary-luxe" disabled style={{ marginBottom: 0, background: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+              <AiProgress task="Rapport d’évolution" />
             </button>
           )}
           {evolution && !loading && onExportPDF && (

@@ -1,3 +1,4 @@
+import { frenchSpaces } from '../../utils/typography'
 import { jsPDF } from 'jspdf'
 import { sanitize } from '../../utils/pdfText'
 
@@ -62,8 +63,7 @@ export class Page {
 
   /** Typographie française, et aucun caractère que la police ne sait pas dessiner. */
   clean(text: string): string {
-    const t = String(text ?? '').replace(/[\u200B-\u200D\uFEFF\u202F]/g, m => (m === '\u202F' ? '\u00A0' : ''))
-      .replace(/ ([:;?!»%])/g, '\u00A0$1').replace(/« /g, '«\u00A0').replace(/(\d) (?=(?:s|sec|min|h|mm|cm|m|kg|ans|jours|semaines|mois|séances?)\b)/g, '$1\u00A0')
+    const t = frenchSpaces(String(text ?? '').replace(/[\u200B-\u200D\uFEFF]/g, ''))
     if (!this.glyphs) return sanitize(t)
     const ok = (c: string) => this.glyphs![c.codePointAt(0)!] !== undefined || c === ' ' || c === '\u00A0'
     return [...t.replace(/'/g, '’').replace(/\u2011/g, '-')].map(c => (ok(c) ? c : ok(sanitize(c)) || sanitize(c).length > 1 ? sanitize(c) : c.normalize('NFD').replace(/[\u0300-\u036F]/g, '').replace(/./gu, x => (ok(x) ? x : '')))).join('')

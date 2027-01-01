@@ -301,6 +301,8 @@ export function buildPatientPrefill(
   const latestBilan = sortedBilans[sortedBilans.length - 1]
   const sortedInterm = [...intermediaires].sort((a, b) => parseFrDate(a.dateBilan) - parseFrDate(b.dateBilan))
   const latestInterm = sortedInterm[sortedInterm.length - 1]
+  // Un bilan de sortie ne doit pas être annoncé comme un bilan intermédiaire.
+  const dateInterm = latestInterm?.type === 'sortie' ? '' : latestInterm?.dateBilan ?? ''
   const sortedNotes = [...notes].sort((a, b) => parseFrDate(a.dateSeance) - parseFrDate(b.dateSeance))
   const latestNote = sortedNotes[sortedNotes.length - 1]
 
@@ -318,7 +320,6 @@ export function buildPatientPrefill(
 
   // ── Dates PEC ───────────────────────────────────────────────────────────
   const dateDebut = firstBilan?.dateBilan ?? ''
-  const nbSeancesTotal = bilans.length + intermediaires.length + notes.length
 
   // ── Résumé du bilan initial (auto-rédigé) ───────────────────────────────
   const resumeParts: string[] = []
@@ -408,7 +409,7 @@ export function buildPatientPrefill(
     dateDebutPec: dateDebut,
     dateFinPec: new Date().toLocaleDateString('fr-FR'),
     frequence: '',
-    nbSeances: String(nbSeancesTotal),
+    nbSeances: notes.length > 0 ? String(notes.length) : '',
     resumeBilanInitial,
     traitement,
     resultats,
@@ -429,7 +430,7 @@ export function buildPatientPrefill(
     indication1: '',
     indication2: '',
     typeDest: 'médecin',
-    dateBilanInterm: latestInterm?.dateBilan ?? '',
+    dateBilanInterm: dateInterm,
     evolution,
     pointsPositifs: '',
     difficultes: '',

@@ -1,4 +1,5 @@
 import { BottomSheet } from '../design/sheets'
+import { frenchSpaces } from '../utils/typography'
 import { memo } from 'react'
 import type { BilanRecord } from '../types'
 
@@ -15,14 +16,7 @@ interface ResumeData {
   conseils: string[]
 }
 
-// Tronque à ~ 2 lignes (≈ 110 caractères pour un item de puce) avec ellipse propre.
-function trim2lines(text: string, max = 110): string {
-  const t = text.replace(/\s+/g, ' ').trim()
-  if (t.length <= max) return t
-  const cut = t.slice(0, max)
-  const lastSpace = cut.lastIndexOf(' ')
-  return (lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd() + '…'
-}
+const line = (text: string): string => frenchSpaces(text.replace(/\s+/g, ' ').trim())
 
 function extractResume(record: BilanRecord): ResumeData {
   const data = record.compteRendu?.data
@@ -31,21 +25,21 @@ function extractResume(record: BilanRecord): ResumeData {
   const hypothese = diagnosticPhysio || hypothesesPraticien
 
   const plan = (data?.projetTherapeutique?.techniquesRealisees ?? [])
-    .map(s => (typeof s === 'string' ? trim2lines(s) : ''))
+    .map(s => (typeof s === 'string' ? line(s) : ''))
     .filter(Boolean)
 
   const conseils: string[] = []
   for (const c of data?.conseilsPatient?.educationTherapeutique ?? []) {
-    if (typeof c === 'string' && c.trim()) conseils.push(trim2lines(c))
+    if (typeof c === 'string' && c.trim()) conseils.push(line(c))
   }
   for (const ex of data?.conseilsPatient?.exercicesEnseignes ?? []) {
     if (!ex || typeof ex !== 'object') continue
     const nom = typeof ex.nom === 'string' ? ex.nom.trim() : ''
-    if (nom) conseils.push(trim2lines(nom))
+    if (nom) conseils.push(line(nom))
   }
 
   return {
-    hypothese: hypothese ? trim2lines(hypothese, 140) : null,
+    hypothese: hypothese ? line(hypothese) : null,
     plan,
     conseils,
   }

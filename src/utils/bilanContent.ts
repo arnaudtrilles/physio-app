@@ -1,7 +1,7 @@
 import { raisonnementText } from './raisonnement'
 import type { BilanRecord, BilanIntermediaireRecord } from '../types'
 import { BILAN_LABELS, BILAN_VALUES } from './bilanLabels'
-import { measureTrends, trendLine } from './measureTrends'
+import { measureTrends, trendLine, spellScore } from './measureTrends'
 import {
   DOULEUR_LABELS, EXAM_LABELS, FLAG_LABELS, FORCE_LABELS, NEURO_LABELS, SCORE_LABELS, TESTS_LABELS,
 } from './pdfGenerator'
@@ -126,8 +126,8 @@ const fieldsOf = (value: unknown, label: string, parent = ''): ContentField[] =>
   if (!isObj(value)) return text(value) ? [{ label, value: text(value) }] : []
   return visible(value).flatMap(([k, v]) => {
     if (Array.isArray(v)) return fieldsOf(v, labelOf(k, parent), k)
-    const s = inline(v, k)
-    return s ? [{ label: labelOf(k, parent), value: s }] : []
+    const label = labelOf(k, parent), s = inline(v, k)
+    return s ? [{ label, value: label.includes('/') ? s : spellScore(k.replace(/^score(?=[A-Z])/, '').replace(/(?:Act|Init)$/, '').replace(/^[A-Z0-9]+$/, x => x.toLowerCase()), s) }] : []
   })
 }
 

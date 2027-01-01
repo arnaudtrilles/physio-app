@@ -5,7 +5,7 @@ import { bilanText, keepEnds, sessionText } from './patientDossier'
 import {
   professionWords, rules, ruleVocabulary, sexeLine, tag,
   RULE_CORRECTIONS, RULE_DATA_NOT_ORDERS, RULE_GENDER, RULE_MEASURES, RULE_NEGATIVE, RULE_SOURCE, RULE_TREATMENT,
-  type SexePrompt,
+  type SexePrompt, zoneLine,
 } from './promptRules'
 import { scrubPatientName } from './transcriptionScrub'
 
@@ -67,7 +67,7 @@ export function buildBilanDataSummary({ patient, zone, bilanData, notesLibres }:
   return [
     sexeLine(sexeOf(patient)),
     patientLines(patient),
-    `- Zone : ${zone}`,
+    zoneLine(zone),
     scrub(bilanText(bilanData, 14000)),
     notesLibres?.trim() ? `[Notes du praticien]\n${scrub(notesLibres.trim())}` : '',
   ].filter(Boolean).join('\n')
@@ -88,6 +88,8 @@ ${rules(
   `Décris exactement les exercices de la liste, tous, dans l'ordre, sans en ajouter ni en remplacer. Un nom ambigu se comprend dans son sens le plus courant.`,
   `Toute précision du praticien (dosage, côté, matériel, amplitude, consigne) est reprise telle quelle. Pour un dosage non précisé, indique un dosage de départ courant pour ce type d'exercice : le praticien relit la fiche avant de la remettre.`,
   RULE_EXERCISE,
+  `Les étapes ne contiennent que des gestes à faire, dans l'ordre. Ce qu'il ne faut pas faire va dans la limite de sécurité.`,
+  `Tu ne connais pas le sexe du patient : tourne les phrases pour n'accorder aucun mot avec lui (« si votre équilibre n'est pas sûr », et non « si vous n'êtes pas sûr »).`,
   `La limite de sécurité correspond à l'exercice décrit (appui, équilibre, charge, étirement…) et comporte un seuil de douleur : 3/10 si le praticien n'en donne pas.`,
   `N'évoque pas la maladie, le diagnostic ni la situation du patient : tu ne les connais pas. L'objectif décrit l'effet de l'exercice, pas une promesse de résultat.`,
   RULE_CORRECTIONS,
@@ -106,9 +108,9 @@ Markdown, exactement cette structure, le bloc #### étant répété pour chaque 
 - **Mouvement :**
   > 1. Première étape
   > 2. Deuxième étape
-  > 3. Point d'attention ou erreur à éviter
+  > 3. Retour à la position de départ
 - **Dosage :** 3 x 10 répétitions, repos 45 s. Fréquence : 1 fois par jour.
-- **Limite de sécurité :** une phrase.`
+- **Limite de sécurité :** l'erreur à éviter, puis quand s'arrêter. Deux phrases au plus.`
 }
 
 export function buildFicheExercicePrompt(exercicesInput: string): string {

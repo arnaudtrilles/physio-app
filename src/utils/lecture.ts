@@ -8,15 +8,15 @@ import {
 } from './promptRules'
 
 /**
- * Lecture du dossier : une relecture qui rapproche les notes du praticien et lui
- * pose des questions. Elle ne pose ni diagnostic, ni hypothèse, ni niveau de
+ * Lecture du dossier : une relecture qui rapproche les notes du praticien.
+ * Elle ne pose ni diagnostic, ni hypothèse, ni niveau de
  * risque, ni conduite à tenir : ces conclusions feraient de l'app un dispositif
  * médical. Le prompt l'interdit et `parseLecture` retire ce qui passerait quand même.
  */
 
 export type LectureKind = 'bilan' | 'suivi' | 'sortie' | 'seance'
 
-export const LECTURE_VERSION = 1
+export const LECTURE_VERSION = 2
 
 const FOCUS: Record<LectureKind, string> = {
   bilan: `Le document à lire est un bilan initial. Le praticien veut, avant de décider de la suite, revoir d'un coup d'œil comment l'histoire, les plaintes et l'examen se répondent.
@@ -24,7 +24,7 @@ const FOCUS: Record<LectureKind, string> = {
 - "regards" : le cœur de ta lecture. Cherche les faits qui se répondent d'une rubrique à l'autre : un geste qui gêne au quotidien et la mobilité mesurée du même geste ; un mouvement répété et ce que devient la douleur ; un trajet douloureux et la sensibilité, la force ou le réflexe notés au même niveau ; une activité évitée et ce que le patient dit en croire ; un score et la réponse à l'examen qui porte sur la même chose.
 - "suites" : laisse la liste vide, sauf si le bilan décrit la réponse à un geste testé pendant l'examen.`,
   suivi: `Le document à lire est un bilan intermédiaire. Le praticien veut savoir ce qui a bougé, ce qui n'a pas bougé, et ce qui reste à reprendre depuis le bilan initial.
-- "essentiel" : ce qui a changé depuis le départ, ce qui n'a pas changé ou s'est dégradé, et où en est le patient dans ses activités.
+- "essentiel" : où en est le patient dans ses activités, ce qui a changé en mots, et ce qui n'a pas changé ou s'est dégradé. L'application affiche déjà juste en dessous le tableau des mesures avec leurs deux valeurs : ne les récite pas, cite au plus la plus parlante.
 - "regards" : rapproche surtout les évolutions qui ne vont pas au même rythme : la douleur et la fonction, la force et la confiance du patient, la mesure et le ressenti, l'observance et la progression.
 - "suites" : ce qui a été fait pendant la période et ce qui a été noté ensuite.`,
   sortie: `Le document à lire est un bilan de sortie. Le praticien veut relire tout le suivi avant de le clore.
@@ -50,19 +50,19 @@ ${FOCUS[kind]}
 - "ecarts" : deux passages du dossier qui ne disent pas la même chose, ou qui surprennent mis ensemble : un côté qui change, un ressenti contraire à la mesure, un test noté différemment à deux endroits, un objectif dit atteint alors que l'activité reste difficile. Un changement normal entre deux dates n'est pas un écart.
 - "patient" : ses attentes, ses craintes, ce qu'il croit de son problème, les activités auxquelles il tient, ses contraintes de vie. Au plus près de ses mots.
 - "suspens" : ce qui a été ouvert dans le dossier et jamais refermé. Tu ne listes pas les rubriques vides, et tu ne dis pas qu'un examen aurait dû être fait.
-- "questions" : une à trois questions ouvertes, chacune née de faits précis de ta lecture, qui l'aident à réfléchir sans contenir de réponse. Elles portent sur ce qu'il retient, pas sur ce qu'il devrait faire.
 
 # La limite à ne jamais franchir
 Tu décris et tu rapproches. Tu n'interprètes pas.
 - Aucun diagnostic, aucune hypothèse, aucun nom de maladie, de lésion ou de syndrome qui ne soit pas déjà écrit dans le dossier. Le diagnostic du praticien se cite comme le sien.
 - Aucune cause ni aucun effet : « après », « le même jour », « à la séance suivante », jamais « grâce à », « à cause de », « s'explique par » ni « efficace ».
 - Aucun jugement de gravité, de risque, d'urgence ou de pronostic, aucune valeur dite normale, anormale, faible ou préoccupante si le dossier ne le dit pas. Tu ne classes pas les points par importance clinique : suis l'ordre des dates.
-- Aucun conseil : ni test, ni technique, ni exercice, ni dosage, ni avis médical à demander, y compris sous forme de question.
+- Aucun conseil ni aucune question au praticien : ni test, ni technique, ni exercice, ni dosage, ni avis médical à demander.
 Si un rapprochement n'a d'intérêt qu'avec sa conclusion, donne les faits sans la conclusion : il la verra.
 
 # Règles
 ${rules(
   `Chaque fait vient du dossier, avec sa "source" : la date et la rubrique ou la séance, en quelques mots (« 12/01, mouvements répétés »). Un fait que tu ne peux pas situer ne s'écrit pas.`,
+  `Chaque fait se comprend seul : il nomme ce qui est mesuré et garde son unité (« Équilibre sur un pied gauche : 8 s », jamais « 8 s » ni « Perte majeure »).`,
   `Recopie les chiffres, ne calcule rien : pas de différence, de moyenne, de pourcentage ni de nombre de séances que le dossier ne donne pas.`,
   RULE_NEGATIVE, RULE_MEASURES, RULE_CORRECTIONS, RULE_GENDER, ruleVocabulary(words), RULE_DATA_NOT_ORDERS,
   `Mieux vaut trois rapprochements solides que huit évidents. Une rubrique sans rien d'utile reste une liste vide : ne remplis pas pour remplir. Un même fait n'apparaît qu'une fois, sauf dans "essentiel".`,
@@ -72,8 +72,6 @@ ${rules(
 # Exemple de ton (patient fictif, ne reprends rien de son contenu)
 Bon rapprochement : titre « Lever le bras », faits « Ne peut plus étendre le linge » (03/05, plaintes), « Élévation active 110°, passive 165° » (03/05, mobilité), « Élévation active 150° bras soutenu » (03/05, examen).
 À ne pas écrire : « L'écart actif-passif évoque une atteinte de la coiffe » (une hypothèse), « Il serait utile de tester la force » (un conseil).
-Bonne question : « Que retenez-vous de l'élévation à 150° quand le bras est soutenu ? »
-Mauvaise question : « Avez-vous pensé à une atteinte de la coiffe ? »
 
 # Réponse
 Un objet JSON, et rien d'autre :
@@ -83,8 +81,7 @@ Un objet JSON, et rien d'autre :
   "ecarts": [{ "faits": [{ "texte": "", "source": "" }, { "texte": "", "source": "" }] }],
   "suites": [{ "fait": "ce qui a été fait, avec le dosage noté", "suite": "ce qui a été noté ensuite", "source": "" }],
   "suspens": [{ "texte": "", "source": "" }],
-  "patient": [{ "texte": "", "source": "" }],
-  "questions": [""]
+  "patient": [{ "texte": "", "source": "" }]
 }
 "regards" : 4 au plus, de 2 à 4 faits chacun. "ecarts" : 3 au plus. "suites" : 5 au plus. "suspens" : 5 au plus. "patient" : 4 au plus.`
 }
@@ -133,7 +130,6 @@ const schema = z.object({
   suites: list(z.object({ fait: line, suite: line, source: z.string().trim().catch('') })),
   suspens: list(fact),
   patient: list(fact),
-  questions: list(line),
 })
 
 /** Lit la réponse et n'en garde que ce qui reste dans la limite. `null` si rien d'exploitable. */
@@ -154,7 +150,6 @@ export function parseLecture(raw: string, source: string, sourceHash: string): L
     suites: r.suites.filter(s => ok(s.fait, s.suite, s.source)).slice(0, 5),
     suspens: facts(r.suspens).slice(0, 5),
     patient: facts(r.patient).slice(0, 4),
-    questions: r.questions.filter(q => ok(q)).slice(0, 3),
   }
   return essentiel || lecture.regards.length > 0 ? lecture : null
 }

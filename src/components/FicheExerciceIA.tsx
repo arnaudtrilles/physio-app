@@ -6,6 +6,7 @@ import { buildFicheExercicePrompt, ficheExerciceSystemPrompt } from '../utils/cl
 import { PdfButtons } from './PdfButtons'
 import { buildExerciseSheet, fromMarkdown } from '../lib/pdf/exercises'
 import type { Praticien } from '../lib/pdf/layout'
+import { AiProgress } from './ui/AiProgress'
 import { callClaudeSecure } from '../utils/claudeSecure'
 
 interface FicheExerciceIAProps {
@@ -249,9 +250,8 @@ export function FicheExerciceIA({ apiKey, patient, zone, patientKey, profession,
             </button>
           )}
           {loading && (
-            <button className="btn-primary-luxe" disabled style={{ marginBottom: 0, opacity: 0.7, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, background: 'var(--success)' }}>
-              <div className="spinner" />
-              Confection en cours…
+            <button className="btn-primary-luxe" disabled style={{ marginBottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, background: 'var(--success)' }}>
+              <AiProgress task="Exercices à la maison" />
             </button>
           )}
           {fiche && !loading && (

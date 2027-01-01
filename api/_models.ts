@@ -7,7 +7,7 @@ export const FAST_MODEL = 'claude-haiku-5-5'
 /** Même génération : prend le relais si l'un des deux autres refuse la demande. */
 export const FALLBACK_MODEL = 'claude-sonnet-5-5'
 
-/** Ces modèles réfléchissent avant de répondre, et cette réflexion compte dans max_tokens. */
+/** Les modèles de rédaction réfléchissent avant de répondre, et cette réflexion compte dans max_tokens. */
 const THINKING_ROOM = 8_192
 
 /** Une app restée ouverte peut encore envoyer un ancien identifiant. */
@@ -20,7 +20,10 @@ type Request = Pick<Anthropic.MessageCreateParamsNonStreaming, 'system' | 'messa
 
 const params = (model: string, { outputTokens, ...request }: Request): Anthropic.MessageCreateParamsNonStreaming =>
   // Pas de température : ces modèles la refusent (erreur 400).
-  ({ ...request, model, max_tokens: outputTokens + THINKING_ROOM, output_config: { effort: model === FAST_MODEL ? 'low' : 'medium' } })
+  // Mise au propre d'une dictée : le praticien attend, et il n'y a rien à raisonner.
+  (model === FAST_MODEL
+    ? { ...request, model, max_tokens: outputTokens, thinking: { type: 'disabled' }, output_config: { effort: 'low' } }
+    : { ...request, model, max_tokens: outputTokens + THINKING_ROOM, output_config: { effort: 'medium' } })
 
 /** Appelle le modèle, puis celui de secours s'il est indisponible pour ce compte ou décline la demande. */
 export async function createMessage(

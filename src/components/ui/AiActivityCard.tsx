@@ -1,9 +1,9 @@
-import { useAiActivities } from '../../utils/aiActivity'
+import { useBackgroundActivities } from '../../utils/aiActivity'
 import { KnodeRings } from './KnodeRings'
 
-/** Affichée tant qu'une génération est en cours, sans bloquer l'écran. */
+/** Génération que le praticien n'a pas sous les yeux : son bouton, lui, porte déjà les anneaux. */
 export function AiActivityCard() {
-  const activities = useAiActivities()
+  const activities = useBackgroundActivities()
   const current = activities[activities.length - 1]
   if (!current) return null
   return (

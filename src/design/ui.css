@@ -340,6 +340,9 @@ button.ui-row:active { background: var(--surface-muted); }
 /* ── Feuille : monte du bas sur téléphone, au centre sur tablette ── */
 .ui-sheet-backdrop { position: fixed; inset: 0 0 auto; height: var(--app-height, 100%); z-index: 2000; display: flex; align-items: flex-end; justify-content: center; background: rgb(18 26 22 / 0.4); animation: sheet-fade-in 0.15s ease-out; }
 .ui-sheet { width: 100%; max-width: 560px; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); border-radius: 26px 26px 0 0; box-shadow: var(--shadow-2xl); padding-bottom: env(safe-area-inset-bottom); animation: sheet-slide-up 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+/* iOS teinte la barre d'état d'après ce qui est fixé en haut de l'écran, et garde parfois
+   cette teinte une fois la feuille fermée. Le corps ne défile pas : `absolute` rend pareil sans être pris en compte. */
+.full-screen body > .ui-sheet-backdrop, .full-screen body > .ui-dialog-backdrop { position: absolute; }
 @media (min-width: 768px) {
   .ui-sheet-backdrop { align-items: center; padding: 24px; }
   .ui-sheet { max-width: 480px; border-radius: 26px; }
@@ -556,6 +559,10 @@ body[data-recording] .ui-action-bar { display: none; }
 .resume h3 { margin: 0 0 5px; font-size: 1rem; color: var(--primary); }
 .resume p, .resume ul { margin: 0; line-height: 1.5; }
 .resume ul { padding-left: 1.15em; }
+.plain-list { list-style: none; margin: 0; padding: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.plain-list li { padding: 12px 0; }
+.plain-list li + li { border-top: 1px solid var(--border-soft); }
+.plain-list small { color: var(--text-muted); }
 .gate-link.danger { color: var(--danger); }
 .ui-form-pair > .ui-chip { justify-content: center; }
 
@@ -604,6 +611,12 @@ body[data-recording] .ui-action-bar { display: none; }
 .ai-activity > div { min-width: 0; flex: 1; }
 .ai-activity b, .ai-activity span { display: block; }
 .ai-activity span { font-size: 0.925rem; line-height: 1.35; color: var(--text-muted); animation: ai-step 0.35s ease; }
+.ai-inline { --ring-dark: #14432f; --ring-light: #86c592; display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-width: 0; text-align: left; }
+.ai-inline-step { min-width: 0; line-height: 1.2; overflow-wrap: anywhere; animation: ai-step 0.35s ease; }
+.ui-btn.primary .ai-inline, .btn-primary-luxe .ai-inline { --ring-dark: #fff; --ring-light: #a5dcb0; }
+.tile .ai-inline { flex-direction: column; gap: 6px; text-align: center; color: var(--primary); }
+.voice-live .ai-inline { flex-direction: column; gap: 14px; font-weight: 600; color: var(--primary); }
+:is(.tile, .ui-btn, .btn-primary-luxe):disabled:has(.ai-inline) { opacity: 1; cursor: progress; }
 .knode-rings { flex-shrink: 0; overflow: visible; }
 .knode-ring { animation: knode-turn 4.8s linear infinite; }
 .knode-ring.reverse { animation-direction: reverse; }
@@ -611,6 +624,6 @@ body[data-recording] .ui-action-bar { display: none; }
 @keyframes ai-step { from { opacity: 0; transform: translateY(5px); } }
 @keyframes knode-breathe { 50% { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) {
-  .knode-ring, .ai-activity, .ai-activity span { animation: none; }
+  .knode-ring, .ai-activity, .ai-activity span, .ai-inline-step { animation: none; }
   .knode-rings { animation: knode-breathe 2.4s ease-in-out infinite; }
 }

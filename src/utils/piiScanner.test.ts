@@ -38,6 +38,13 @@ describe('scanFormForPII', () => {
     expect(scanFormForPII(makeForm({ constat: 'EVN 7/10, ROM correcte ce jour' }))).toEqual([])
   })
 
+  it('ne confond pas un mot accentué ou un nom de score avec un nom de personne', () => {
+    for (const constat of ['Rééducation du genou, F-AKPS 86/100, ACL-RSI 74/100', 'Roland-Morris 12/24 puis 4/24', 'Hawkins-Kennedy négatif', 'TUG 12 s, MNA-SF 12/14, FES-I 25/64'])
+      expect(scanFormForPII(makeForm({ constat }))).toEqual([])
+    expect(reasons(makeForm({ constat: 'Vu avec ÉLODIE ce jour' }))).toHaveLength(1)
+    expect(reasons(makeForm({ constat: 'Vu avec Anne-Éloïse ce jour' }))).toContain('Patronyme composé')
+  })
+
   it('ne signale rien pour un formulaire sans champ texte', () => {
     expect(scanFormForPII(makeForm({}))).toEqual([])
   })

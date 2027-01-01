@@ -138,6 +138,14 @@ export async function transcribeAudio(audioBlob: Blob): Promise<string> {
   return data.text
 }
 
+/** Réveille les fonctions serveur et rafraîchit la session pendant l'enregistrement. Sans contenu ni coût d'IA. */
+export function warmUpDictation(withPolish: boolean): void {
+  void authHeaders()
+  for (const url of withPolish ? ['/api/transcribe', '/api/claude'] : ['/api/transcribe']) {
+    void fetch(url, { method: 'OPTIONS' }).catch(() => {})
+  }
+}
+
 /**
  * Reformule une transcription brute pour qu'elle soit bien rédigée
  * en fonction du contexte du champ (son placeholder / label).
@@ -191,7 +199,7 @@ Transcription brute :
 ${scrubbedText}
 """`
 
-  const result = await callClaude('', systemPrompt, userPrompt, 4096, false, CLAUDE_MODELS.VOICE_REFORMULATION, undefined, { task: 'Mise au propre de la dictée' })
+  const result = await callClaude('', systemPrompt, userPrompt, 4096, false, CLAUDE_MODELS.VOICE_REFORMULATION)
   // Réinjecte le vrai nom/prénom (le placeholder ne doit JAMAIS être affiché).
   const restored = restore(result.trim())
   // Filet de sécurité : si un placeholder a survécu (IA l'a trop altéré), on

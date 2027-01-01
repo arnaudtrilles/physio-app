@@ -1,11 +1,15 @@
 import { useState, useRef, useCallback, useEffect, useLayoutEffect } from 'react'
-import { transcribeAudio, reformulateTranscription, TranscriptionTransientError } from '../utils/voiceBilanClient'
+import { transcribeAudio, reformulateTranscription, warmUpDictation, TranscriptionTransientError } from '../utils/voiceBilanClient'
 import { recorderMimeType } from '../utils/audioFormat'
+import { replaceDictation } from '../utils/dictation'
+import { KnodeRings } from './ui/KnodeRings'
 import { useVoicePatientHint } from '../utils/voicePatientContext'
 
-type VoiceMicState = 'idle' | 'recording' | 'transcribing' | 'reformulating' | 'error'
+type VoiceMicState = 'idle' | 'recording' | 'transcribing' | 'error'
 
 const BAR_COUNT = 24
+/** Largement assez pour de la voix, et quatre fois moins à envoyer qu'avec le réglage du navigateur. */
+const VOICE_BITRATE = 32_000
 // 4 retries (5 tentatives) — l'user attend, on couvre les cold starts Vercel +
 // propagation OpenAI. Pour une dictée courte (textarea), payload léger donc on
 // peut se permettre plusieurs retries sans pénaliser l'UX outre mesure.
@@ -57,24 +61,18 @@ function RecordingOverlay({ bars, onStop }: RecordingOverlayProps) {
   )
 }
 
-function ProcessingOverlay({ label }: { label: string }) {
+function ProcessingOverlay() {
   return (
     <div style={{
       display: 'flex', alignItems: 'center', justifyContent: 'center',
-      gap: 8, width: '100%', height: '100%', minHeight: 44,
+      width: '100%', height: '100%', minHeight: 44,
       padding: '8px 12px', boxSizing: 'border-box',
       background: 'var(--secondary)', borderRadius: 'inherit',
       border: '1.5px solid var(--border-color)',
     }}>
-      <div style={{
-        width: 16, height: 16, border: '2px solid var(--text-muted)',
-        borderTopColor: 'transparent', borderRadius: '50%',
-        animation: 'voicemic-spin 0.7s linear infinite',
-      }} />
-      <span style={{ fontSize: '0.925rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-        {label}
+      <span className="ai-inline" role="status" style={{ fontSize: '0.925rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+        <KnodeRings size={24} />Écrit ce que vous avez dit
       </span>
-      <style>{`@keyframes voicemic-spin { to { transform: rotate(360deg) } }`}</style>
     </div>
   )
 }
@@ -129,7 +127,12 @@ async function transcribeWithRetry(blob: Blob, retries = MAX_RETRIES): Promise<s
   throw lastError!
 }
 
-export function useVoiceRecorder(onResult: (text: string) => void, fieldHint: string) {
+/**
+ * `onResult` reçoit la dictée dès qu'elle est transcrite. Avec `onPolished`, elle est
+ * ensuite mise au propre sans bloquer la saisie, puis rendue avec le texte à remplacer.
+ */
+export function useVoiceRecorder(onResult: (text: string) => void, fieldHint: string, onPolished?: (raw: string, clean: string) => void) {
+  const [polishing, setPolishing] = useState(0)
   const [state, setState] = useState<VoiceMicState>('idle')
   const [errorMsg, setErrorMsg] = useState('')
   const [bars, setBars] = useState<number[]>(() => Array(BAR_COUNT).fill(3))
@@ -141,6 +144,8 @@ export function useVoiceRecorder(onResult: (text: string) => void, fieldHint: st
   const audioCtxRef = useRef<AudioContext | null>(null)
   const startTimeRef = useRef<number>(0)
   const onResultRef = useRef(onResult)
+  const onPolishedRef = useRef(onPolished)
+  const mountedRef = useRef(true)
   const fieldHintRef = useRef(fieldHint)
   // Patient courant (via contexte) → anonymisation nom/prénom avant l'IA.
   // Lu paresseusement au moment de la reformulation ; undefined sans provider.
@@ -148,6 +153,7 @@ export function useVoiceRecorder(onResult: (text: string) => void, fieldHint: st
   const getPatientHintRef = useRef(getPatientHint)
   useLayoutEffect(() => {
     onResultRef.current = onResult
+    onPolishedRef.current = onPolished
     fieldHintRef.current = fieldHint
     getPatientHintRef.current = getPatientHint
   })
@@ -163,7 +169,24 @@ export function useVoiceRecorder(onResult: (text: string) => void, fieldHint: st
     mediaRef.current = null
   }, [])
 
-  useEffect(() => () => stopAll(), [stopAll])
+  useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false; stopAll() }
+  }, [stopAll])
+
+  const polish = useCallback(async (raw: string) => {
+    if (!onPolishedRef.current) return
+    setPolishing(n => n + 1)
+    try {
+      const clean = await reformulateTranscription(raw, fieldHintRef.current, getPatientHintRef.current())
+      // Champ quitté entre-temps : la dictée brute, déjà enregistrée, reste en place.
+      if (mountedRef.current && clean.trim()) onPolishedRef.current?.(raw, clean.trim())
+    } catch (err) {
+      console.warn('[VoiceMic] Mise au propre impossible, dictée brute conservée :', err)
+    } finally {
+      setPolishing(n => n - 1)
+    }
+  }, [])
 
   const start = useCallback(async () => {
     if (state !== 'idle' && state !== 'error') return
@@ -191,7 +214,7 @@ export function useVoiceRecorder(onResult: (text: string) => void, fieldHint: st
       source.connect(analyser)
       analyserRef.current = analyser
 
-      const recorder = new MediaRecorder(stream, { mimeType: recorderMimeType() })
+      const recorder = new MediaRecorder(stream, { mimeType: recorderMimeType(), audioBitsPerSecond: VOICE_BITRATE })
       chunksRef.current = []
       recorder.ondataavailable = e => { if (e.data.size > 0) chunksRef.current.push(e.data) }
       recorder.onstop = async () => {
@@ -208,18 +231,9 @@ export function useVoiceRecorder(onResult: (text: string) => void, fieldHint: st
 
         setState('transcribing')
         try {
-          const rawText = await transcribeWithRetry(blob)
-
-          setState('reformulating')
-          let finalText: string
-          try {
-            finalText = await reformulateTranscription(rawText, fieldHintRef.current, getPatientHintRef.current())
-          } catch (err) {
-            console.warn('[VoiceMic] Reformulation failed, using raw text:', err)
-            finalText = rawText
-          }
-
-          onResultRef.current(finalText)
+          const rawText = (await transcribeWithRetry(blob)).trim()
+          onResultRef.current(rawText)
+          void polish(rawText)
           setState('idle')
         } catch (err) {
           const msg = (err as Error).message
@@ -243,6 +257,8 @@ export function useVoiceRecorder(onResult: (text: string) => void, fieldHint: st
         }
       }
       recorder.start(200)
+      // Pendant que le praticien parle, le serveur se réveille : rien à attendre à la fin.
+      warmUpDictation(!!onPolishedRef.current)
       mediaRef.current = recorder
       startTimeRef.current = Date.now()
       setState('recording')
@@ -285,7 +301,7 @@ export function useVoiceRecorder(onResult: (text: string) => void, fieldHint: st
         setErrorMsg('')
       }, 4500)
     }
-  }, [state, stopAll])
+  }, [state, stopAll, polish])
 
   const stop = useCallback(() => {
     const recorder = mediaRef.current
@@ -304,10 +320,10 @@ export function useVoiceRecorder(onResult: (text: string) => void, fieldHint: st
     setErrorMsg('')
   }, [])
 
-  return { state, bars, errorMsg, start, stop, dismissError }
+  return { state, bars, errorMsg, start, stop, dismissError, polishing: polishing > 0 }
 }
 
-function MicButton({ onClick, style }: { onClick: () => void; style?: React.CSSProperties }) {
+function MicButton({ onClick, style, polishing }: { onClick: () => void; style?: React.CSSProperties; polishing?: boolean }) {
   return (
     <button
       type="button"
@@ -318,14 +334,14 @@ function MicButton({ onClick, style }: { onClick: () => void; style?: React.CSSP
         borderRadius: 6, background: 'transparent', cursor: 'pointer',
         color: 'var(--text-muted)', flexShrink: 0, ...style,
       }}
-      title="Dicter"
+      title={polishing ? 'Mise au propre de la dictée' : 'Dicter'}
     >
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      {polishing ? <span className="ai-inline"><KnodeRings size={22} /></span> : <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <rect x="9" y="1" width="6" height="12" rx="3" />
         <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
         <line x1="12" y1="19" x2="12" y2="23" />
         <line x1="8" y1="23" x2="16" y2="23" />
-      </svg>
+      </svg>}
     </button>
   )
 }
@@ -375,8 +391,12 @@ export function DictableInput({ inputStyle: is, value, onChange, placeholder, ..
     const cur = valueRef.current
     onChange({ target: { value: cur ? `${cur} ${text}` : text } } as React.ChangeEvent<HTMLInputElement>)
   }, [onChange])
+  const polishText = useCallback((raw: string, clean: string) => {
+    const next = replaceDictation(valueRef.current, raw, clean)
+    if (next !== null) onChange({ target: { value: next } } as React.ChangeEvent<HTMLInputElement>)
+  }, [onChange])
 
-  const { state, bars, errorMsg, start, stop, dismissError } = useVoiceRecorder(appendText, placeholder ?? '')
+  const { state, bars, errorMsg, start, stop, dismissError, polishing } = useVoiceRecorder(appendText, placeholder ?? '', polishText)
 
   if (state === 'error') {
     return (
@@ -386,10 +406,10 @@ export function DictableInput({ inputStyle: is, value, onChange, placeholder, ..
     )
   }
 
-  if (state === 'transcribing' || state === 'reformulating') {
+  if (state === 'transcribing') {
     return (
       <div style={{ ...is, padding: 0, overflow: 'hidden' }}>
-        <ProcessingOverlay label={state === 'transcribing' ? 'Transcription…' : 'Reformulation…'} />
+        <ProcessingOverlay />
       </div>
     )
   }
@@ -416,7 +436,7 @@ export function DictableInput({ inputStyle: is, value, onChange, placeholder, ..
         rows={1}
         style={{ ...is, paddingRight: 36, resize: 'none', overflow: 'hidden', boxSizing: 'border-box' }}
       />
-      <MicButton onClick={start} style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)' }} />
+      <MicButton onClick={start} polishing={polishing} style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)' }} />
     </div>
   )
 }
@@ -440,8 +460,12 @@ export function DictableTextarea({ textareaStyle: ts, value, onChange, placehold
     const cur = valueRef.current
     onChange({ target: { value: cur ? `${cur} ${text}` : text } } as React.ChangeEvent<HTMLTextAreaElement>)
   }, [onChange])
+  const polishText = useCallback((raw: string, clean: string) => {
+    const next = replaceDictation(valueRef.current, raw, clean)
+    if (next !== null) onChange({ target: { value: next } } as React.ChangeEvent<HTMLTextAreaElement>)
+  }, [onChange])
 
-  const { state, bars, errorMsg, start, stop, dismissError } = useVoiceRecorder(appendText, placeholder ?? '')
+  const { state, bars, errorMsg, start, stop, dismissError, polishing } = useVoiceRecorder(appendText, placeholder ?? '', polishText)
 
   if (state === 'error') {
     return (
@@ -451,10 +475,10 @@ export function DictableTextarea({ textareaStyle: ts, value, onChange, placehold
     )
   }
 
-  if (state === 'transcribing' || state === 'reformulating') {
+  if (state === 'transcribing') {
     return (
       <div style={{ ...ts, padding: 0, overflow: 'hidden' }}>
-        <ProcessingOverlay label={state === 'transcribing' ? 'Transcription…' : 'Reformulation…'} />
+        <ProcessingOverlay />
       </div>
     )
   }
@@ -471,7 +495,7 @@ export function DictableTextarea({ textareaStyle: ts, value, onChange, placehold
   return (
     <div style={{ position: 'relative' }}>
       <textarea {...rest} ref={taRef} value={value} onChange={onChange} placeholder={placeholder} style={{ ...ts, paddingRight: 36, resize: 'none', overflow: 'hidden', boxSizing: 'border-box' }} />
-      <MicButton onClick={start} style={{ position: 'absolute', right: 6, top: micTop }} />
+      <MicButton onClick={start} polishing={polishing} style={{ position: 'absolute', right: 6, top: micTop }} />
     </div>
   )
 }

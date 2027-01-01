@@ -59,16 +59,22 @@ const WHITELIST = new Set([
   'FADDIR', 'FABER', 'OBER', 'THOMAS', 'THESSALY', 'LACHMAN', 'MCKENZIE',
   'APLEY', 'EIFEL', 'OXFORD', 'OREBRO', 'SF', 'IKDC', 'HAGOS', 'HOOS',
   'EI', 'ER', 'GH', 'AC', 'SC', 'CP', 'DM', 'DR', 'PR', 'MT',
+  'AKPS', 'RSI', 'FAAM', 'EFMI', 'CAIT', 'MNA', 'ADL', 'IADL', 'FES', 'GDS', 'TUG', 'MRC', 'ULTT', 'ULNT', 'PRTEE', 'WOMAC', 'LEFS', 'VISA',
+  'SDRC', 'BPCO', 'TMS', 'PTH', 'PTG', 'TFL', 'IPAQ', 'BDK', 'EMG', 'NCB', 'VPPB', 'HTA', 'AOMI', 'STS', 'CMV', 'SIGAM', 'MIF', 'BERG', 'FADIR',
+  'RGO', 'SEP', 'RPE', 'RIR', 'IPP', 'IDM', 'AVK', 'DLM', 'IPS', 'EIAS', 'EIPS', 'SPADI', 'QUICKDASH', 'PCS', 'TSK', 'STT', 'SLUMP', 'LASÈGUE',
 ])
 
 // Patronymes composés classiques (ex: "Jean-Pierre DURAND")
-const COMPOSED_NAME = /\b[A-ZÀ-Ÿ][a-zà-ÿ]+(?:-[A-ZÀ-Ÿ][a-zà-ÿ]+)+\b/
+const COMPOSED_NAME = /(?<!\p{L})\p{Lu}\p{Ll}+(?:-\p{Lu}\p{Ll}+)+(?!\p{L})/u
+
+/** Tests et scores qui portent deux noms propres. */
+const EPONYMS = /(?:Roland-Morris|Constant-Murley|Osgood-Schlatter|Ehlers-Danlos|Hawkins-Kennedy|Spurling-Scoville|Charcot-Marie|Guillain-Barré|Kellgren-Lawrence|Pfirrmann-\w+|Dix-Hallpike|Shirado-Ito|Biering-Sorensen)/gi
 
 // Séquences prénom-type + NOM MAJUSCULES (ex: "Thomas BERGER", "Marie DURAND")
-const PRENOM_NOM = /\b[A-ZÀ-Ÿ][a-zà-ÿ]{2,}\s+[A-ZÀ-Ÿ]{3,}\b/
+const PRENOM_NOM = /(?<!\p{L})\p{Lu}\p{Ll}{2,}\s+\p{Lu}{3,}(?!\p{L})/u
 
 // Tout mot en majuscules ≥ 3 lettres (hors whitelist)
-const ALL_CAPS_WORD = /\b[A-ZÀ-Ÿ]{3,}\b/g
+const ALL_CAPS_WORD = /(?<!\p{L})\p{Lu}{3,}(?!\p{L})/gu
 
 // Téléphones français
 const PHONE_FR = /(?:\+33\s?[1-9](?:[\s.-]?\d{2}){4}|\b0[1-9](?:[\s.-]?\d{2}){4}\b)/
@@ -136,8 +142,9 @@ export function scanFormForPII(form: LetterFormData): PIIMatch[] {
       }
     }
     // Patronyme composé (Jean-Pierre)
-    if (COMPOSED_NAME.test(value)) {
-      const m = value.match(COMPOSED_NAME)!
+    const composed = value.replace(EPONYMS, '').match(COMPOSED_NAME)
+    if (composed) {
+      const m = composed
       matches.push({ field: key, fieldLabel: label, snippet: makeSnippet(value, m[0]), reason: 'Patronyme composé' })
     }
     // Mots ALL-CAPS hors whitelist

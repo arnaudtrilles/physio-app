@@ -1,6 +1,6 @@
 import type { BilanIntermediaireRecord, BilanRecord, NoteSeanceRecord, Raisonnement } from '../types'
 import { formatMeasures } from '../components/session/sessionModel'
-import { contentSections } from './bilanContent'
+import { contentSections, readableDate } from './bilanContent'
 
 /**
  * Raisonnement clinique : les hypothèses, le classement des faits et la
@@ -70,7 +70,7 @@ export function raisonnementText(r?: Raisonnement, markdown = false): string {
   // Un astérisque ou un dièse dicté ne doit pas changer la mise en page.
   const safe = (s: string) => (markdown ? clean(s).replace(/[*#|]/g, '') : clean(s))
   const blocks = r.hypotheses.filter(h => h.texte.trim()).map(h => [
-    bold(`${safe(h.texte)} (${{ ouverte: 'hypothèse en cours', retenue: 'hypothèse retenue', ecartee: 'hypothèse écartée' }[h.statut]}${h.statut !== 'ouverte' && h.decideLe ? ` le ${h.decideLe}` : ''})`),
+    bold(`${safe(h.texte)} (${{ ouverte: 'hypothèse en cours', retenue: 'hypothèse retenue', ecartee: 'hypothèse écartée' }[h.statut]}${h.statut !== 'ouverte' && h.decideLe ? ` le ${readableDate(h.decideLe)}` : ''})`),
     ...SENS.flatMap(({ id }) => {
       const facts = h.faits.filter(f => f.sens === id).map(f => safe(f.texte))
       return facts.length ? [`- ${LINES[id]} : ${facts.join(' ; ')}`] : []

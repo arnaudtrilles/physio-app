@@ -67,7 +67,11 @@ describe('bilan de sortie', () => {
     expect(compareMeasure('dash', '46', '11')?.trend).toBe('amelioration')
     expect(compareMeasure('koos', '86', '42')?.trend).toBe('degradation')
     expect(compareMeasure('dn4', '1', '0')?.trend).toBe('amelioration')
-    expect(compareMeasure('had', 'A:6 / D:5', 'A:4 / D:2')?.trend).toBeNull()
+    expect(compareMeasure('had', 'A:6 / D:5', 'A:4 / D:2')?.trend).toBe('amelioration')
+    expect(compareMeasure('had', 'A:6 / D:5', 'A:4 / D:7')?.trend).toBeNull()
+    expect(compareMeasure('had', 'A:12 / D:6', 'A:8 / D:6')).toMatchObject({ initial: 'anxiété 12/21, dépression 6/21', trend: 'amelioration' })
+    expect(compareMeasure('fabq', 'Phys 20/24 · Trav 35/42', 'Phys 9/24 · Trav 18/42')).toMatchObject({ current: 'activité physique 9/24, travail 18/42', trend: 'amelioration' })
+    expect(compareMeasure('katzAdl', '5', '5.5')).toMatchObject({ initial: '5/6', current: '5,5/6', trend: 'amelioration' })
   })
 })
 

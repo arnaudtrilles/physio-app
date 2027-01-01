@@ -35,11 +35,11 @@ describe('réponse de l’IA', () => {
         { titre: 'Flexion', faits: [f('Perte majeure'), f('6/10 après dix répétitions')] },
         { titre: 'Seul', faits: [f('Perte majeure'), f('Probable conflit')] },
       ],
-      questions: ['Que retenez-vous de la flexion ?', 'Pourriez-vous tester le slump ?'],
+      questions: ['Que retenez-vous de la flexion ?'],
     })!
     expect(l.essentiel).toBe('La flexion reproduit la douleur du mollet. La patiente veut reprendre la marche nordique.')
     expect(l.regards.map(g => g.titre)).toEqual(['Flexion'])
-    expect(l.questions).toEqual(['Que retenez-vous de la flexion ?'])
+    expect(l).not.toHaveProperty('questions')
     expect(l.suspens).toEqual([])
   })
   it('supporte une réponse abîmée', () => {
