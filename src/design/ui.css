@@ -598,3 +598,19 @@ body[data-recording] .ui-action-bar { display: none; }
 .doc-editor h2 { margin: 0; }
 .doc-editor label { display: block; font-size: 0.9rem; font-weight: 600; color: var(--text-muted); margin-top: 8px; }
 .doc-editor textarea { field-sizing: content; width: 100%; margin-top: 4px; padding: 12px 14px; border: 1px solid var(--border-color); border-radius: 14px; background: var(--input-bg); color: var(--text-main); font: inherit; font-weight: 400; font-size: 1rem; line-height: 1.55; resize: vertical; }
+
+/* ── Génération en cours : les anneaux du logo et l'étape réelle ── */
+.ai-activity { --ring-dark: #14432f; --ring-light: #86c592; display: flex; align-items: center; gap: 14px; padding: 12px 18px 12px 14px; border-radius: 20px; background: var(--surface); color: var(--text-main); box-shadow: var(--shadow-lg); animation: toast-in 0.2s ease; }
+.ai-activity > div { min-width: 0; flex: 1; }
+.ai-activity b, .ai-activity span { display: block; }
+.ai-activity span { font-size: 0.925rem; line-height: 1.35; color: var(--text-muted); animation: ai-step 0.35s ease; }
+.knode-rings { flex-shrink: 0; overflow: visible; }
+.knode-ring { animation: knode-turn 4.8s linear infinite; }
+.knode-ring.reverse { animation-direction: reverse; }
+@keyframes knode-turn { to { transform: rotate(360deg); } }
+@keyframes ai-step { from { opacity: 0; transform: translateY(5px); } }
+@keyframes knode-breathe { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) {
+  .knode-ring, .ai-activity, .ai-activity span { animation: none; }
+  .knode-rings { animation: knode-breathe 2.4s ease-in-out infinite; }
+}

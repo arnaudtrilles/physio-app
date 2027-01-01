@@ -77,6 +77,6 @@ export async function structureSession(transcription: string, zone: string, cont
   const source = context === 'seance'
     ? 'Enregistrement de la séance entière : praticien et patient parlent, sans distinction des voix.'
     : 'Dictée du praticien après la séance.'
-  const raw = await callClaude('', SYSTEM, `Zone : ${zone}\n${source}\n\nTranscription :\n"""\n${scrubbed}\n"""`, 4096, true, CLAUDE_MODELS.DEFAULT)
+  const raw = await callClaude('', SYSTEM, `Zone : ${zone}\n${source}\n\nTranscription :\n"""\n${scrubbed}\n"""`, 4096, true, CLAUDE_MODELS.DEFAULT, undefined, { task: 'Séance dictée' })
   return parseSessionReply(raw)
 }

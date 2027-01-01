@@ -1,4 +1,5 @@
 import type { Toast, ToastType } from '../../hooks/useToast'
+import { AiActivityCard } from './AiActivityCard'
 
 interface ToastContainerProps {
   toasts: Toast[]
@@ -33,9 +34,9 @@ function ToastIcon({ type }: { type: ToastType }) {
 }
 
 export function ToastContainer({ toasts, onRemove }: ToastContainerProps) {
-  if (toasts.length === 0) return null
   return (
-    <div style={{ position: 'fixed', bottom: 'calc(104px + env(safe-area-inset-bottom, 0px))', left: '50%', transform: 'translateX(-50%)', zIndex: 9999, display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 390, width: '90%' }}>
+    <div style={{ position: 'fixed', bottom: 'calc(104px + env(safe-area-inset-bottom, 0px))', left: '50%', transform: 'translateX(-50%)', zIndex: 9999, display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 390, width: '90%', pointerEvents: 'none' }}>
+      <AiActivityCard />
       {toasts.map(toast => {
         const style = getToastStyle(toast.type)
         return (
@@ -43,6 +44,7 @@ export function ToastContainer({ toasts, onRemove }: ToastContainerProps) {
             key={toast.id}
             style={{
               ...style,
+              pointerEvents: 'auto',
               borderRadius: 16,
               padding: '14px 16px',
               display: 'flex',

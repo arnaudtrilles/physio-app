@@ -89,14 +89,35 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(429).json({ error: `Trop de requêtes. Réessaie dans ${retrySec}s.` })
   }
 
+  // ── Avancement en direct (une ligne JSON par événement) ─────────────
+  // Les en-têtes ne partent qu'au premier événement : une erreur survenue avant
+  // garde son vrai code HTTP.
+  const push = (line: object) => {
+    if (!res.headersSent) {
+      res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' })
+    }
+    res.write(`${JSON.stringify(line)}\n`)
+  }
+  const onEvent = (e: Anthropic.MessageStreamEvent) => {
+    if (e.type === 'message_start') push({ step: 'read' })
+    else if (e.type === 'content_block_start' && e.content_block.type === 'thinking') push({ step: 'prepare' })
+    else if (e.type === 'content_block_delta' && e.delta.type === 'text_delta') push({ delta: e.delta.text })
+  }
+  const reply = (status: number, body: object) => {
+    if (!res.headersSent) return res.status(status).json(body)
+    push({ ...body, status })
+    return res.end()
+  }
+
   try {
-    const { systemPrompt, userPrompt, maxOutputTokens, jsonMode, preferredModel, documents } = (req.body ?? {}) as {
+    const { systemPrompt, userPrompt, maxOutputTokens, jsonMode, preferredModel, documents, stream } = (req.body ?? {}) as {
       systemPrompt?: string
       userPrompt?: string
       maxOutputTokens?: number
       jsonMode?: boolean
       preferredModel?: string
       documents?: WireDoc[]
+      stream?: boolean
     }
 
     if (typeof userPrompt !== 'string' || !userPrompt || (systemPrompt !== undefined && typeof systemPrompt !== 'string')) {
@@ -177,15 +198,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     let response: Anthropic.Message
     try {
-      response = await createMessage(client, model, { outputTokens, system: systemBlocks, messages }, { timeout: CLAUDE_TIMEOUT_MS, maxRetries: 1 })
+      response = await createMessage(client, model, { outputTokens, system: systemBlocks, messages }, { timeout: CLAUDE_TIMEOUT_MS, maxRetries: 1 }, stream === true ? onEvent : undefined)
     } catch (e: unknown) {
       logError('claude', e)
       const status = (e as { status?: number })?.status
       // Clé serveur refusée : ce n'est pas la session du praticien qui est en cause.
-      if (status === 401 || status === 403) return res.status(502).json({ error: 'Service IA mal configuré' })
-      if (status === 429) return res.status(429).json({ error: 'Service IA très sollicité. Réessayez dans une minute.' })
-      if (status === 529 || status === 503) return res.status(503).json({ error: 'Service IA surchargé. Réessayez dans un instant.' })
-      if (status === 400 || status === 413) return res.status(400).json({ error: 'Demande refusée par le service IA (document illisible ou trop volumineux ?)' })
+      if (status === 401 || status === 403) return reply(502, { error: 'Service IA mal configuré' })
+      if (status === 429) return reply(429, { error: 'Service IA très sollicité. Réessayez dans une minute.' })
+      if (status === 529 || status === 503) return reply(503, { error: 'Service IA surchargé. Réessayez dans un instant.' })
+      if (status === 400 || status === 413) return reply(400, { error: 'Demande refusée par le service IA (document illisible ou trop volumineux ?)' })
       throw e
     }
 
@@ -195,18 +216,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     // Un document coupé en pleine phrase passerait pour complet.
     if (response.stop_reason === 'max_tokens') {
-      return res.status(422).json({ error: 'La réponse était trop longue et a été coupée. Réessayez avec un texte plus court.' })
+      return reply(422, { error: 'La réponse était trop longue et a été coupée. Réessayez avec un texte plus court.' })
     }
 
     if (response.stop_reason === 'refusal') {
-      return res.status(422).json({ error: 'L\'IA n\'a pas pu traiter ce texte. Reformulez-le ou rédigez cette partie à la main.' })
+      return reply(422, { error: 'L\'IA n\'a pas pu traiter ce texte. Reformulez-le ou rédigez cette partie à la main.' })
     }
 
     if (!result) {
-      return res.status(503).json({ error: 'Réponse vide de l\'IA. Réessayez.' })
+      return reply(503, { error: 'Réponse vide de l\'IA. Réessayez.' })
     }
 
-    return res.status(200).json({
+    return reply(200, {
       result,
       model: response.model,
       endpoint: 'anthropic',
@@ -219,6 +240,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     })
   } catch (err: unknown) {
     logError('claude', err)
-    return res.status(500).json({ error: GENERIC_ERROR })
+    return reply(500, { error: GENERIC_ERROR })
   }
 }

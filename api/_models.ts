@@ -23,9 +23,14 @@ const params = (model: string, { outputTokens, ...request }: Request): Anthropic
   ({ ...request, model, max_tokens: outputTokens + THINKING_ROOM, output_config: { effort: model === FAST_MODEL ? 'low' : 'medium' } })
 
 /** Appelle le modèle, puis celui de secours s'il est indisponible pour ce compte ou décline la demande. */
-export async function createMessage(client: Anthropic, model: string, request: Request, options: Anthropic.RequestOptions): Promise<Anthropic.Message> {
+export async function createMessage(
+  client: Anthropic, model: string, request: Request, options: Anthropic.RequestOptions, onEvent?: (event: Anthropic.MessageStreamEvent) => void,
+): Promise<Anthropic.Message> {
+  const send = (m: string): Promise<Anthropic.Message> => (onEvent
+    ? client.messages.stream(params(m, request), options).on('streamEvent', onEvent).finalMessage()
+    : client.messages.create(params(m, request), options))
   try {
-    const response = await client.messages.create(params(model, request), options)
+    const response = await send(model)
     if (response.stop_reason !== 'refusal') return response
     console.warn(`[claude] ${model} a décliné la demande, reprise avec ${FALLBACK_MODEL}`)
   } catch (e) {
@@ -33,5 +38,5 @@ export async function createMessage(client: Anthropic, model: string, request: R
     if (status !== 400 && status !== 404) throw e
     console.warn(`[claude] ${model} indisponible (${status}), reprise avec ${FALLBACK_MODEL}`)
   }
-  return client.messages.create(params(FALLBACK_MODEL, request), options)
+  return send(FALLBACK_MODEL)
 }

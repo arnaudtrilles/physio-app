@@ -191,7 +191,7 @@ Transcription brute :
 ${scrubbedText}
 """`
 
-  const result = await callClaude('', systemPrompt, userPrompt, 4096, false, CLAUDE_MODELS.VOICE_REFORMULATION)
+  const result = await callClaude('', systemPrompt, userPrompt, 4096, false, CLAUDE_MODELS.VOICE_REFORMULATION, undefined, { task: 'Mise au propre de la dictée' })
   // Réinjecte le vrai nom/prénom (le placeholder ne doit JAMAIS être affiché).
   const restored = restore(result.trim())
   // Filet de sécurité : si un placeholder a survécu (IA l'a trop altéré), on
@@ -450,7 +450,9 @@ export async function extractBilanFromTranscription(
     userPrompt,
     16384,             // maxOutputTokens — le JSON extrait peut être volumineux
     true,              // jsonMode
-    CLAUDE_MODELS.DEFAULT  // modèle préféré — Sonnet pour extraction précise
+    CLAUDE_MODELS.DEFAULT, // Sonnet pour une extraction précise
+    undefined,
+    { task: 'Bilan dicté' },
   )
 
   let parsed: Record<string, unknown>
@@ -527,7 +529,7 @@ Transcription :
 ${scrubbedTranscription}
 """`
 
-  const raw = await callClaude('', systemPrompt, userPrompt, 8192, false, CLAUDE_MODELS.DEFAULT)
+  const raw = await callClaude('', systemPrompt, userPrompt, 8192, false, CLAUDE_MODELS.DEFAULT, undefined, { task: 'Bilan dicté' })
 
   let parsed: NarrativeSection[]
   try {

@@ -1413,7 +1413,6 @@ function App() {
         return
       }
       setExportingPDF(true)
-      const writing = showToast('Rédaction du document en cours…', 'info')
       try {
         const report = await callClaudeWithDocGuard({
           apiKey,
@@ -1452,7 +1451,6 @@ function App() {
           [bilanNotes, raisonnementText(raisonnement)].filter(Boolean).join('\n\n') || undefined)
         attachPdfToPatient(out.blob, out.fileName, patKey, 'bilan')
       } finally {
-        removeToast(writing)
         setExportingPDF(false)
       }
       return
@@ -1565,7 +1563,6 @@ function App() {
         return
       }
       setExportingRecordId(record.id)
-      const writing = showToast('Rédaction du document en cours…', 'info')
       try {
         const report = await callClaudeWithDocGuard({
           apiKey,
@@ -1603,7 +1600,6 @@ function App() {
           [record.notes, raisonnementText(record.raisonnement)].filter(Boolean).join('\n\n') || undefined)
         attachPdfToPatient(out.blob, out.fileName, patKey, 'bilan')
       } finally {
-        removeToast(writing)
         setExportingRecordId(null)
       }
     } else {

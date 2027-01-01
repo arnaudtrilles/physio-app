@@ -1,5 +1,6 @@
 import { authHeaders } from './apiAuth'
 import type { BilanDocument } from '../types'
+import { startActivity, STEP_PREPARE, STEP_READ, writingStep } from './aiActivity'
 
 export class ClaudeAuthError extends Error {
   constructor() { super('auth') }
@@ -21,6 +22,13 @@ export interface ClaudeUsage {
   cacheCreated: number
 }
 
+export interface CallOptions {
+  /** Modèle qui a réellement répondu, pour le journal d'audit. */
+  onModel?: (model: string) => void
+  /** Nom de la tâche montré à l'écran pendant la génération. Sans lui, rien ne s'affiche. */
+  task?: string
+}
+
 /**
  * Appelle l'API Claude via le proxy serverless /api/claude.
  * La clé API reste côté serveur (env var ANTHROPIC_API_KEY).
@@ -36,59 +44,73 @@ export async function callClaude(
   jsonMode = false,
   preferredModel?: string,
   documents?: BilanDocument[],
-  /** Modèle qui a réellement répondu, pour le journal d'audit. */
-  onModel?: (model: string) => void,
+  options: CallOptions = {},
 ): Promise<string> {
+  const activity = options.task ? startActivity(options.task) : undefined
+  try {
+    return await request({ systemPrompt, userPrompt, maxOutputTokens, jsonMode, preferredModel, documents }, options, activity?.step)
+  } finally {
+    activity?.end()
+  }
+}
+
+interface ClaudeReply { result?: string; model?: string; usage?: ClaudeUsage; error?: string; status?: number }
+
+/** Suit le flux du serveur ligne par ligne ; la dernière porte la réponse complète ou l'erreur. */
+async function readStream(res: Response, onStep?: (step: string) => void): Promise<ClaudeReply> {
+  const reader = res.body!.getReader()
+  const decoder = new TextDecoder()
+  let buffer = '', text = '', last: ClaudeReply = { status: 500, error: 'Connexion interrompue. Réessayez.' }
+  for (;;) {
+    const { done, value } = await reader.read()
+    buffer += decoder.decode(value, { stream: !done })
+    const lines = buffer.split('\n')
+    buffer = lines.pop() ?? ''
+    for (const line of lines) {
+      if (!line) continue
+      const event = JSON.parse(line) as ClaudeReply & { step?: 'read' | 'prepare'; delta?: string }
+      if (event.status) last = event
+      else if (event.step) { text = ''; onStep?.(event.step === 'prepare' ? STEP_PREPARE : STEP_READ) }
+      else if (event.delta) { text += event.delta; onStep?.(writingStep(text)) }
+    }
+    if (done) return last
+  }
+}
+
+interface Payload {
+  systemPrompt: string; userPrompt: string; maxOutputTokens: number; jsonMode: boolean; preferredModel?: string; documents?: BilanDocument[]
+}
+
+async function request({ documents, ...payload }: Payload, { onModel }: CallOptions, onStep?: (step: string) => void): Promise<string> {
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), CLIENT_TIMEOUT_MS)
 
-  let res: Response
+  let status: number, data: ClaudeReply
   try {
     const auth = await authHeaders()
-    res = await fetch('/api/claude', {
+    const res = await fetch('/api/claude', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...auth },
-      body: JSON.stringify({
-        systemPrompt,
-        userPrompt,
-        maxOutputTokens,
-        jsonMode,
-        preferredModel,
-        documents: documents?.map(d => ({
-          mimeType: d.mimeType,
-          data: d.data,
-        })),
-      }),
+      body: JSON.stringify({ ...payload, stream: true, documents: documents?.map(d => ({ mimeType: d.mimeType, data: d.data })) }),
       signal: controller.signal,
     })
-  } catch (e) {
-    clearTimeout(timeoutId)
-    if ((e as Error).name === 'AbortError') {
-      throw new ClaudeTimeoutError()
+    if (res.headers.get('content-type')?.includes('ndjson')) {
+      data = await readStream(res, onStep)
+      status = data.status ?? 200
+    } else {
+      status = res.status
+      const body = await res.text()
+      try { data = JSON.parse(body) } catch { data = { error: body || 'Réponse illisible.' }; if (res.ok) status = 502 }
     }
-    throw new Error(`Erreur réseau : ${(e as Error).message}`)
-  }
-  clearTimeout(timeoutId)
-
-  const body = await res.text()
-
-  if (res.status === 401 || res.status === 403) throw new ClaudeAuthError()
-  if (!res.ok) {
-    let message = body
-    try {
-      const parsed = JSON.parse(body)
-      message = parsed?.error || body
-    } catch { /* body n'est pas du JSON, c'est ok */ }
-    const truncated = message.length > 500 ? message.slice(0, 500) + '…' : message
-    throw new Error(`API ${res.status} : ${truncated}`)
-  }
-
-  let data: { result?: string; model?: string; endpoint?: string; usage?: ClaudeUsage }
-  try {
-    data = JSON.parse(body)
   } catch (e) {
-    throw new Error(`Réponse JSON invalide : ${(e as Error).message}`)
+    if ((e as Error).name === 'AbortError') throw new ClaudeTimeoutError()
+    throw new Error(`Erreur réseau : ${(e as Error).message}`)
+  } finally {
+    clearTimeout(timeoutId)
   }
+
+  if (status === 401 || status === 403) throw new ClaudeAuthError()
+  if (status >= 400) throw new Error(`API ${status} : ${(data.error ?? 'Erreur').slice(0, 500)}`)
 
   if (typeof data.result !== 'string' || data.result.length === 0) {
     throw new Error('Réponse vide reçue de l\'IA. Réessayez.')

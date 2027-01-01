@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeRequest, fakeResponse } from './http.js'
 
-const { getUser, create } = vi.hoisted(() => ({ getUser: vi.fn(), create: vi.fn() }))
+const { getUser, create, stream } = vi.hoisted(() => ({ getUser: vi.fn(), create: vi.fn(), stream: vi.fn() }))
 vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ auth: { getUser } }) }))
-vi.mock('@anthropic-ai/sdk', () => ({ default: class { messages = { create } } }))
+vi.mock('@anthropic-ai/sdk', () => ({ default: class { messages = { create, stream } } }))
 
 vi.stubEnv('SUPABASE_URL', 'https://test.supabase.co')
 vi.stubEnv('SUPABASE_ANON_KEY', 'anon')
@@ -12,9 +12,9 @@ const { default: handler } = await import('../../api/claude.js')
 
 let n = 0
 const call = async (body: unknown, token: string | null = `jeton-${n++}`) => {
-  const { out, res } = fakeResponse()
+  const { out, lines, res } = fakeResponse()
   await handler(fakeRequest({ body, headers: token ? { authorization: `Bearer ${token}` } : {} }), res)
-  return out
+  return { ...out, lines }
 }
 
 beforeEach(() => {
@@ -83,5 +83,30 @@ describe('/api/claude', () => {
     create.mockRejectedValue(Object.assign(new Error('busy'), { status: 529 }))
     expect((await call({ userPrompt: 'x' })).statusCode).toBe(503)
     expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  // Faux flux : rejoue des événements puis rend le message final (ou l'erreur).
+  const fakeStream = (events: object[], end: object | Error) => {
+    const on = { on: (_: string, cb: (e: object) => void) => { events.forEach(cb); return on }, finalMessage: () => (end instanceof Error ? Promise.reject(end) : Promise.resolve(end)) }
+    return on
+  }
+  const START = { type: 'message_start' }
+  const THINK = { type: 'content_block_start', content_block: { type: 'thinking' } }
+  const text = (t: string) => ({ type: 'content_block_delta', delta: { type: 'text_delta', text: t } })
+  const final = (over = {}) => ({ content: [{ type: 'text', text: 'Bonjour' }], usage: {}, model: 'claude-sonnet-5-6', stop_reason: 'end_turn', ...over })
+
+  it('annonce les étapes réelles puis la réponse complète', async () => {
+    stream.mockReset().mockReturnValue(fakeStream([START, THINK, text('Bon'), text('jour')], final()))
+    const lines = (await call({ userPrompt: 'x', stream: true })).lines.map(l => JSON.parse(l))
+    expect(lines.slice(0, 4)).toEqual([{ step: 'read' }, { step: 'prepare' }, { delta: 'Bon' }, { delta: 'jour' }])
+    expect(lines[4]).toMatchObject({ status: 200, result: 'Bonjour', model: 'claude-sonnet-5-6' })
+  })
+
+  it('en direct, garde le vrai code d\'erreur avant le premier événement et le signale après', async () => {
+    stream.mockReset().mockReturnValueOnce(fakeStream([], Object.assign(new Error('busy'), { status: 529 })))
+    expect((await call({ userPrompt: 'x', stream: true })).statusCode).toBe(503)
+    stream.mockReturnValueOnce(fakeStream([START, text('coup')], final({ stop_reason: 'max_tokens' })))
+    const { lines } = await call({ userPrompt: 'x', stream: true })
+    expect(JSON.parse(lines[lines.length - 1])).toMatchObject({ status: 422 })
   })
 })

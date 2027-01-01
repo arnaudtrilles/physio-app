@@ -24,6 +24,12 @@ export interface SecurePatientHint {
   patientKey: string
 }
 
+/** Nom affiché pendant la génération. L'assistant de lecture a sa propre attente, dans sa bulle. */
+const TASKS: Partial<Record<AICallCategory, string>> = {
+  bilan_analyse: 'Synthèse', bilan_evolution: 'Rapport d’évolution', lecture: 'Lecture du dossier', fiche_exercice: 'Exercices à la maison',
+  pdf_bilan: 'Bilan PDF', pdf_analyse: 'Bilan PDF', compte_rendu: 'Compte rendu',
+}
+
 export interface SecureCallOptions {
   apiKey: string
   systemPrompt: string
@@ -95,7 +101,7 @@ export async function callClaudeSecure(opts: SecureCallOptions): Promise<string>
       jsonMode ?? false,
       preferredModel,
       documents,
-      m => { model = m },
+      { onModel: m => { model = m }, task: TASKS[category] },
     )
     success = true
     return result

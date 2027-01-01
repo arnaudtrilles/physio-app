@@ -167,7 +167,7 @@ export function LetterGenerator(props: LetterGeneratorProps) {
       let model: string = CLAUDE_MODELS.VOICE_REFORMULATION
       const text = await callClaude(
         apiKey, maskKnownNames(system, placeholders), maskKnownNames(user, placeholders),
-        900, false, CLAUDE_MODELS.VOICE_REFORMULATION, undefined, m => { model = m },
+        900, false, CLAUDE_MODELS.VOICE_REFORMULATION, undefined, { onModel: m => { model = m }, task: 'Courrier' },
       )
       const cleaned = rehydrateText(text.trim(), placeholders)
       if (!isNoData(cleaned)) {
@@ -247,7 +247,7 @@ export function LetterGenerator(props: LetterGeneratorProps) {
       let model: string = CLAUDE_MODELS.DEFAULT
       const text = await callClaude(
         apiKey, maskKnownNames(system, placeholders), maskKnownNames(user, placeholders),
-        2500, false, CLAUDE_MODELS.DEFAULT, undefined, m => { model = m },
+        2500, false, CLAUDE_MODELS.DEFAULT, undefined, { onModel: m => { model = m }, task: 'Courrier' },
       )
       // ── Réhydratation côté client : les vraies valeurs sont réinjectées
       //    dans le texte avant qu'il soit affiché ou sauvegardé.
